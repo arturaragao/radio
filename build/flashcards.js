@@ -377,7 +377,7 @@ function fcHojeStart(){
 
 function fcNext(s,g,inRe){
   let [ease,ivl,reps,due,lapses]=s,again=false,ni=0;const t=Date.now(),np=!!cfg.fcNovosPrimeiro;
-  if(inRe&&!np){ // reaprendendo na sessão (modo antigo): só sai da fila ao acertar
+  if(inRe&&!np&&!(reps===0&&g>=3)){ // reaprendendo na sessão (modo antigo): só sai da fila ao acertar; card novo (reps=0) que acerta Bom/Fácil gradua pelo caminho normal abaixo
     if(g===1)again=true;
     return {st:[ease,ivl,reps,due,lapses,t,s[6]],again,lb:g===1?'<1 min':fcFmt(Math.max(ivl,1))};
   }

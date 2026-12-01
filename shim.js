@@ -386,8 +386,9 @@
         if (!b || !b.id || !Array.isArray(b.ids)) return;
         const a = bm.get(b.id);
         if (!a) { bm.set(b.id, b); return; }
-        if ((b.t0 || 0) > (a.t0 || 0)) { bm.set(b.id, b); return; }
-        if ((a.t0 || 0) > (b.t0 || 0)) return;
+        const diario = !!(a.hoje && a.hoje === b.hoje); // bloco diário: une respostas dos dois lados (como fcBlocosPreserva)
+        if (!diario && (b.t0 || 0) > (a.t0 || 0)) { bm.set(b.id, b); return; }
+        if (!diario && (a.t0 || 0) > (b.t0 || 0)) return;
         const resp = { ...(a.resp || {}) };
         Object.entries(b.resp || {}).forEach(([k, v]) => { if (!resp[k] || (v && (v.t || 0) > (resp[k].t || 0))) resp[k] = v; });
         const bMais = (b.u || 0) >= (a.u || 0);

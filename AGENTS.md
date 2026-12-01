@@ -1,0 +1,38 @@
+# Radio (ex-Banco CBR) — app PWA
+(título antigo: # Banco CBR (app))
+
+PWA de estudo/organização do Artur (questões, Tarefas, Calendário, Notas, Preliminares, Flashcards). Uso pessoal. Repo PÚBLICO: só código, nada de questões, dados de paciente, tokens ou nomes de PC/usuário do trabalho.
+Versão vigente: `versao.txt` (1.74.1 em 01/12/2026; o histórico em docs/ vai até 1.67.0). Publicado em https://arturaragao.github.io/banco-cbr-app2/.
+Fonte da verdade do projeto: `CLAUDE.md` do repo PRIVADO de dados (questões e progresso ficam lá; o app lê com a chave do GitHub de cada aparelho). Leia-o antes de mexer.
+
+## Estrutura
+- `fonte/` artefato-base; `build/` trocas e módulos (`montar.py`, `montar-node.js`, `banco.js`, `notas.js`, `notas2.js`, `sync-notas.js`, `sync-fila.js`, `offline.js`, `busca.js`, `foco.js`, `flashcards.js`, `preliminares.js`, `semana.js`, `*.css`); `vendor/tiptap.js` (fonte em `build/vendor-src/`).
+- `index.html` + `app.js` são GERADOS: nunca editar à mão. `shim.js` (GitHub privado, Gemini), `sw.js` (offline e imagens), `versao.txt`, `manifest.webmanifest`, ícones.
+- `teste/` testes Node/Chrome; `laudos/`; `README.md`.
+
+## Comandos
+- Gerar: `python build/montar.py` (ou sem Python: `node build/montar-node.js`).
+- Testar: `node --test teste/`; interface/layout: `node teste/rapido.js`; sync das Notas: `node --test teste/` + `node teste/interpretar.test.js`, depois regenerar com `node build/montar-node.js`.
+- Publicar: commit + push + merge sozinho, sem perguntar (regra do Artur); instalar a versão nova depois.
+- Regenerar Tiptap: `cd build/vendor-src && npm install && npm run build`.
+
+## Regras vigentes do Artur
+- Dificuldade só pelo acerto dos alunos PersonalRad (>60 fácil, <30 difícil, resto média; sem % = sem dificuldade).
+- Quiz: antes de responder, nenhuma classificação visível; depois, classificação do banco (`tags`/`cl`) e `pr_tags` em blocos separados. Painel/estatísticas/RI usam `ar` e `tags`/`cl`, nunca `pr_tags`.
+- Prova fixa em 12/12/2026; RI fixa em 50 por dia; app abre em Notas.
+- Tema Sépia nítido (claro e escuro) com contraste WCAG >=4,5; nome "Radio" (chaves/repos/caminhos NÃO renomeados).
+- Notas: nunca perder texto (união de blocos por id, página vazia nunca sobrescreve remoto); toggle aberto/fechado fica só no aparelho.
+- Sem depurar por navegador/site; teste com dados fictícios (`teste/servidor.js --simulado`).
+
+## Armadilhas ativas
+- `app.js`/`index.html` editados à mão somem no próximo build → altere `build/` ou `fonte/` e regenere.
+- `teste/build.test.js` #1 só passa depois do commit quando `montar-node.js` muda.
+- `ri-dia.test.js` pode falhar só em sequência (instável; passa sozinho).
+- Perda de notas por arquivo vazio "mais novo" na migração (1.49.1) → ver docs/HISTORICO.md antes de mexer em `sync-notas.js`.
+
+## Abrir sob demanda
+- `docs/HISTORICO.md` — mudanças por versão (1.23 a 1.67) e causas de bugs; abrir antes de tocar numa área já alterada.
+- `docs/NOTAS-SYNC.md` — como o salvamento das Notas funciona e qual teste rodar por tipo de mudança; abrir ao mexer em sync/fila das Notas.
+
+Referência do README: @README.md
+**Fonte da verdade do projeto: `CLAUDE.md` do repo privado de dados** — leia antes de mexer. Não editar `app.js`/`index.html` à mão (gerados por `python build/montar.py`).

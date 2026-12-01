@@ -1,0 +1,23 @@
+name: historico
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/HISTORICO.md']
+permissions:
+  contents: write
+jobs:
+  historico:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/historico.py
+      - name: Commitar se mudou
+        run: |
+          git diff --quiet docs/HISTORICO.md && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/HISTORICO.md
+          git commit -m "chore: historico [skip ci]"
+          git pull --rebase -q && git push

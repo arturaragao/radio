@@ -3,6 +3,7 @@
 
 ### Não lançado
 
+- fix(flashcards): card novo gradua após reaprendizado e bloco Hoje une respostas entre aparelhos (#6)
 - feat: docs/HISTORICO.md gerado do git log (scripts/historico.py + Action) (#5)
 
 ### 1.74.2 — 01/12/2026

@@ -650,3 +650,18 @@ test('bloco legado: deduplicação conserva a ocorrência respondida e seu progr
     assert.equal(recarregado.fcBlocosAbertos()[0].feitas,1,'progresso persiste após recarregar');
   }
 });
+
+test('setas cima/baixo rolam a página nos flashcards com qRola',()=>{
+  const ctx=criaCtx({cards:[{id:'c1',f:'F1',v:'V1',u:1}]});
+  ctx.fcStart();
+  const chamadas=[];
+  ctx.ev(`globalThis.qRola=dir=>globalThis.__roladas.push(dir)`);
+  ctx.ev(`globalThis.__roladas=[]`);
+  let prev=0;
+  ctx.fcKey({key:'ArrowDown',shiftKey:false,preventDefault(){prev++}});
+  ctx.fcKey({key:'ArrowUp',shiftKey:false,preventDefault(){prev++}});
+  assert.deepEqual([...ctx.ev('globalThis.__roladas')],[1,-1]);
+  assert.equal(prev,2);
+  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+  assert.match(app,/if\(tela==='fc'&&!e\.shiftKey&&\(k==='ArrowDown'\|\|k==='ArrowUp'\)\)\{e\.preventDefault\(\);qRola\(k==='ArrowDown'\?1:-1\);return\}/);
+});

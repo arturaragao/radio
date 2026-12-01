@@ -76,6 +76,7 @@ i0 = js.index("<h3>Peso das áreas na prova (%)</h3>"); i1 = js.index("</label>`
 js = js[:i0] + "${pesosUI()}" + js[i1:]
 # layouts + setas ↑/↓ rolam a página depois de responder
 troca("function render(){", "function render(){aplicaLayout();")
+troca("  if(tela==='fcstudy'){fcKey(e);return}", "  if(tela==='fc'&&!e.shiftKey&&(k==='ArrowDown'||k==='ArrowUp')){e.preventDefault();qRola(k==='ArrowDown'?1:-1);return}\n  if(tela==='fcstudy'){fcKey(e);return}")
 troca("  if(!fb&&(k==='ArrowDown'||k==='ArrowUp')){e.preventDefault();", "  if(fb&&(k==='ArrowDown'||k==='ArrowUp')){e.preventDefault();qRola(k==='ArrowDown'?1:-1);return}   // depois de responder: rolagem suave da página (build/questoes.js)\n  if(!fb&&(k==='ArrowDown'||k==='ArrowUp')){e.preventDefault();")
 troca("return `<div class=\"alt ${c} ${cut.includes(l)?'cutd':''}\"", "return `<div class=\"alt ${c} ${cut.includes(l)?'cutd':''} ${tx.length<60?'curta':''} ${tx.length<28?'curtinha':''}\"")
 # Quiz e Banco compartilham o corpo da questão; Banco usa alternativas somente para leitura.

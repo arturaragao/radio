@@ -638,6 +638,7 @@ function fcKey(e){
   if((typeof QA!=='undefined'&&QA.on)||(typeof document!=='undefined'&&document.querySelector('.nt-modal')))return;
   const k=e.key;
   if(k==='Escape'){go('fc','lista');return}
+  if(!e.shiftKey&&(k==='ArrowDown'||k==='ArrowUp')){e.preventDefault();if(typeof qRola==='function')qRola(k==='ArrowDown'?1:-1);return}
   if(fq.fim)return;
   if(keyIs(e,'img')){if(fcZoomToggle())e.preventDefault();return}
   if(keyIs(e,'fcshow')){e.preventDefault();if(!fq.ids.length)return;fq.shown=!fq.shown;render();return}

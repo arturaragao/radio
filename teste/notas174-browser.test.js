@@ -1,0 +1,146 @@
+// Radio 1.74.0 no Chrome: Notas — redimensionar imagens arrastando os cantos,
+// Enter em toggle (aberto/fechado) e lista de marcadores, e Tab em linha abaixo de toggle (aberto/fechado).
+const { test } = require('node:test'), assert = require('node:assert/strict');
+const { iniciar, espera } = require('./chrome-util.js');
+
+test('Radio 1.74.0: Notas — resize de imagem, Enter em toggle/lista e Tab para dentro do toggle', { timeout: 150000 }, async t => {
+  const C = await iniciar({ porta: 8813, env: { BCBR_QS: '10' } });
+  t.after(() => C.fim());
+  const { ev, call, digita, ate, reset, par, tg, especial, click } = C;
+  await C.abre('notas');
+  await ate("typeof NT!=='undefined'&&!!NT.ed&&!NT.carregando");
+
+  const resumo = () => ev("NT.ed.getJSON().content.map(n=>{const tx=x=>x.text||(x.content||[]).map(tx).join('');return n.type+':'+tx(n.type==='details'?n.content[0]:n)})");
+  const foco = pos => ev(`NT.ed.chain().focus().setTextSelection(${pos}).run();0`);
+
+  await ev(`(()=>{const c=document.createElement('canvas');c.width=400;c.height=200;c.getContext('2d').fillRect(0,0,400,200);window.__png=c.toDataURL();BCBR.imgPronta=()=>window.__png})()`);
+  const img = { type: 'image', attrs: { src: './img/ficticia.png' } };
+
+  const arrastaPonteiro = async (p0, p1) => {
+    await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p0.x, y: p0.y });
+    await call('Input.dispatchMouseEvent', { type: 'mousePressed', x: p0.x, y: p0.y, button: 'left', buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 6; i++) {
+      await call('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: p0.x + (p1.x - p0.x) * i / 6,
+        y: p0.y + (p1.y - p0.y) * i / 6,
+        button: 'left',
+        buttons: 1,
+      });
+    }
+    await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p1.x, y: p1.y, button: 'left', buttons: 0, clickCount: 1 });
+    await espera(100);
+  };
+
+  await t.test('arrastar cantos da imagem amplia e reduz a largura sem criar barra', async () => {
+    await reset(par('antes'), img, par('depois'));
+    await ate("document.querySelector('img.nt-img')?.naturalWidth>0");
+    await click('img.nt-img');
+    assert.equal(await ev("document.querySelectorAll('.nt-bolha,.nt-bolha-img').length"), 0);
+
+    const wInicial = await ev("document.querySelector('img.nt-img').getBoundingClientRect().width");
+    const se = await ev("(()=>{const r=document.querySelector('.nt-img-h[data-c=\"se\"]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+    await arrastaPonteiro(se, { x: se.x - 140, y: se.y - 40 });
+    const wReduzida = await ev("document.querySelector('img.nt-img').getBoundingClientRect().width");
+    const attrReduzida = await ev("NT.ed.getJSON().content.find(n=>n.type==='image').attrs.largura");
+    assert.ok(wReduzida < wInicial - 30, `esperava reduzir (${wReduzida} < ${wInicial})`);
+    assert.ok(attrReduzida >= 10 && attrReduzida < 100, `largura salva: ${attrReduzida}`);
+    assert.equal(await ev("document.querySelector('.nt-img-wrap').style.width"), attrReduzida + '%');
+
+    // Ampliar arrastando o canto superior esquerdo (nw) para a esquerda
+    const nw = await ev("(()=>{const r=document.querySelector('.nt-img-h[data-c=\"nw\"]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+    await arrastaPonteiro(nw, { x: nw.x - 120, y: nw.y - 20 });
+    const wAmpliada = await ev("document.querySelector('img.nt-img').getBoundingClientRect().width");
+    const attrAmpliada = await ev("NT.ed.getJSON().content.find(n=>n.type==='image').attrs.largura");
+    assert.ok(wAmpliada > wReduzida + 30, `esperava ampliar (${wAmpliada} > ${wReduzida})`);
+    assert.ok(attrAmpliada > attrReduzida, `largura aumentou (${attrAmpliada} > ${attrReduzida})`);
+
+    // Duplo clique continua abrindo o zoom
+    const centro = await ev("(()=>{const r=document.querySelector('img.nt-img').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+    await call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...centro });
+    for (const k of [1, 2]) {
+      await call('Input.dispatchMouseEvent', { type: 'mousePressed', ...centro, button: 'left', buttons: 1, clickCount: k });
+      await call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...centro, button: 'left', buttons: 0, clickCount: k });
+    }
+    await espera(150);
+    assert.equal(await ev("document.getElementById('zoom')?.hidden"), false);
+    await especial('Escape');
+    await espera(80);
+  });
+
+  await t.test('Enter em linha com toggle (fechado ou aberto, vazio ou com conteúdo) cria novo toggle; lista continua', async () => {
+    // Toggle aberto com conteúdo -> Enter no fim do título cria outro toggle abaixo
+    await reset(tg('T1', par('filho')), par('fim'));
+    await ev(`(()=>{const d=document.querySelector('[data-type="details"]');d.classList.add('is-open')})()`);
+    await foco(4); // fim de "T1"
+    await especial('Enter');
+    await espera(80);
+    await digita('T2');
+    await espera(80);
+    assert.deepEqual(await resumo(), ['details:T1', 'details:T2', 'paragraph:fim']);
+
+    // Lista de marcadores -> Enter cria outro marcador; Enter no vazio sai
+    await reset({ type: 'bulletList', content: [{ type: 'listItem', content: [par('item 1')] }] }, par('fim'));
+    await foco(9);
+    await especial('Enter');
+    await espera(80);
+    await digita('item 2');
+    await espera(80);
+    assert.equal(await ev("NT.ed.getJSON().content[0].content.length"), 2);
+    await especial('Enter');
+    await espera(80);
+    await especial('Enter');
+    await espera(80);
+    assert.deepEqual(await ev("NT.ed.getJSON().content.map(n=>n.type)"), ['bulletList', 'paragraph', 'paragraph']);
+  });
+
+  await t.test('Tab em linha abaixo de toggle FECHADO entra no toggle e o abre', async () => {
+    await reset(tg('Pai', par('existente')), par('linha que entra'));
+    // Garante toggle fechado
+    assert.equal(await ev("document.querySelector('[data-type=\"details\"]').classList.contains('is-open')"), false);
+    const posLinha = await ev("(()=>{let p=0;NT.ed.state.doc.forEach((n,off)=>{if(n.type.name==='paragraph')p=off+1});return p})()");
+    await foco(posLinha + 5);
+    await especial('Tab');
+    await espera(100);
+    assert.equal(await ev("document.querySelector('[data-type=\"details\"]').classList.contains('is-open')"), true, 'toggle deve abrir');
+    await digita('!');
+    await espera(80);
+    const doc = await ev("NT.ed.getJSON()");
+    assert.equal(doc.content[0].type, 'details');
+    assert.ok(doc.content.length === 1 || (doc.content.length === 2 && !doc.content[1].content));
+    const filhos = doc.content[0].content[1].content.map(n => n.content.map(c => c.text).join(''));
+    assert.deepEqual(filhos, ['existente', 'linha! que entra']);
+  });
+
+  await t.test('Tab em linha abaixo de toggle ABERTO entra no toggle mantendo aberto e cursor dentro', async () => {
+    await reset(tg('Pai'), par('entra em vazio'));
+    await ev(`(()=>{const d=document.querySelector('[data-type="details"]');d.classList.add('is-open')})()`);
+    const posLinha = await ev("(()=>{let p=0;NT.ed.state.doc.forEach((n,off)=>{if(n.type.name==='paragraph')p=off+1});return p})()");
+    await foco(posLinha);
+    await especial('Tab');
+    await espera(100);
+    assert.equal(await ev("document.querySelector('[data-type=\"details\"]').classList.contains('is-open')"), true);
+    await digita('X');
+    await espera(80);
+    const doc = await ev("NT.ed.getJSON()");
+    assert.equal(doc.content[0].type, 'details');
+    assert.ok(doc.content.length === 1 || (doc.content.length === 2 && !doc.content[1].content));
+    assert.equal(doc.content[0].content[1].content[0].content[0].text, 'Xentra em vazio');
+  });
+
+  await t.test('Tab em 1o item de lista abaixo de toggle FECHADO entra no toggle e o abre', async () => {
+    await reset(tg('Pai', par('texto')), { type: 'bulletList', content: [{ type: 'listItem', content: [par('marcador')] }] });
+    assert.equal(await ev("document.querySelector('[data-type=\"details\"]').classList.contains('is-open')"), false);
+    const posItem = await ev("(()=>{let p=0;NT.ed.state.doc.forEach((n,off)=>{if(n.type.name==='bulletList')p=off+3});return p})()");
+    await foco(posItem + 2);
+    await especial('Tab');
+    await espera(100);
+    assert.equal(await ev("document.querySelector('[data-type=\"details\"]').classList.contains('is-open')"), true, 'toggle deve abrir para item de lista');
+    const doc = await ev("NT.ed.getJSON()");
+    assert.equal(doc.content[0].type, 'details');
+    assert.ok(doc.content.length === 1 || (doc.content.length === 2 && !doc.content[1].content));
+    assert.equal(doc.content[0].content[1].content[1].type, 'bulletList');
+  });
+
+  assert.deepEqual(C.erros, []);
+});

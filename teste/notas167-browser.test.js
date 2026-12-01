@@ -78,10 +78,10 @@ test('Radio 1.67.0: Notas — colar, Enter e padronizar',{timeout:150000},async 
     assert.deepEqual(await resumo(),['details:Esteatose','paragraph:fora','paragraph:seguinte']);
   });
 
-  await t.test('Enter no título de toggle ABERTO com conteúdo continua indo para dentro do toggle',async()=>{
+  await t.test('Enter no título de toggle ABERTO com conteúdo também cria outro toggle abaixo',async()=>{
     await reset(tg('Esteatose',par('achado')),par('seguinte'));await foco(11);
-    await enter();await espera(80);await digita('x');await espera(80);
-    assert.equal(await ev("NT.ed.state.selection.$from.node(NT.ed.state.selection.$from.depth-1).type.name"),'detailsContent');
+    await enter();await espera(80);await digita('Colelitíase');await espera(80);
+    assert.deepEqual(await resumo(),['details:Esteatose','details:Colelitíase','paragraph:seguinte']);
   });
 
   await t.test('Enter em item de lista continua a lista; Enter em item vazio sai dela',async()=>{

@@ -15,7 +15,7 @@ test('Radio 1.57: Notas (retângulo por células em qualquer nível; Tab recua o
   const sel=async()=>JSON.parse(await ev(`JSON.stringify(ntBselPos(NT.ed.state).map(p=>(${rot})(NT.ed.state.doc.nodeAt(p))))`));
   // retângulo de (x,y) da margem até o meio de um elemento; as linhas são achadas por texto (p, summary, li>p) ou pelo src (imagem)
   const alvo=x=>ev(`(()=>{const q=${JSON.stringify(x)};const e=q.startsWith('img:')?[...document.querySelectorAll('.nt-pm img.nt-img')].find(i=>(i.getAttribute('src')||'').length&&i.dataset.k===q.slice(4)):[...document.querySelectorAll('.nt-pm p,.nt-pm summary')].find(e=>e.textContent===q);const r=e.getBoundingClientRect();return {l:r.left,r:r.right,y:r.top+r.height/2}})()`);
-  const marcaImgs=()=>ev("(()=>{const o=[];NT.ed.state.doc.descendants((n,p)=>{if(n.type.name==='image')o.push([p,n.attrs.src.split('/').pop()])});o.forEach(([p,k])=>{const d=NT.ed.view.nodeDOM(p);if(d)d.dataset.k=k});0})()");
+  const marcaImgs=()=>ev("(()=>{const o=[];NT.ed.state.doc.descendants((n,p)=>{if(n.type.name==='image')o.push([p,n.attrs.src.split('/').pop()])});o.forEach(([p,k])=>{const r=NT.ed.view.nodeDOM(p),d=r?.querySelector?.('img.nt-img')||r;if(d)d.dataset.k=k});0})()");
   const pm=()=>ev("(()=>{const r=document.querySelector('.nt-pm').getBoundingClientRect();return {l:r.left,r:r.right}})()");
   const arrastaPor=async(de,ate,lado='esq')=>{   // começa FORA do texto (margem em branco, à esquerda ou direita da coluna), termina dentro do texto
     const a=await alvo(de),b=await alvo(ate),m=await pm();

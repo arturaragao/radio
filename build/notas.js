@@ -190,7 +190,8 @@ function ntItemParaToggle(ed,b){
   else if(conteudo.childCount===1&&ult.type.name==='paragraph'&&!ult.content.size){tr.replaceWith(fimConteudo-ult.nodeSize,fimConteudo,lista.type.create(null,b.node));itemPos=fimConteudo-ult.nodeSize+1}   // o parágrafo vazio do toggle novo é substituído
   else{tr.insert(fimConteudo,lista.type.create(null,b.node));itemPos=fimConteudo+1}
   try{tr.setSelection(S.TextSelection.create(tr.doc,itemPos+Math.min(off,tam-1)))}catch(e){}
-  view.dispatch(tr.scrollIntoView());ntAbertoSalva(ant.attrs.id,true);const dom=view.nodeDOM(ini);if(dom)ntPoeAberto(dom,true);
+  ntAbertoSalva(ant.attrs.id,true);const domAntes=view.nodeDOM(ini);if(domAntes instanceof Element)ntPoeAberto(domAntes,true);
+  view.dispatch(tr.scrollIntoView());const dom=view.nodeDOM(ini);if(dom instanceof Element)ntPoeAberto(dom,true);
   return true;
 }
 function ntItemSaiToggle(ed,b){
@@ -224,8 +225,13 @@ function ntSaiDoItem(ed,b){
 }
 function ntAninha(ed,b,sai){
   if(NT_ITENS.includes(b.node.type.name)){
-    const t=b.node.type.name;ed.chain().focus().setTextSelection(b.pos+2).run();
-    if(sai)return ntItemSaiToggle(ed,b)||ed.chain().focus().liftListItem(t).run()||true;
+    const t=b.node.type.name,dentro=ed.state.selection.from>=b.pos&&ed.state.selection.from<=b.pos+b.node.nodeSize;
+    if(sai){
+      if(ntItemSaiToggle(ed,b))return true;
+      if(!dentro)ed.chain().focus().setTextSelection(b.pos+2).run();
+      return ed.chain().focus().liftListItem(t).run()||true;
+    }
+    if(!dentro)ed.chain().focus().setTextSelection(b.pos+2).run();
     return ed.can().sinkListItem(t)?ed.chain().focus().sinkListItem(t).run()||true:ntItemParaToggle(ed,b)||true;
   }
   const {state}=ed,doc=state.doc;
@@ -235,13 +241,14 @@ function ntAninha(ed,b,sai){
     if(ant.type.name!=='details')return ntBselRecuo(ed.view,[{from:b.pos,node:b.node}],1,null);   // 1.57: qualquer outro bloco ganha recuo (vira filho do anterior, como no Notion)
     const ini=b.pos-ant.nodeSize,fimConteudo=ini+ant.nodeSize-2,conteudo=ant.lastChild;
     const soVazio=conteudo.childCount===1&&conteudo.firstChild.type.name==='paragraph'&&!conteudo.firstChild.content.size;
+    ntAbertoSalva(ant.attrs.id,true);const domAntes=ed.view.nodeDOM(ini);if(domAntes instanceof Element)ntPoeAberto(domAntes,true);
     if(soVazio){   // o parágrafo vazio que o toggle novo traz é substituído
-      const {view}=ed,tr=state.tr,tam=b.node.nodeSize,off=state.selection.from-b.pos,S=TT.pm.state;
-      tr.delete(b.pos,b.pos+tam);tr.replaceWith(fimConteudo-conteudo.firstChild.nodeSize,fimConteudo,b.node);
-      try{tr.setSelection(S.TextSelection.create(tr.doc,fimConteudo-conteudo.firstChild.nodeSize+Math.min(off,tam-1)))}catch(e){}
+      const {view}=ed,tr=state.tr,tam=b.node.nodeSize,off=state.selection.from-b.pos,S=TT.pm.state,dest=fimConteudo-conteudo.firstChild.nodeSize;
+      tr.delete(b.pos,b.pos+tam);tr.replaceWith(dest,fimConteudo,b.node);
+      try{tr.setSelection(state.selection.node?S.NodeSelection.create(tr.doc,dest):S.TextSelection.create(tr.doc,dest+Math.min(off,tam-1)))}catch(e){}
       view.dispatch(tr.scrollIntoView());
     }else ntMovePara(ed,b,fimConteudo);
-    ntAbertoSalva(ant.attrs.id,true);const dom=ed.view.nodeDOM(ini);if(dom)ntPoeAberto(dom,true);
+    const dom=ed.view.nodeDOM(ini);if(dom instanceof Element)ntPoeAberto(dom,true);
     return true;
   }
   if((b.node.attrs?.indent||0)>0)return ntBselRecuo(ed.view,[{from:b.pos,node:b.node}],-1,null);   // 1.57: tira um nível de recuo
@@ -383,7 +390,8 @@ function ntCopiaRica(c,e,corta){
   const pos=[];faixas.forEach(([de,ate])=>st.doc.nodesBetween(de,ate,(n,p)=>{if(n.type.name==='image'&&!pos.includes(p))pos.push(p)}));
   if(!pos.length&&!grupo.length)return false;
   pos.sort((a,b)=>a-b);
-  const els=pos.map(p=>v.nodeDOM(p)),{dom,text}=v.serializeForClipboard(slice),solo=pos.length===1&&slice.content.childCount===1&&slice.content.firstChild.type.name==='image';
+  const ntImgDom=el=>el instanceof HTMLImageElement?el:el?.querySelector?.('img.nt-img')||null;
+  const els=pos.map(p=>ntImgDom(v.nodeDOM(p))),{dom,text}=v.serializeForClipboard(slice),solo=pos.length===1&&slice.content.childCount===1&&slice.content.firstChild.type.name==='image';
   if(ntPaginaSemMarcadorCopia(c))ntRemoveMarcadoresHTML(dom);
   const html=(async()=>{
     await Promise.all([...dom.querySelectorAll('img')].map(async(im,i)=>{const el=els[i];if(!(el instanceof HTMLImageElement))return;
@@ -425,12 +433,54 @@ function ntEscolheImagem(c=NT){
 function ntImagem(){
   return TT.ext.Image.extend({
     parseHTML(){return [{tag:'img[src^="./img/"]'},{tag:'img[data-nt-src^="./img/"]'}]},   // imagens de fora (Word, páginas) não entram; a cópia 1.56 traz data URL + data-nt-src
-    addAttributes(){return {...this.parent?.(),src:{default:null,parseHTML:el=>el.getAttribute('data-nt-src')||el.getAttribute('src')},largura:{default:null,parseHTML:el=>el.getAttribute('data-largura')||null,renderHTML:a=>a.largura?{'data-largura':a.largura}:{}}}},
-    addNodeView(){return ({node})=>{
+    addAttributes(){return {...this.parent?.(),src:{default:null,parseHTML:el=>el.getAttribute('data-nt-src')||el.getAttribute('src')},largura:{default:null,parseHTML:el=>{const v=parseInt(el.getAttribute('data-largura'),10);return v>=10&&v<=100?v:null},renderHTML:a=>a.largura?{'data-largura':a.largura}:{}}}},
+    addNodeView(){return ({node,view,getPos})=>{
+      const wrap=document.createElement('div');wrap.className='nt-img-wrap';
       const img=document.createElement('img');img.className='nt-img';img.alt='Imagem da nota';img.draggable=false;img.loading='lazy';img.decoding='async';
-      const pinta=n=>{const nome=ntNomeImg(n.attrs.src);img.src=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';img.style.width=n.attrs.largura?n.attrs.largura+'%':''};
-      pinta(node);let atual=node;
-      return {dom:img,ignoreMutation:()=>true,update(n){if(n.type!==atual.type)return false;if(n.attrs.src!==atual.attrs.src||n.attrs.largura!==atual.attrs.largura)pinta(n);atual=n;return true}};
+      wrap.appendChild(img);
+      const pinta=n=>{const nome=ntNomeImg(n.attrs.src);img.src=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';img.style.width=n.attrs.largura?'100%':''};
+      pinta(node);let atual=node,limpaArrasto=null;
+      for(const c of ['nw','ne','sw','se']){
+        const h=document.createElement('span');h.className='nt-img-h';h.dataset.c=c;h.contentEditable='false';
+        h.addEventListener('pointerdown',e=>{
+          if(e.pointerType==='mouse'&&e.button!==0)return;
+          e.preventDefault();e.stopPropagation();
+          limpaArrasto?.();
+          try{h.setPointerCapture?.(e.pointerId)}catch(x){}
+          const startX=e.clientX,startW=img.getBoundingClientRect().width||wrap.getBoundingClientRect().width;
+          const maxW=wrap.parentElement?.clientWidth||708,sign=(c==='ne'||c==='se')?1:-1;
+          let lastPct=null;
+          wrap.classList.add('resizing');
+          const move=ev=>{
+            const minPx=Math.min(60,maxW*0.15);
+            const newPx=Math.max(minPx,Math.min(maxW,startW+sign*(ev.clientX-startX)));
+            lastPct=Math.max(10,Math.min(100,Math.round((newPx/maxW)*100)));
+            wrap.style.width=lastPct+'%';img.style.width='100%';
+          };
+          const fim=()=>{
+            limpaArrasto?.();limpaArrasto=null;
+            wrap.classList.remove('resizing');
+            if(lastPct===null)return;
+            const pos=typeof getPos==='function'?getPos():null;
+            if(typeof pos!=='number')return;
+            const cur=view.state.doc.nodeAt(pos);
+            if(cur&&cur.type===atual.type&&cur.attrs.largura!==lastPct){
+              const tr=view.state.tr.setNodeMarkup(pos,undefined,{...cur.attrs,largura:lastPct});
+              try{tr.setSelection(TT.pm.state.NodeSelection.create(tr.doc,pos))}catch(x){}
+              view.dispatch(tr);
+            }
+          };
+          const cancel=()=>{limpaArrasto?.();limpaArrasto=null;wrap.classList.remove('resizing');pinta(atual)};
+          h.addEventListener('pointermove',move);h.addEventListener('pointerup',fim);h.addEventListener('pointercancel',cancel);
+          window.addEventListener('pointermove',move);window.addEventListener('pointerup',fim);window.addEventListener('pointercancel',cancel);
+          limpaArrasto=()=>{
+            h.removeEventListener('pointermove',move);h.removeEventListener('pointerup',fim);h.removeEventListener('pointercancel',cancel);
+            window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',fim);window.removeEventListener('pointercancel',cancel);
+          };
+        });
+        wrap.appendChild(h);
+      }
+      return {dom:wrap,ignoreMutation:()=>true,stopEvent:e=>!!(e.target instanceof Element&&e.target.closest('.nt-img-h')),update(n){if(n.type!==atual.type)return false;if(n.attrs.src!==atual.attrs.src||n.attrs.largura!==atual.attrs.largura)pinta(n);atual=n;return true},destroy(){limpaArrasto?.();limpaArrasto=null}};
     }},
   }).configure({inline:false,allowBase64:false});
 }
@@ -589,12 +639,9 @@ function ntDivideToggle(ed){
   const {state,view}=ed,s=state.selection,$=s.$from;
   if($.parent.type.name!=='detailsSummary'||!$.sameParent(s.$to))return false;
   if(s.empty&&$.parentOffset===$.parent.content.size){
-    // 1.67: Enter no FIM do título: toggle sem conteúdo (ou fechado) gera outro toggle logo abaixo, como lista gera outro item; título vazio num toggle vazio sai dele.
-    // Toggle aberto com conteúdo mantém o comportamento de ir para dentro dele.
+    // 1.74: Enter no FIM do título do toggle (aberto ou fechado, vazio ou com conteúdo) gera outro toggle logo abaixo; título vazio num toggle vazio sai para parágrafo.
     const det=$.node($.depth-1),cont=det.lastChild,N=state.schema.nodes,ini=$.before($.depth-1);
     const vazio=cont.childCount===1&&cont.firstChild.type.name==='paragraph'&&!cont.firstChild.content.size;
-    const dom=view.nodeDOM(ini),aberto=!(dom instanceof Element)||dom.classList.contains('is-open');
-    if(!vazio&&aberto)return false;
     const tr=state.tr,fim=ini+det.nodeSize;
     if(vazio&&!$.parent.content.size){
       if($.node($.depth-2).canReplaceWith($.index($.depth-2),$.index($.depth-2)+1,N.paragraph)){tr.replaceWith(ini,fim,N.paragraph.create());tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,ini+1));view.dispatch(tr.scrollIntoView());return true}

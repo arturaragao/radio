@@ -264,7 +264,7 @@ function ntBselTab(ed,pos,sai){
     tr.delete(ini,fim);   // (depois do ponto de entrada: não o desloca)
     novo=vazio?fimC-cont.firstChild.nodeSize:fimC;
     if(vazio)tr.replaceWith(novo,fimC,nodes);else tr.insert(novo,nodes);
-    ntAbertoSalva(ant.attrs.id,true);abre=antPos;
+    ntAbertoSalva(ant.attrs.id,true);abre=antPos;const domAntes=v.nodeDOM(antPos);if(domAntes instanceof Element)ntPoeAberto(domAntes,true);
   }else{
     if(rs.some(r=>(r.node.attrs.indent||0)>0))return void ntBselRecuo(v,rs,-1,pos);
     if(pai.type.name!=='detailsContent')return;
@@ -322,7 +322,7 @@ function ntBselSolta(v,e,pos){
 let ntUltPonteiro='mouse',NTR=null;
 const ntCliqueContexto=e=>e.button===2||(e.button===0&&e.ctrlKey&&/Mac|iPhone|iPad/.test(navigator.platform));
 document.addEventListener('pointerdown',e=>{ntUltPonteiro=e.pointerType},true);
-const NT_TEXTO_SEL='p,h1,h2,h3,li,summary,blockquote,hr,img,a,button,input,select,textarea,label,[data-type="detailsSummary"],.nt-plink,.nt-callout-c,.nt-lemb,.nt-alca,.nt-menu-bloco,.nt-barra,.nt-slash,.nt-pop,.nt-busca,.nt-modal,.nt-topo,.nt-lat,.nt-pan-topo,.nt-pan-titulo,.nt-atalhos,.nt-seta';
+const NT_TEXTO_SEL='p,h1,h2,h3,li,summary,blockquote,hr,img,.nt-img-h,a,button,input,select,textarea,label,[data-type="detailsSummary"],.nt-plink,.nt-callout-c,.nt-lemb,.nt-alca,.nt-menu-bloco,.nt-barra,.nt-slash,.nt-pop,.nt-busca,.nt-modal,.nt-topo,.nt-lat,.nt-pan-topo,.nt-pan-titulo,.nt-atalhos,.nt-seta';
 function ntBselCtx(t){
   if(!(t instanceof Element))return null;
   if(NP?.ed)return t.closest('#nt_pan')?NP:null;

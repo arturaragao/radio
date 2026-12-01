@@ -339,6 +339,25 @@ function fcHojeAtualiza(b){
   }
   return mudou;
 }
+function fcLotesQuestoes(){
+  const ativos=new Set(fcAtivos().map(c=>c.id));
+  const map=new Map();
+  fcQCards().forEach(k=>{
+    if(!k||!k.lote||!k.id||!ativos.has(k.id))return;
+    let g=map.get(k.lote);if(!g){g={nome:k.lote,ids:[]};map.set(k.lote,g)}
+    g.ids.push(k.id);
+  });
+  return [...map.values()];
+}
+function fcLoteStart(nome){
+  const l=fcLotesQuestoes().find(x=>x.nome===nome);
+  if(!l||!l.ids.length){toast('Nenhum cartão ativo neste lote.');return}
+  const rsId='lote:'+nome;
+  const bEx=(cfg.fcBlocos||[]).find(x=>x.rs===rsId&&!x.fim);
+  if(bEx&&fcBlocoCarrega(bEx)){persist('_est');go('fcstudy');return}
+  const now=Date.now(),b={id:'b'+now.toString(36),hoje:'',rs:rsId,titulo:nome,ids:l.ids.slice(),i:0,resp:{},fim:false,t0:now,u:now};
+  fcBlocoSalvaNovo(b);fcBlocoCarrega(b);go('fcstudy');
+}
 function fcHojeStart(){
   const h=fcHojeData();
   const bEx=(cfg.fcBlocos||[]).find(x=>x.hoje===h&&!x.fim);
@@ -903,6 +922,7 @@ function vFc(){
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
   </div>
+  ${fcLotesQuestoes().map(l=>{const rsId='lote:'+l.nome,b=(cfg.fcBlocos||[]).find(x=>x.rs===rsId&&!x.fim);const feitos=b?l.ids.filter(id=>b.resp&&b.resp[id]).length:0,tot=l.ids.length;const nmEsc=esc(l.nome).replace(/'/g,"\\'");return `<div class="fc-hoje-box"><div class="row" style="justify-content:space-between;align-items:center"><div><b>${esc(l.nome)}</b> <span class="pill">${feitos}/${tot}</span><div class="mut" style="font-size:.82rem;margin-top:2px">Questões prioritárias com imagem para revisar e aprovar</div></div><button type="button" class="b s" onclick="fcLoteStart('${nmEsc}')">${feitos&&feitos<tot?`Continuar (${feitos}/${tot})`:`Estudar bloco (${tot})`}</button></div>${barra(pct(feitos,tot),feitos>=tot?'g':'')}</div>`}).join('')}
   <label class="check" style="margin-top:10px;font-size:.86rem"><input type="checkbox" id="fc_novos_pri" ${cfg.fcNovosPrimeiro?'checked':''} onchange="cfg.fcNovosPrimeiro=this.checked;persist('_est');render()"> Novos primeiro (sem repetir errado na mesma sessão)</label></div>
   <div class="card"><h3>Selecionar por tags</h3>${Object.keys(TG).length?`<div>${Object.entries(TG).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<button class="tag ${fcTags.has(k)?'on':''}" style="cursor:pointer" onclick="fcTog('${k.replace(/'/g,"\\'")}')">${esc(x.t)} · ${x.n}</button>`).join('')}</div>
   <p class="row" style="margin-top:10px"><button class="b" ${fcTags.size&&nSel?'':'disabled'} onclick="fcStart()">Estudar selecionados (${fcTags.size?nSel:0})</button><button class="b s" ${fcTags.size?'':'disabled'} onclick="fcTags.clear();render()">Limpar seleção</button><span class="mut">Cartões com qualquer uma das tags marcadas. A lista abaixo e o botão Estudar agora também respeitam a seleção.</span></p>`:'<p class="mut">Os cartões ainda não têm tags.</p>'}</div>

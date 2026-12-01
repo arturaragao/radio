@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### Não lançado
+
+- feat: docs/HISTORICO.md gerado do git log (scripts/historico.py + Action) (#5)
+
 ### 1.74.2 — 01/12/2026
 
 - feat: setas cima/baixo usam scroll suave qRola nos Flashcards (v1.74.2)

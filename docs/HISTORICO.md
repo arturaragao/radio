@@ -1,3 +1,474 @@
+<!-- auto:inicio -->
+## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
+
+### 1.74.2 — 01/12/2026
+
+- feat: setas cima/baixo usam scroll suave qRola nos Flashcards (v1.74.2)
+- release: 1.74.2 — renova SW para exibir bloco Lote 1 de flashcards
+- feat: bloco de lotes de questoes na aba Flashcards
+- docs: enxuga contexto (CLAUDE.md -> @AGENTS.md enxuto; histórico literal em docs/)
+
+### 1.74.1 — 01/12/2026
+
+- fix: Backspace dentro de toggle volta ao título e alinha Preliminares/Banco de Laudos (v1.74.1)
+
+### 1.74.0 — 01/12/2026
+
+- feat: Notas resize de imagens pelos cantos, Enter em toggle e Tab em toggle (v1.74.0)
+
+### 1.73.0 — 30/11/2026
+
+- feat: Notas toggles fechados, Backspace na linha e cópia sem marcadores em USG/TC/RM (v1.73.0)
+
+### 1.72.3 — 27/11/2026
+
+- fix: cache-bust ?v= em laudos-app.js e drive.js para eliminar versao antiga em cache (v1.72.3)
+
+### 1.72.2 — 27/11/2026
+
+- fix: remove popup automatico prompt=none do Google Drive (v1.72.2)
+
+### 1.72.1 — 27/11/2026
+
+- perf: renderizacao sob demanda no Banco de Laudos, boot nao bloqueante e timeout no SW (v1.72.1)
+
+### 1.72.0 — 27/11/2026
+
+- feat: Notas (Delete/toggle/lista/barra), Drive e offline persistentes, remove filtro comNota (v1.72.0)
+
+### 1.71.0 — 27/11/2026
+
+- feat: Banco de Laudos largura total, barra superior, arvore por modalidade e ordem na lateral (v1.71.0)
+
+### 1.70.0 — 27/11/2026
+
+- chore: bump v1.70.0 (Ctrl+F nas Notas)
+- fix: painel Ctrl+F, performance, setas e fechamento de toggles
+
+### 1.69.0 — 26/11/2026
+
+- feat: Ctrl+F restaura toggles, design Sepia no Banco de Laudos e ID paciente (v1.69.0)
+
+### 1.68.0 — 26/11/2026
+
+- feat: pagina Banco de Laudos na aba Notas (v1.68.0)
+- chore: adiciona .antigravityignore
+
+### 1.67.0 — 26/11/2026
+
+- app 1.67.0: Notas (colar sem linha extra, imagem selecionada, Enter repete toggle, padronizar achado+conclusao) e Notion ZIP >200 MB
+
+### 1.66.0 — 21/11/2026
+
+- app 1.66.0: flashcards sem repetidos, bloco do dia embaralhado por incidência; Preliminares copiar só seleção, busca melhor, check fecha o exame
+
+### 1.65.0 — 19/11/2026
+
+- app 1.65.0: aviso de sincronização discreto (ponto + 1–2 palavras, detalhes no clique); Enter no meio do texto nas Notas divide o bloco como no Notion
+- app 1.65.0 (correção): não trava em 'Carregando banco…' — migração de flashcards rodava antes de let fcs (TDZ); IndexedDB bloqueado não segura a abertura; cache do SW renovado
+- app 1.65.0: fila durável de sincronização (IndexedDB), reenvio com backoff, mescla de conflito, avisos claros, exportar pendências
+
+### 1.64.0 — 18/11/2026
+
+- app 1.64.0: Preliminares fechados, offline clean, aviso só Atualizar/×, cards renderizados, painel compacto, imagens e 403 corrigidos
+
+### 1.63.0 — 18/11/2026
+
+- app 1.63.0: Flashcards — Espaço/Enter/G, filtros por tema e imagem, 100 por dia por incidência, baralho de questões; Notas: cursor no fim do colado
+
+### 1.62.0 — 18/11/2026
+
+- app 1.62.0: Notas rápidas (salvar com debounce, abrir do cache), botão baixar offline, Preliminares com dias abertos
+
+### 1.61.0 — 16/11/2026
+
+- app 1.61.0: Flashcards — painel do bloco, setas, retomada, imagens fi/vi, 👍/👎 com motivo, Novos primeiro
+
+### 1.60.0 — 16/11/2026
+
+- app 1.60.0: aba Questões abre no tema escuro, demais abas no claro (tema auto)
+
+### 1.59.0 — 15/11/2026
+
+- app 1.59.0: Notas — sem barra 25–100%/lixeira na imagem; clique direito mantém a seleção (menu Copiar/Recortar na seleção de blocos)
+
+### 1.58.0 — 14/11/2026
+
+- app 1.58.0: Notas — botão "Notas" fixo no topo ao lado do ≡ da lateral (destacado quando aberta)
+
+### 1.57.0 — 14/11/2026
+
+- app 1.57.0: Notas — arrasto célula a célula em qualquer nível (toggle inteiro só pela linha do título); Tab recua qualquer bloco sob o de cima (atributo indent), Shift+Tab desfaz
+
+### 1.56.0 — 14/11/2026
+
+- app 1.56.0: Notas — arrasto estilo Notion nos filhos do toggle, copiar blocos com imagens, clique na imagem só seleciona e duplo clique amplia
+
+### 1.55.0 — 13/11/2026
+
+- app 1.55.0: laudos guardados no aparelho só com interruptor (IndexedDB radio-laudos, desligado por padrão), clique no acesso copia o número, botão 'copiar laudo' no Corrigido, lateral das Notas sem ícones e sem 'Nenhuma página fora de pasta'
+
+### 1.54.0 — 13/11/2026
+
+- app 1.54.0: Ctrl+P busca dentro dos laudos dos Preliminares (índice só em memória, download em segundo plano 4 por vez), Preliminares com lista Por dia / Por exame
+
+### 1.53.0 — 13/11/2026
+
+- app 1.53.0: abre em Notas; Preliminares com check de conferido, pendentes, filtros Hoje/3/7/30 dias, agrupado por dia, sem rodapé do PACS, clique no acesso copia preliminar, cópia limpa do corrigido, rolagem estável; Notas: '> ' vira toggle na linha, fim da duplicação por bloco movido, Tab/Shift+Tab em imagem e linha comum, rolagem estável ao fechar toggle
+
+### 1.52.0 — 13/11/2026
+
+- app 1.52.0: resumos ligados ao Painel (botão 📖 por tema/subtema), botão de flashcards no fim do resumo que abre o estudo direto, Foco sem coluna Meta, fileira do dia em uma linha
+
+### 1.51.0 — 13/11/2026
+
+- app 1.51.0: tabelas nas Notas (/Tabela, minibarra de linhas/colunas, Tab entre células, tabela em toggle, import do Notion gera tabela)
+
+### 1.50.5 — 13/11/2026
+
+- app 1.50.5: Preliminares sem ícone e sem legenda; 'sem mudanças'
+
+### 1.50.4 — 13/11/2026
+
+- app 1.50.4: Preliminares vira pagina especial dentro de Notas (pasta Laudos, abaixo de Notas USG); aba do topo removida
+
+### 1.50.3 — 13/11/2026
+
+- app 1.50.3: Preliminares — Corrigido abre direto, preliminar/definitivo recolhidos, laudo em folha Arial sem espaçamento
+
+### 1.50.2 — 12/11/2026
+
+- app 1.50.2: Preliminares mostra 'aguardando definitivo' para exame ainda sem laudo do chefe
+
+### 1.50.1 — 12/11/2026
+
+- app 1.50.1: Chave dos laudos em Config › Geral (salvar, testar, remover)
+- Notas: lateral sem icones, barra centralizada e menu ... na direita com Historico e Atalhos
+- Notas: Quick Switcher de paginas (Alt+K e botao Ir para)
+
+### 1.50.0 — 12/11/2026
+
+- app 1.50.0: página Preliminares (Categoria › Exame › Acesso › Preliminar/Definitivo/Corrigido, ✓ lido) lendo o repo privado laudos-tutu-dados
+
+### 1.49.1 — 12/11/2026
+
+- app 1.49.1: sync nunca descarta texto (união de blocos na migração e no 409, página vazia não sobrescreve, cópia antes de redução >50%) e tela Versões no estilo Notion
+
+### 1.49.0 — 12/11/2026
+
+- app 1.49.0: lateral some em 150 ms, Ctrl+C copia imagem, páginas no estilo Notion (topo e título grande), faixas do celular no tema, /imagem no celular, frases-padrão ocultas
+
+### 1.48.0 — 11/11/2026
+
+- app 1.48.0: sync simples — página por arquivo + índice, última gravação vence, Versões pelo histórico do GitHub, Notas como página, páginas na área principal, sync isolada em build/sync-notas.js, teste rápido
+- wip 1.48: sync simples (página por arquivo, última gravação vence, Versões) — Codex parou no limite; 245/261, falta adaptar testes de UI e revisão
+- Ícone maskable com R menor
+
+### 1.47.0 — 11/11/2026
+
+- app 1.47.0: Atualizar do Notion (.zip) com tela de diferenças por bloco, aplicar parcial e cópia antes de aplicar
+
+### 1.46.0 — 11/11/2026
+
+- app 1.46.0: diário de recuperação limitado por bytes (só poda o já confirmado), aviso claro de cota e uso do armazenamento em Backup
+
+### 1.45.0 — 11/11/2026
+
+- app 1.45.0: teste de build do Salvo na linha do título
+- app 1.45.0: barra lateral discreta e nas abas próprias, Notas em nova aba, excluir no clique direito/⋮⋮, arrastar listas, Atalhos recolhível, Salvo na linha do título
+
+### 1.44.0 — 11/11/2026
+
+- app 1.44.0 (parcial): indicador de sync, busca ao voltar ao app, lista de Conflitos, detector de perda com Restaurar, Backup e recuperação
+
+### 1.43.1 — 11/11/2026
+
+- app 1.43.1: lê plano.json acima de 1 MB pelo blob, grava JSON compacto e mostra o motivo real do erro de sync
+
+### 1.43.0 — 11/11/2026
+
+- app 1.43.0: ícone R serifado, Notas (toggle, paleta e cor padrão, barra enxuta, barra lateral no hover e redimensionável, sem Recentes, páginas em abas próprias), pastas de páginas, importar .zip HTML do Notion e migração segura da fila de pendentes da 1.42
+- privacidade: remove dados pessoais e arquivos de rascunho do repo público
+
+### 1.42.0 — 09/11/2026
+
+- app 1.42.0: Radio (Sépia nítido claro/escuro), Ctrl+F, Ctrl+P, seleção de blocos, histórico, @lembrete, frases, offline total + 1.41 (barra, páginas, barra lateral) e correções da revisão
+
+### 1.40.0 — 09/11/2026
+
+- app 1.40.0: aba Notas como página do Notion (Tiptap), sincronização rápida com fusão por bloco, modo noturno Sépia
+
+### 1.38.0 — 09/11/2026
+
+- app 1.38.0: notas em coluna única, toggles estilo Notion, clique abre edição (sem botão Editar), colar imagem com Ctrl+V
+
+### 1.37.0 — 06/11/2026
+
+- app 1.37.0: lista com bolinhas nas notas, clicar fora salva, responder não mexe no scroll
+
+### 1.36.2 — 06/11/2026
+
+- app 1.36.2: Classificação PersonalRad abaixo de Dados do site
+
+### 1.36.1 — 06/11/2026
+
+- app 1.36.1: rótulos Modalidade e Disciplina nas tags PersonalRad
+
+### 1.36.0 — 06/11/2026
+
+- app 1.36.0: tags PersonalRad por nível no Banco (questão aberta) e no quiz após responder
+
+### 1.35.1 — 06/11/2026
+
+- app 1.35.1: área seg = Segurança, qualidade e estatística
+
+### 1.35.0 — 06/11/2026
+
+- app 1.35.0: célula Foco até a prova (CBR) no Painel, ao vivo; Banco em ordem decrescente + filtro Só CBR
+
+### 1.34.0 — 06/11/2026
+
+- Notas 1.34.0: colunas independentes (sem buraco ao recolher) e arrasto refeito
+
+### 1.33.0 — 05/11/2026
+
+- Notas 1.33.0: toggle por nota, painel flutuante para criar/editar, arrasto fluido
+
+### 1.32.0 — 05/11/2026
+
+- Notas 1.32.0: ordem manual por arrasto, texto inteiro visível, até 2 por fileira
+
+### 1.31.3 — 03/11/2026
+
+- app 1.31.3: calendário volta a mostrar tarefas por data + 50 questões fixas por dia
+
+### 1.31.2 — 03/11/2026
+
+- app 1.31.2: sem classificação antes de responder; depois banco/Codex + PersonalRad; painel só Codex
+
+### 1.31.1 — 03/11/2026
+
+- 1.31.1: tags do PersonalRad nunca aparecem na questão (só servem para a área)
+
+### 1.31.0 — 03/11/2026
+
+- 1.31.0: abre em Tarefas, visual clean em Tarefas/Notas, sem seleção da célula, Ferramenta amarelo e Tarefa verde
+
+### 1.30.0 — 03/11/2026
+
+- feat: versão 1.30.0 com tarefas compactas e arrasto entre tipos (#3)
+
+### 1.29.0 — 03/11/2026
+
+- 1.29.0: Tarefas em 2 colunas e compactas, editor com acoes no topo (sem Etiquetas, clique fora cancela, Ctrl+Enter salva), reordenar com Alt+setas/arrastar, duplo clique no Calendario abre o painel do dia
+
+### 1.28.0 — 03/11/2026
+
+- 1.28.0: login GitHub só em 401, borda azul sutil, toggles estilo Notion, abas Calendário/Tarefas/Notas, meta 50, tags PersonalRad visíveis
+
+### 1.27.0 — 31/10/2026
+
+- 1.27.0: aba Calendário, tarefas em cards por tipo, duplo clique edita, editor com negrito/sublinhado/cor
+
+### 1.26.0 — 31/10/2026
+
+- 1.26.0: prova fixa 12/12/2026, RI 50/dia, adição rápida em passos com chips pastel
+
+### 1.25.1 — 29/10/2026
+
+- sw.js: cache na versão do app (bcbr-1.25.1), gerado pelo montar.py; apaga caches antigos (#2)
+- 1.25.1: classificacao so aparece depois de responder (#1)
+
+### 1.6.3 — 26/10/2026
+
+- testes e CLAUDE.md alinhados à extensão 1.6.3
+
+### 1.25.0 — 26/10/2026
+
+- 1.25.0: dificuldade pelo % do PersonalRad (>60 fácil, <30 difícil); infos só depois de responder; Banco no formato do Notion
+
+### 1.24.0 — 26/10/2026
+
+- 1.24.0: Banco abre a questão completa no toggle; dificuldade só depois de responder
+
+### 1.23.1 — 26/10/2026
+
+- App 1.23.1: dificuldade, acerto dos alunos e % só aparecem depois de responder
+
+### 1.23.0 — 26/10/2026
+
+- App 1.23.0: dificuldade com % no topo, % nas alternativas, errada marcada em vermelho, aviso de erro, pesos de incidência/prova
+
+### 1.22.1 — 26/10/2026
+
+- App 1.22.1: dificuldade pelo acerto real do PersonalRad, acerto dos alunos no gabarito, edição manual prevalece
+
+### 1.22.0 — 26/10/2026
+
+- 1.22.0: aba Estudar com áreas na ordem do corpo, nomes novos (Trato gastrointestinal/urogenital, Ginecologia e Obstetrícia), sem Ultrassonografia Geral e sem Tipo de conteúdo; métodos de imagem por dados/metodos.json
+
+### 1.21.2 — 26/10/2026
+
+- 1.21.2: calendário (Mês e Semana) começa no domingo
+
+### 1.21.1 — 26/10/2026
+
+- 1.21.1: Semana volta ao visual anterior (grade como o Mês, ícones/cores dos tipos, só etiqueta BR/HSI, meta recalculada); RI do dia não reseta mais, só cresce
+
+### 1.21.0 — 26/10/2026
+
+- 1.21.0: Semana em 7 colunas, atrasadas, desfazer, prioridade, subtarefas, repetição, texto natural, lembrete/widget (Android), anexos e nota, plantões da escala
+
+### 1.20.1 — 26/10/2026
+
+- 1.20.1: aba Semana volta a juntar calendário e tarefas (mantém ideias sem 💡, sem temas fracos/anotações/prioridades)
+
+### 1.20.0 — 26/10/2026
+
+- 1.20.0: Semana com sub-abas Tarefas | Calendário, ideias sem 💡, sem temas fracos/anotações, sem prioridades, atalho Nova tarefa abre a criação
+
+### 1.19.4 — 24/10/2026
+
+- 1.19.4: ideias concluídas ou apagadas na aba Semana não voltam mais (caixa só acrescenta)
+
+### 1.19.3 — 24/10/2026
+
+- 1.19.3: título curto das ideias 💡 (tira 'eu queria que', 'tipo', 'né'; 1ª frase, até 8 palavras)
+
+### 1.19.2 — 24/10/2026
+
+- 1.19.2: atualização instantânea (confere versao.txt ao abrir/voltar e recarrega sozinho; sw sem cache HTTP) + caixa de ideias vira tarefas 💡 (feitas = concluídas)
+
+### 1.19.1 — 24/10/2026
+
+- 1.19.1: botão de tema só com ícone (◐/☀/☾) e topo sem quebrar linha no celular
+
+### 1.19.0 — 24/10/2026
+
+- 1.19.0: ideias do widget Ideia (APK 1.3, tipo:'ideia') viram tarefa Ferramenta sem data '💡 título' com o texto nos detalhes
+
+### 1.18.3 — 24/10/2026
+
+- 1.18.3: no app Android o topo mostra a versão do site e a do APK
+
+### 1.18.2 — 24/10/2026
+
+- 1.18.2: ao deslizar, a questão abre com o cartão logo abaixo do cabeçalho (grade e painel ficam acima)
+
+### 1.18.1 — 24/10/2026
+
+- 1.18.1: 🎤 no app Android usa o reconhecedor nativo (voz do navegador não funciona na WebView), aviso ao importar tarefa por voz, deslizar entre questões abre já na questão (grade fica acima)
+
+### 1.18.0 — 24/10/2026
+
+- 1.18.0: Nova tarefa com vários dias e + novo tipo (opcionais), clique seleciona tarefa (atalhos valem; 2º clique edita), clique no vazio seleciona a célula Tarefas, pendentes de dias passados vão para hoje
+
+### 1.17.0 — 24/10/2026
+
+- 1.17.0: deslizar entre questões, semana começa no domingo, detalhes editáveis no texto, sem selo adiado, arrastar tarefas de volta (mouse e toque 300 ms), rascunho da Nova tarefa, Nova tarefa de 1 campo (Enter salva), interpretar data/hora/urgente no texto, voz (🎤 e ?acao=voz), importa tarefas da tela nativa do Android
+
+### 1.16.0 — 23/10/2026
+
+- 1.16.0: calendário Mês|Semana|Lista (sem coluna S41), editar tarefa direto no texto, ▸ ao lado do check, cor do evento não apaga o nome, arrastar sem espera (mouse), concluídas somem em 5 s + botão ✓ N, abre na Semana, tarefa urgente (U), atalhos do ícone (Nova tarefa, RI do dia), ponte para o app Android
+
+### 1.15.0 — 23/10/2026
+
+- 1.15.0: bolinhas na cor do tipo, arrastar tarefa entre dias/Hoje/Tarefas, eventos do dia (selo largo como BR/HSI), detalhes da tarefa (▸), Ferramenta/Estudo direto em Tarefas, grade de questões sem limite, abrir rápido no celular (cópia do aparelho + aviso de versão/questões novas)
+
+### 1.14.1 — 22/10/2026
+
+- 1.14.1: célula de adicionar item numa linha só, sem o fundo vermelho (classe c1 colidia com a cor do calendário); 'Sem data' vira 'Tarefas' sem a descrição
+
+### 1.14.0 — 22/10/2026
+
+- 1.14.0: tipos de item (Tarefas com subtemas, tipos novos), tarefas sem data acima do calendário, Alt+A com Quando (hoje/dia/sem data + mini calendário), Hoje compacto, cartões arrastáveis em todas as abas
+- teste/: kit de teste local (servidor + API do GitHub simulada lendo ../banco-cbr-app; só código)
+
+### 1.13.0 — 22/10/2026
+
+- 1.13.0: Tab na questão, Semana pelo teclado, tecla G e setas alternativas↔imagens, rolagem suave configurável, todos os atalhos em Config, meta única (= Revisão do dia)
+
+### 1.12.1 — 22/10/2026
+
+- 1.12.1: setas ↑/↓ rolam a página 40px (passo do Chrome), independente do foco
+
+### 1.12.0 — 22/10/2026
+
+- 1.12.0: aba Questões, atalho I nas imagens, rodapé de atalhos, rolagem nativa, imagem sem piscar
+
+### 1.11.0 — 22/10/2026
+
+- App 1.11.0: Tab = próxima aba, Shift+Tab = anterior
+- RI: plural de difícil
+
+### 1.10.1 — 22/10/2026
+
+- App 1.10.1: texto e contador da Revisão Inteligente seguem a lista real (novas, erradas, fáceis/médias); tira o cartão Instalar
+
+### 1.10.0 — 22/10/2026
+
+- App 1.10.0: ícones PNG para instalar no Android + botão Instalar; RI do dia = meta, com repetida rara (errada com certeza/fácil); Alt+A adiciona tarefa (tipo e dias pelo teclado) + botão +
+- Esconde comentário do Gemini marcado como suspeito (fica só o do curso)
+- Fase 1: CLAUDE.md por projeto + testes automáticos a cada push
+
+### 1.9.0 — 21/10/2026
+
+- App 1.9.0: plantão BR = dia de estudo até no fim de semana/feriado, HSI em dia útil = estudo; números da meta vão para a aba Hoje; item de ferramenta automático pela lista de prioridades; botão da lista de prioridades
+
+### 1.8.0 — 21/10/2026
+
+- App 1.8.0: calendário da aba Semana redesenhado (grade grande no PC e no celular, lista, estágio do mês, BR/HSI, feriados, tema e foco do dia; calendário em cima, hoje embaixo)
+
+### 1.7.0 — 21/10/2026
+
+- App 1.7.0: aba Semana vira calendário do mês (colorido pelo ritmo, editar dia/semana/mês, meta automática só em dias de estudo)
+
+### 1.6.0 — 21/10/2026
+
+- app 1.6.0: aba Semana (substitui o artefato Minha Semana)
+
+### 1.5.4 — 20/10/2026
+
+- App 1.5.4: imagem não recarrega ao trocar de alternativa (cache), zoom corrigido, rolagem das setas mais curta, imagem um pouco menor
+
+### 1.5.3 — 20/10/2026
+
+- App 1.5.3: imagens com plano B (busca direto no GitHub se o service worker não servir), números em até 3 fileiras, botão Ver por dificuldade de volta, comentários sempre visíveis
+
+### 1.5.2 — 20/10/2026
+
+- App 1.5.2: versão ao lado do título
+
+### 1.5.1 — 20/10/2026
+
+- App 1.5.1: painel de questões em faixa horizontal acima da questão, abas visíveis (compacto padrão), botão Foco para entrar/sair
+
+### 1.5.0 — 20/10/2026
+
+- App 1.5.0: erro vira flashcard, aviso 'errou com certeza', comentários recolhidos quando acertou com certeza, meta diária até a prova (RI se ajusta), reta final com 30% de erradas; não classificadas entram no modo pré-prova
+
+### 1.4.0 — 20/10/2026
+
+- App 1.4.0: Modo pré-prova (máximo de questões novas, fáceis primeiro, incidência + erros, intercalado) em todos os pacotes; layout Compacto+Foco padrão; SW resiste a queda do GitHub
+
+### 1.3.0 — 20/10/2026
+
+- App 1.3.0: layouts da questão (otimizado padrão + 5 opções em Config) e setas ↑/↓ rolam a página depois de responder
+
+### 1.2.0 — 20/10/2026
+
+- App 1.2.0: minivisualizador de imagens (miniaturas, setas, contador; legenda de cada imagem após responder) + peso das áreas automático pela incidência
+
+### 1.1.0 — 20/10/2026
+
+- App 1.1.0: comentário novo do Claude (modelo didático) + botão de IA com 'Por que você errou' e flashcard
+
+### 1.0.0 — 20/10/2026
+
+- App Banco CBR 1.0.0 (parte 1): artefato + GitHub (questões, progresso, imagens), aba Banco nova, comentário do curso junto
+- Início: README
+<!-- auto:fim -->
+
 # Histórico do app Radio (ex-Banco CBR)
 
 Movido literalmente do CLAUDE.md em 01/12/2026. Mais novo em cima. A referência de como o salvamento das Notas funciona (1.48) está em NOTAS-SYNC.md.

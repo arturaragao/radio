@@ -1,4 +1,4 @@
-// Banco CBR app 1.72.3 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.73.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3067,6 +3067,43 @@ async function ntImgDados(img){
   const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);
   return c.toDataURL('image/jpeg',0.9);
 }
+const NT_SEM_MARCADOR_COPIA=new Set(['notas usg','notas tc','notas rm']);
+function ntPaginaSemMarcadorCopia(c){
+  const t=String(c?.paginaDados?.titulo||'');
+  const k=typeof norm==='function'?norm(t):t.toLowerCase().trim();
+  return NT_SEM_MARCADOR_COPIA.has(k);
+}
+function ntRemoveMarcadoresHTML(dom){
+  const uls=[...dom.querySelectorAll('ul:not([data-type="taskList"])')].reverse();
+  if(!uls.length)return false;
+  const bloco=new Set(['P','DIV','H1','H2','H3','H4','H5','H6','BLOCKQUOTE','PRE','TABLE','HR','UL','OL']);
+  for(const ul of uls){
+    const frag=document.createDocumentFragment();
+    for(const li of [...ul.children]){
+      if(li.tagName!=='LI'){frag.appendChild(li);continue}
+      let p=null;
+      const flush=()=>{if(p){frag.appendChild(p);p=null}};
+      for(const f of [...li.childNodes]){
+        if(f.nodeType===1&&bloco.has(f.tagName)){flush();frag.appendChild(f)}
+        else{if(!p)p=document.createElement('p');p.appendChild(f)}
+      }
+      flush();
+    }
+    ul.replaceWith(frag);
+  }
+  return true;
+}
+function ntCopiaSemMarcador(c,v,e,corta){
+  const st=v.state;
+  if(!ntPaginaSemMarcadorCopia(c)||st.selection.empty||!e?.clipboardData)return false;
+  const {dom,text}=v.serializeForClipboard(st.selection.content());
+  if(!ntRemoveMarcadoresHTML(dom))return false;
+  e.clipboardData.setData('text/html',dom.innerHTML);
+  e.clipboardData.setData('text/plain',text);
+  e.preventDefault();
+  if(corta)v.dispatch(st.tr.deleteSelection().scrollIntoView());
+  return true;
+}
 function ntCopiaRica(c,e,corta){
   const ed=c.ed;if(!ed||!navigator.clipboard?.write||!window.ClipboardItem)return false;
   const v=ed.view,st=v.state,grupo=ntBselPos(st),{Slice,Fragment}=TT.pm.model,faixas=[];let slice;
@@ -3076,6 +3113,7 @@ function ntCopiaRica(c,e,corta){
   if(!pos.length&&!grupo.length)return false;
   pos.sort((a,b)=>a-b);
   const els=pos.map(p=>v.nodeDOM(p)),{dom,text}=v.serializeForClipboard(slice),solo=pos.length===1&&slice.content.childCount===1&&slice.content.firstChild.type.name==='image';
+  if(ntPaginaSemMarcadorCopia(c))ntRemoveMarcadoresHTML(dom);
   const html=(async()=>{
     await Promise.all([...dom.querySelectorAll('img')].map(async(im,i)=>{const el=els[i];if(!(el instanceof HTMLImageElement))return;
       try{const src=im.getAttribute('src');im.setAttribute('src',await ntImgDados(el));im.setAttribute('data-nt-src',src)}catch(x){}}));
@@ -3162,7 +3200,7 @@ function ntIds(){
         if(!NT_COM_ID.includes(n.type.name))return !n.isTextblock&&n.type.name!=='table';
         const precisa=pai===depois.doc||n.type.name==='details';let id=n.attrs.id;
         if(id&&vistos.has(id))id=null;
-        if(!id&&precisa){id=ntNovoId();tr.setNodeMarkup(pos,undefined,{...n.attrs,id});mudou=true;if(n.type.name==='details')ntAbertoSalva(id,true)}
+        if(!id&&precisa){id=ntNovoId();tr.setNodeMarkup(pos,undefined,{...n.attrs,id});mudou=true}
         if(id)vistos.add(id);
         if(n.isTextblock||n.type.name==='table')return false;
       });
@@ -3214,7 +3252,7 @@ function ntLinhaViraToggle({tr,dispatch,state}){
   if(!dispatch)return true;
   const id=tb.attrs.id||null,filhos=noItem?pai.content.cut(tb.nodeSize):null,resto=filhos&&filhos.childCount?filhos:N.paragraph.create(),
     det=N.details.create({id},[N.detailsSummary.create(null,tb.content),N.detailsContent.create(null,resto)]);
-  ntAbertoSalva(id,true);let pos=$.before();
+  ntAbertoSalva(id,false);let pos=$.before();
   if(!noItem)tr.replaceWith(pos,pos+tb.nodeSize,det);
   else{
     const lista=$.node(d-2),listaPos=$.before(d-2),antes=lista.content.cut(0,$.before(d-1)-$.start(d-2)),depois=lista.content.cut($.after(d-1)-$.start(d-2)),partes=[];
@@ -3256,34 +3294,23 @@ function ntAtalhos(c){
       for(let d=s.$from.depth;d>0;d--)if(s.$from.node(d).type.name==='details')return this.editor.commands.setNodeSelection(s.$from.before(d));
       return false;
     },
-    'Backspace':()=>ntApagaToggleVazio(this.editor),
-    'Delete':()=>ntToggleParaParagrafo(this.editor),
+    'Backspace':()=>ntToggleParaParagrafo(this.editor,true),
+    'Delete':()=>ntToggleParaParagrafo(this.editor,false),
     'Enter':()=>ntDivideToggle(this.editor),
     'Mod-Alt-t':()=>ntTodosNo(c),'Mod-Enter':()=>ntToggleCursor(c),
     'Tab':()=>ntTab(this.editor,false),'Shift-Tab':()=>ntTab(this.editor,true)}}});
 }
-function ntToggleParaParagrafo(ed){
+function ntToggleParaParagrafo(ed,comTexto=false){
   const {state,view}=ed,s=state.selection,$=s.$from;
-  if(!s.empty||$.parent.type.name!=='detailsSummary'||$.parentOffset!==0||$.parent.content.size)return false;
+  if(!s.empty||$.parent.type.name!=='detailsSummary'||$.parentOffset!==0)return false;
+  if(!comTexto&&$.parent.content.size)return false;
   const det=$.node($.depth-1),ini=$.before($.depth-1),cont=det.lastChild,N=state.schema.nodes;
   let vazio=true;cont.forEach(n=>{if(n.type.name!=='paragraph'||n.content.size)vazio=false});
-  const tr=state.tr,nos=[N.paragraph.create()];
+  const attrs=det.attrs.indent?{indent:det.attrs.indent}:null;
+  const tr=state.tr,nos=[N.paragraph.create(attrs,$.parent.content)];
   if(!vazio)cont.forEach(n=>nos.push(n));
   tr.replaceWith(ini,ini+det.nodeSize,nos);
   try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,ini+1))}catch(e){}
-  view.dispatch(tr.scrollIntoView());return true;
-}
-// Backspace no início do título de um toggle VAZIO (sem título e só parágrafos vazios dentro) apaga o toggle numa transação (Ctrl+Z traz de volta) e põe o
-// cursor no fim do bloco anterior. Com conteúdo, vale o comportamento do Tiptap: o título vira parágrafo e o conteúdo sobe (também um passo só no Ctrl+Z).
-function ntApagaToggleVazio(ed){
-  const {state,view}=ed,s=state.selection,$=s.$from;
-  if(!s.empty||$.parent.type.name!=='detailsSummary'||$.parent.content.size||$.parentOffset!==0)return false;
-  const det=$.node($.depth-1);let vazio=true;
-  det.lastChild.forEach(n=>{if(n.type.name!=='paragraph'||n.content.size)vazio=false});
-  if(!vazio)return false;
-  const ini=$.before($.depth-1),tr=state.tr;
-  if($.node($.depth-2).childCount===1)tr.replaceWith(ini,ini+det.nodeSize,state.schema.nodes.paragraph.create());else tr.delete(ini,ini+det.nodeSize);
-  try{tr.setSelection(TT.pm.state.Selection.near(tr.doc.resolve(Math.min(ini,tr.doc.content.size)),-1))}catch(e){}
   view.dispatch(tr.scrollIntoView());return true;
 }
 function ntDivideToggle(ed){
@@ -3584,7 +3611,7 @@ function ntEditor(c,blocos,aoMudar){
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
       handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
-      handleDOMEvents:{copy:(v,e)=>ntCopiaRica(c,e,false),cut:(v,e)=>ntCopiaRica(c,e,true),
+      handleDOMEvents:{copy:(v,e)=>ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false),cut:(v,e)=>ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true),
         dblclick:(v,e)=>{   // 1.56: duplo clique na imagem abre o visualizador das questões (zoom, arrastar, Esc)
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
           e.preventDefault();zoom(img.currentSrc||img.src);return true}},
@@ -4321,8 +4348,8 @@ function ntBselExt(c){
           return false;
         },
         handleDOMEvents:{
-          copy(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e);return true},
-          cut(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e);ntBselApaga(v,p);return true},
+          copy(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e,c);return true},
+          cut(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e,c);ntBselApaga(v,p);return true},
           mousedown(v,e){
             if(ntCliqueContexto(e)){e.preventDefault();return true}
             if(e.button!==0)return false;
@@ -4356,9 +4383,10 @@ function ntBselNos(doc,rs){
   }
   return out.map(x=>x.itens?x.lista.type.create('id' in x.lista.attrs?{...x.lista.attrs,id:null}:x.lista.attrs,x.itens):x);
 }
-function ntBselCopia(v,pos,e){
+function ntBselCopia(v,pos,e,c){
   const {Slice,Fragment}=TT.pm.model,nodes=ntBselNos(v.state.doc,ntBselIntervalos(v.state.doc,pos));
   const {dom,text}=v.serializeForClipboard(new Slice(Fragment.from(nodes),0,0));
+  if(typeof ntPaginaSemMarcadorCopia==='function'&&ntPaginaSemMarcadorCopia(c))ntRemoveMarcadoresHTML(dom);
   e.clipboardData.setData('text/html',dom.innerHTML);e.clipboardData.setData('text/plain',text);e.preventDefault();
 }
 // Tira o nó de `p`; se o pai ficaria vazio: lista some junto (e a vez do pai dela), toggle/destaque/topo ficam com um parágrafo vazio.

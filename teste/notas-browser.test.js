@@ -69,7 +69,8 @@ test('Notas 1.39: página única estilo Notion no Chrome', {timeout:180000},asyn
     assert.equal(await ev("document.querySelectorAll('.nt-pm [data-type=\"details\"]').length"),1,'toggle criado');
     await digita('CRANIO');
     assert.equal(await ev("document.querySelector('.nt-pm summary').textContent"),'CRANIO','cursor foi para o título');
-    assert.equal(await ev("document.querySelector('[data-type=\"details\"]').classList.contains('is-open')"),true,'novo toggle nasce aberto');
+    assert.equal(await ev("document.querySelector('[data-type=\"details\"]').classList.contains('is-open')"),false,'novo toggle nasce fechado');
+    await click('.nt-seta');await espera(100);
     const antes=JSON.stringify(await json());
     assert.notEqual(await ev("getComputedStyle(document.querySelector('.nt-seta')).transform"),'none','aberto: seta gira (▼)');
     await click('.nt-seta');await espera(250);

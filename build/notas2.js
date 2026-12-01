@@ -185,8 +185,8 @@ function ntBselExt(c){
           return false;
         },
         handleDOMEvents:{
-          copy(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e);return true},
-          cut(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e);ntBselApaga(v,p);return true},
+          copy(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e,c);return true},
+          cut(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e,c);ntBselApaga(v,p);return true},
           mousedown(v,e){
             if(ntCliqueContexto(e)){e.preventDefault();return true}
             if(e.button!==0)return false;
@@ -220,9 +220,10 @@ function ntBselNos(doc,rs){
   }
   return out.map(x=>x.itens?x.lista.type.create('id' in x.lista.attrs?{...x.lista.attrs,id:null}:x.lista.attrs,x.itens):x);
 }
-function ntBselCopia(v,pos,e){
+function ntBselCopia(v,pos,e,c){
   const {Slice,Fragment}=TT.pm.model,nodes=ntBselNos(v.state.doc,ntBselIntervalos(v.state.doc,pos));
   const {dom,text}=v.serializeForClipboard(new Slice(Fragment.from(nodes),0,0));
+  if(typeof ntPaginaSemMarcadorCopia==='function'&&ntPaginaSemMarcadorCopia(c))ntRemoveMarcadoresHTML(dom);
   e.clipboardData.setData('text/html',dom.innerHTML);e.clipboardData.setData('text/plain',text);e.preventDefault();
 }
 // Tira o nó de `p`; se o pai ficaria vazio: lista some junto (e a vez do pai dela), toggle/destaque/topo ficam com um parágrafo vazio.

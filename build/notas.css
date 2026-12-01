@@ -325,7 +325,7 @@ body.nt-aba-pg>main{display:none}
 @media(max-width:700px){.nt-pagina-titulo{margin-top:32px;font-size:30px;padding-left:26px}}
 
 /* 1.50.4: Preliminares na barra lateral (pasta Laudos), página só de leitura */
-.nt-pg-prel{display:flex;align-items:center;gap:2px;border-radius:6px;padding-left:18px;user-select:none;-webkit-user-select:none}
+.nt-pg-prel{display:flex;align-items:center;gap:2px;border-radius:6px;user-select:none;-webkit-user-select:none}
 .nt-pg-prel:hover,.nt-pg-prel.on{background:var(--card2)}
 .nt-pg-prel-ic{flex:none;font-size:.8rem;opacity:.7;margin-right:2px}
 .nt.prel .nt-pg-opcoes{display:none}

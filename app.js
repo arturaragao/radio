@@ -1,4 +1,4 @@
-// Banco CBR app 1.74.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.74.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3344,7 +3344,7 @@ function ntAtalhos(c){
       for(let d=s.$from.depth;d>0;d--)if(s.$from.node(d).type.name==='details')return this.editor.commands.setNodeSelection(s.$from.before(d));
       return false;
     },
-    'Backspace':()=>ntToggleParaParagrafo(this.editor,true),
+    'Backspace':()=>ntToggleParaParagrafo(this.editor,true)||ntBackspaceNoToggle(this.editor),
     'Delete':()=>ntToggleParaParagrafo(this.editor,false),
     'Enter':()=>ntDivideToggle(this.editor),
     'Mod-Alt-t':()=>ntTodosNo(c),'Mod-Enter':()=>ntToggleCursor(c),
@@ -3361,6 +3361,23 @@ function ntToggleParaParagrafo(ed,comTexto=false){
   if(!vazio)cont.forEach(n=>nos.push(n));
   tr.replaceWith(ini,ini+det.nodeSize,nos);
   try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,ini+1))}catch(e){}
+  view.dispatch(tr.scrollIntoView());return true;
+}
+function ntBackspaceNoToggle(ed){
+  const {state,view}=ed,s=state.selection,$=s.$from;
+  if(!s.empty||$.parentOffset!==0||$.depth<2||$.parent.type.name!=='paragraph')return false;
+  const cont=$.node($.depth-1);
+  if(cont.type.name!=='detailsContent'||$.index($.depth-1)!==0)return false;
+  const det=$.node($.depth-2),detIni=$.before($.depth-2),sumFim=detIni+det.firstChild.nodeSize;
+  const p=$.parent,pIni=$.before(),pFim=$.after(),tr=state.tr;
+  if(p.content.size){
+    if(cont.childCount>1)tr.delete(pIni,pFim);
+    else tr.replaceWith(pIni,pFim,state.schema.nodes.paragraph.create());
+    tr.insert(sumFim,p.content);
+  }else if(cont.childCount>1){
+    tr.delete(pIni,pFim);
+  }
+  try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,sumFim))}catch(e){}
   view.dispatch(tr.scrollIntoView());return true;
 }
 function ntDivideToggle(ed){

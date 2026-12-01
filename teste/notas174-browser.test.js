@@ -142,5 +142,64 @@ test('Radio 1.74.0: Notas — resize de imagem, Enter em toggle/lista e Tab para
     assert.equal(doc.content[0].content[1].content[1].type, 'bulletList');
   });
 
+  await t.test('Backspace na 1a linha dentro do toggle volta ao fim do título do toggle', async () => {
+    // 1) Toggle aberto com parágrafo vazio dentro -> Backspace volta cursor ao fim do título
+    await reset(tg('Radio', par('')), par('fim'));
+    await ev(`(()=>{const d=document.querySelector('[data-type="details"]');d.classList.add('is-open')})()`);
+    const posDentro = await ev("(()=>{let p=0;NT.ed.state.doc.descendants((n,pos)=>{if(n.type.name==='detailsContent'){p=pos+2;return false}});return p})()");
+    await foco(posDentro);
+    await especial('Backspace');
+    await espera(80);
+    await digita('!');
+    await espera(80);
+    assert.deepEqual(await resumo(), ['details:Radio!', 'paragraph:fim']);
+
+    // 2) Toggle aberto com texto na 1a linha -> Backspace junta o texto no fim do título e mantém o cursor no ponto de junção
+    await reset(tg('Radio', par('linha')), par('fim'));
+    await ev(`(()=>{const d=document.querySelector('[data-type="details"]');d.classList.add('is-open')})()`);
+    const posTexto = await ev("(()=>{let p=0;NT.ed.state.doc.descendants((n,pos)=>{if(n.type.name==='detailsContent'){p=pos+2;return false}});return p})()");
+    await foco(posTexto);
+    await especial('Backspace');
+    await espera(80);
+    await digita('-');
+    await espera(80);
+    assert.deepEqual(await resumo(), ['details:Radio-linha', 'paragraph:fim']);
+  });
+
+  await t.test('Preliminares e Banco de Laudos ficam alinhados com as notas na pasta Laudos', async () => {
+    const pos = await ev(`(()=>{
+      const lat=document.getElementById('nt_lat');
+      if(lat){
+        const pt=[...lat.querySelectorAll('.nt-pt')].find(el=>/Laudos/i.test(el.querySelector('.nt-pt-nome')?.textContent||''));
+        if(pt&&!pt.classList.contains('aberta'))pt.querySelector('.nt-pt-seta')?.click();
+      }
+      const itens=[...document.querySelectorAll('#nt_lat .nt-pg-it')];
+      const pega=nome=>{
+        const it=itens.find(el=>(el.querySelector('.nt-pg-nome')?.textContent||'').trim()===nome);
+        if(!it)return null;
+        return {
+          itLeft:it.getBoundingClientRect().left,
+          alcaLeft:it.querySelector('.nt-pg-alca')?.getBoundingClientRect().left??null,
+          nomeLeft:it.querySelector('.nt-pg-nome')?.getBoundingClientRect().left??null
+        };
+      };
+      return {
+        prel:pega('Preliminares'),
+        laudos:pega('Banco de Laudos'),
+        usg:pega('Notas USG'),
+        tc:pega('Notas TC')
+      };
+    })()`);
+    assert.ok(pos.prel && pos.laudos, 'Preliminares e Banco de Laudos presentes na lateral');
+    const ref = pos.usg || pos.tc;
+    if (ref) {
+      assert.ok(Math.abs(pos.prel.nomeLeft - ref.nomeLeft) <= 1, `Preliminares (${pos.prel.nomeLeft}) alinhado com nota (${ref.nomeLeft})`);
+      assert.ok(Math.abs(pos.laudos.nomeLeft - ref.nomeLeft) <= 1, `Banco de Laudos (${pos.laudos.nomeLeft}) alinhado com nota (${ref.nomeLeft})`);
+    } else {
+      assert.ok(Math.abs(pos.prel.nomeLeft - pos.laudos.nomeLeft) <= 1);
+      assert.ok(pos.prel.nomeLeft - pos.prel.itLeft < 24, 'sem padding extra de 18px em .nt-pg-prel');
+    }
+  });
+
   assert.deepEqual(C.erros, []);
 });

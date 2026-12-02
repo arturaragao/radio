@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.75.2 — 02/12/2026
+
+- style(1.75.2): largura total e secoes mais sutis no verso dos flashcards
+
 ### 1.75.1 — 02/12/2026
 
 - feat(1.75.1): legenda menor abaixo, seções visuais no verso e trava anti-repetição

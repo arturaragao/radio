@@ -207,7 +207,8 @@ test('Notas 1.39: página única estilo Notion no Chrome', {timeout:180000},asyn
       const dt=new DataTransfer();dt.items.add(new File([png],'p.png',{type:'image/png'}));
       document.querySelector('.nt-pm').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))})()`);
     await espera(200);assert.equal(await ev("!!document.querySelector('.nt-img-ph')"),true,'marcador enquanto envia');
-    for(let i=0;i<60&&!await ev("!!document.querySelector('img.nt-img')");i++)await espera(100);
+    assert.equal(await ev("!!document.querySelector('img.nt-img')"),true,'imagem aparece na hora antes do envio terminar');
+    for(let i=0;i<60&&await ev("!!document.querySelector('.nt-img-ph')");i++)await espera(100);
     await ev("BCBR.api=window.__api");
     assert.equal(await ev("!document.querySelector('.nt-img-ph')"),true,'marcador some');
     const t1=await topo();assert.deepEqual(t1.map(n=>n.type).slice(0,3),['paragraph','image','paragraph'],'imagem no lugar do cursor (parágrafo vazio substituído)');

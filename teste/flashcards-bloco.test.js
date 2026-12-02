@@ -729,3 +729,22 @@ test('1.75.1 trava anti-repetição: card da mesma questão q já feita ou legen
   const disp=ctx.fcNovosDisponiveis().map(c=>c.id);
   assert.deepEqual([...disp],['c4']);
 });
+
+test('1.75.2 barra superior de flashcards fica em uma fileira só (.fcbar)',()=>{
+  const cards=[
+    {id:'c1',f:'F1',v:'V1',tg:'A',u:1},
+    {id:'c2',f:'F2',v:'V2',tg:'B',u:2}
+  ];
+  const ctx=criaCtx({cards,cfg:{fcBlocos:[
+    {id:'b1',titulo:'Bloco 1',ids:['c1'],i:0,resp:{},hist:[],re:{},u:1},
+    {id:'b2',titulo:'Bloco 2',ids:['c2'],i:0,resp:{},hist:[],re:{},u:2}
+  ]}});
+  ctx.fcRetoma('b1');
+  const html=ctx.vFcStudy();
+  assert.match(html,/^<div class="fcbar"><div class="fcbar-esq"><button[^>]*>Sair \(Esc\)<\/button><div class="qblocos">[\s\S]*?<\/div><\/div><button[^>]*>Encerrar bloco<\/button><\/div>/);
+  assert.doesNotMatch(html,/<div class="fcbar">[\s\S]*<span class="pill">/);
+  // Com apenas 1 bloco aberto, mostra o título em .pill na mesma fileira
+  ctx.ev("cfg.fcBlocos=[cfg.fcBlocos[0]]");
+  const html1=ctx.vFcStudy();
+  assert.match(html1,/^<div class="fcbar"><div class="fcbar-esq"><button[^>]*>Sair \(Esc\)<\/button><span class="pill">Bloco 1<\/span><\/div><button[^>]*>Encerrar bloco<\/button><\/div>/);
+});

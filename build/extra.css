@@ -183,4 +183,10 @@ body.emquiz:is(.lay-ajustada,.lay-otimizado) .gal .galm{min-height:0}
 .fc-grp-ct{font-size:.75rem;opacity:.8;white-space:nowrap}
 .fc-hoje-box{margin-top:14px;padding:12px 14px;border:1px solid var(--bd);border-radius:12px;background:var(--card2);display:flex;flex-direction:column;gap:8px}
 .fc-hcnt{font-weight:700;color:var(--pri-tx);font-variant-numeric:tabular-nums}
+.fcbar{flex-wrap:nowrap;gap:8px}
+.fcbar-esq{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.fcbar .qblocos{margin:0;flex:1;min-width:0}
+.fcbar .qblocos select{flex:0 1 360px;min-width:0;max-width:100%}
+.fcbar button{flex:none;white-space:nowrap}
+@media(max-width:600px){.fcbar{flex-wrap:wrap}}
 @media(max-width:520px){.fc-img-seg button{padding:5px 8px;font-size:.78rem}}

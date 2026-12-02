@@ -296,21 +296,104 @@ function ntTabelaBarra(c){
   for(const ev of ['selectionUpdate','update','focus','blur'])c.ed.on(ev,()=>{clearTimeout(c._tabT);c._tabT=setTimeout(pinta,ev==='blur'?150:0)});
 }
 
-// ===== Envio de imagem: reduz (1600 px, JPEG 0,82), grava em imagens/nota-<id>.jpg no repositório privado =====
-const NT_IMG_MAX=1600;
+// ===== Envio de imagem: reduz (1600 px, JPEG 0,82), guarda no cache local e envia em fila para imagens/nota-<id>.jpg =====
+const NT_IMG_MAX=1600,NT_IMG_PEND_LS='bcbr_img_pend',NT_IMG_ENVIANDO=new Set();
+let ntImgFila=Promise.resolve(),ntDrenandoImgs=false;
+function ntImgPendLista(){try{const l=JSON.parse(localStorage.getItem(NT_IMG_PEND_LS)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
+function ntImgPendMarca(nome,pend){
+  if(!nome)return;
+  try{
+    const l=ntImgPendLista().filter(x=>x!==nome);
+    if(pend)l.push(nome);
+    if(l.length)localStorage.setItem(NT_IMG_PEND_LS,JSON.stringify(l));
+    else localStorage.removeItem(NT_IMG_PEND_LS);
+  }catch(e){}
+}
+function ntImgMarcaEnvio(nome,ativo){
+  if(!nome)return;
+  if(ativo)NT_IMG_ENVIANDO.add(nome);else NT_IMG_ENVIANDO.delete(nome);
+  if(typeof document==='undefined')return;
+  document.querySelectorAll('.nt-img-wrap').forEach(w=>{
+    if(w.dataset.img!==nome)return;
+    w.classList.toggle('enviando',ativo);
+    const ph=w.querySelector('.nt-img-ph');
+    if(ativo&&!ph){const el=document.createElement('span');el.className='nt-img-ph';el.innerHTML='<span class="nt-giro"></span>Salvando…';w.appendChild(el)}
+    else if(!ativo&&ph)ph.remove();
+  });
+}
+async function ntImgSalvaCache(nome,blob){
+  window.BCBR?.imgRegistra?.(nome,blob);
+  try{await(await caches.open('bcbr-img')).put('./img/'+nome,new Response(blob,{headers:{'Content-Type':blob.type||'image/jpeg'}}))}catch(e){}
+}
 async function ntImgComprime(blob){
-  const b=await createImageBitmap(blob),k=Math.min(1,NT_IMG_MAX/Math.max(b.width,b.height));
-  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);b.close?.();
-  return new Promise((ok,no)=>c.toBlob(r=>r?ok(r):no(new Error('imagem')),'image/jpeg',0.82));
+  let w=0,h=0,src=null,fecha=()=>{};
+  try{
+    if(typeof createImageBitmap==='function'){
+      const b=await createImageBitmap(blob);w=b.width;h=b.height;src=b;fecha=()=>b.close?.();
+    }else throw 0;
+  }catch(e){
+    try{
+      const u=URL.createObjectURL(blob);
+      const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+      w=im.naturalWidth||im.width;h=im.naturalHeight||im.height;src=im;fecha=()=>URL.revokeObjectURL(u);
+    }catch(x){return blob}
+  }
+  try{
+    if(!w||!h)return blob;
+    const k=Math.min(1,NT_IMG_MAX/Math.max(w,h));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);
+    const out=await new Promise((ok,no)=>c.toBlob(r=>r?ok(r):no(new Error('imagem')),'image/jpeg',0.82));
+    return out||blob;
+  }catch(e){return blob}finally{fecha()}
 }
-async function ntImgEnvia(blob){
-  const nome='nota-'+smId()+'.jpg';
+async function ntImgEnvia(blob,nomeOpt){
+  const nome=nomeOpt||('nota-'+smId()+'.jpg');
+  await ntImgSalvaCache(nome,blob);
   const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
-  await BCBR.api(`/repos/${BCBR.REPO}/contents/imagens/${nome}`,{method:'PUT',body:JSON.stringify({message:'nota: imagem',content:b64,branch:'main'})});
-  try{(await caches.open('bcbr-img')).put('./img/'+nome,new Response(blob,{headers:{'Content-Type':'image/jpeg'}}))}catch(e){}   // aparece já, sem baixar de novo
-  return nome;
+  const tarefa=async()=>{
+    const esperas=[0,800,2000,4000];let ult;
+    for(let i=0;i<esperas.length;i++){
+      if(esperas[i])await new Promise(r=>setTimeout(r,esperas[i]));
+      try{
+        await BCBR.api(`/repos/${BCBR.REPO}/contents/imagens/${nome}`,{method:'PUT',body:JSON.stringify({message:'nota: imagem',content:b64,branch:'main'})});
+        return nome;
+      }catch(e){
+        ult=e;
+        if(e?.chave||e?.limite||e?.status===401||e?.status===403)throw e;
+        if(e?.status===422){
+          try{await BCBR.api(`/repos/${BCBR.REPO}/contents/imagens/${nome}`);return nome}catch(x){}
+        }
+        const trans=!e?.status||[409,422,500,502,503,504].includes(e.status);
+        if(!trans||i===esperas.length-1)throw e;
+      }
+    }
+    throw ult;
+  };
+  const p=ntImgFila.then(tarefa,tarefa);
+  ntImgFila=p.catch(()=>{});
+  return p;
 }
+async function ntDrenaImgsPendentes(){
+  if(ntDrenandoImgs||(typeof navigator!=='undefined'&&navigator.onLine===false))return;
+  const lista=ntImgPendLista();if(!lista.length)return;
+  ntDrenandoImgs=true;
+  try{
+    const cache=await caches.open('bcbr-img');
+    for(const nome of lista){
+      try{
+        const r=(await cache.match('./img/'+nome))||(await cache.match('./img/'+encodeURIComponent(nome)));
+        if(!r||!r.ok){ntImgPendMarca(nome,false);continue}
+        const blob=await r.blob();
+        await ntImgEnvia(blob,nome);
+        ntImgPendMarca(nome,false);
+      }catch(e){
+        if(e?.chave||e?.limite||e?.status===401||e?.status===403||!e?.status)break;
+      }
+    }
+  }catch(e){}finally{ntDrenandoImgs=false}
+}
+if(typeof window!=='undefined')window.addEventListener('online',()=>ntDrenaImgsPendentes());
 function ntNomeImg(src){const m=/(?:^|\/)img\/([^/?#]+)$/.exec(String(src||''));return m?decodeURIComponent(m[1]):''}
 
 // ===== Editor =====
@@ -407,18 +490,32 @@ function ntCopiaRica(c,e,corta){
 }
 async function ntInsereImagem(arquivo,pos,c=NT){
   const ed=c.ed;if(!ed||!arquivo)return;
-  const id=smId(),ponto=ntPontoImagem(ed.state,pos??ed.state.selection.from);
-  ed.view.dispatch(ed.state.tr.setMeta(NT_PH(),{add:{id,pos:ponto}}));toast('Enviando imagem…');
-  const tira=()=>ed.view.dispatch(ed.state.tr.setMeta(NT_PH(),{remove:id}));
-  let nome;
-  try{nome=await ntImgEnvia(await ntImgComprime(arquivo))}
-  catch(e){tira();toast(e?.chave?'A chave do GitHub foi recusada (401).':e?.status?`Não consegui enviar a imagem (GitHub ${e.status}).`:'Não consegui enviar a imagem (precisa de conexão).');return}
-  const p=ntPhPos(ed.state,id);if(p==null){toast('A imagem subiu, mas o lugar dela foi apagado.');return}
-  const tr=ed.state.tr.setMeta(NT_PH(),{remove:id}),no=ed.state.schema.nodes.image.create({src:'./img/'+nome}),antes=tr.doc.resolve(p).nodeBefore;
+  const posAlvo=pos??ed.state.selection.from;
+  const blob=await ntImgComprime(arquivo);
+  if(!c.ed)return;
+  const nome='nota-'+smId()+'.jpg';
+  await ntImgSalvaCache(nome,blob);
+  if(!c.ed)return;
+  ntImgMarcaEnvio(nome,true);
+  const st=c.ed.state,p=ntPontoImagem(st,posAlvo),tr=st.tr,no=st.schema.nodes.image.create({src:'./img/'+nome}),antes=tr.doc.resolve(p).nodeBefore;
   let posNo=p;
   if(antes?.type.name==='paragraph'&&!antes.content.size){posNo=p-antes.nodeSize;tr.replaceWith(posNo,p,no)}else tr.insert(p,no);
   try{tr.setSelection(TT.pm.state.NodeSelection.create(tr.doc,posNo))}catch(x){}   // 1.67: a imagem recém-anexada fica selecionada
-  ed.view.dispatch(tr.scrollIntoView());toast('Imagem anexada.');
+  c.ed.view.dispatch(tr.scrollIntoView());
+  try{
+    const nomeFinal=await ntImgEnvia(blob,nome);
+    if(nomeFinal&&nomeFinal!==nome&&c.ed){
+      const doc=c.ed.state.doc,tr2=c.ed.state.tr;let trocou=false;
+      doc.descendants((n,np)=>{if(n.type.name==='image'&&n.attrs.src==='./img/'+nome){tr2.setNodeMarkup(np,undefined,{...n.attrs,src:'./img/'+nomeFinal});trocou=true}});
+      if(trocou)c.ed.view.dispatch(tr2);
+    }
+    ntImgPendMarca(nome,false);ntImgMarcaEnvio(nome,false);
+  }catch(e){
+    ntImgMarcaEnvio(nome,false);
+    if(e?.chave){toast('A chave do GitHub foi recusada (401).');return}
+    ntImgPendMarca(nome,true);
+    toast('Imagem salva neste aparelho; será enviada assim que conectar.');
+  }
 }
 function ntEscolheImagem(c=NT){
   // 1.49: o seletor fica no body (fora do editor, que pode ser redesenhado) e é aberto direto no gesto do usuário (galeria/câmera no celular).
@@ -438,7 +535,18 @@ function ntImagem(){
       const wrap=document.createElement('div');wrap.className='nt-img-wrap';
       const img=document.createElement('img');img.className='nt-img';img.alt='Imagem da nota';img.draggable=false;img.loading='lazy';img.decoding='async';
       wrap.appendChild(img);
-      const pinta=n=>{const nome=ntNomeImg(n.attrs.src);img.src=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';img.style.width=n.attrs.largura?'100%':''};
+      const pinta=n=>{
+        const nome=ntNomeImg(n.attrs.src);
+        wrap.dataset.img=nome;
+        img.src=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';
+        wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';
+        img.style.width=n.attrs.largura?'100%':'';
+        const env=!!(nome&&NT_IMG_ENVIANDO.has(nome));
+        wrap.classList.toggle('enviando',env);
+        const ph=wrap.querySelector('.nt-img-ph');
+        if(env&&!ph){const el=document.createElement('span');el.className='nt-img-ph';el.innerHTML='<span class="nt-giro"></span>Salvando…';wrap.appendChild(el)}
+        else if(!env&&ph)ph.remove();
+      };
       pinta(node);let atual=node,limpaArrasto=null;
       for(const c of ['nw','ne','sw','se']){
         const h=document.createElement('span');h.className='nt-img-h';h.dataset.c=c;h.contentEditable='false';
@@ -946,8 +1054,8 @@ function ntEditor(c,blocos,aoMudar){
       handlePaste:(v,e)=>{
         const cd=e.clipboardData;if(!cd)return false;
         if(/data-nt-src="\.\/img\//.test(cd.getData('text/html')||''))return false;   // 1.56: cópia das próprias Notas (com imagens): o HTML recria os blocos de imagem
-        const texto=cd.getData('text/plain'),arq=[...(cd.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type))?.getAsFile();
-        if(arq&&texto){e.preventDefault();v.pasteText(texto);return true}   // Excel/Word trazem imagem + texto: cola o texto
+        const texto=cd.getData('text/plain'),arq=[...(cd.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type))?.getAsFile()||[...(cd.files||[])].find(f=>/^image\//.test(f.type));
+        if(arq&&texto&&texto.trim()){e.preventDefault();v.pasteText(texto);return true}   // Excel/Word trazem imagem + texto: cola o texto
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
       handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
@@ -1063,6 +1171,7 @@ async function ntMonta(){
   const h=document.querySelector('header');if(h)raiz.closest('.nt')?.style.setProperty('--nt-top',Math.round(h.getBoundingClientRect().height)+'px');
   if(NT.focoTitulo){NT.focoTitulo=false;document.getElementById('nt_titulo')?.focus()}
   else if(NT.eraFoco){NT.eraFoco=false;NT.ed.commands.focus(null,{scrollIntoView:false})}
+  ntDrenaImgsPendentes();
 }
 // Botão + e Alt+A: novo toggle no topo da página (ou da página aberta no painel), já com o cursor no título.
 function ntAbre(){

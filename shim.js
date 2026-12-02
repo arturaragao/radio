@@ -583,6 +583,16 @@
   // ---------- imagens: plano B quando o service worker não serve ./img/ (1ª abertura, endereço alternativo) ----------
   const imgCache = new Map(), imgOk = new Map();
   window.BCBR.imgPronta = (nome) => imgOk.get(nome) || imgOk.get(normImgNome(nome)) || null;
+  window.BCBR.imgRegistra = (nomeOrig, blob) => {
+    const nome = normImgNome(nomeOrig) || String(nomeOrig || "");
+    if (!nome || !blob) return null;
+    const u = URL.createObjectURL(blob);
+    imgOk.set(nome, u);
+    imgOk.set(nome.normalize("NFC"), u);
+    if (nomeOrig && nomeOrig !== nome) imgOk.set(nomeOrig, u);
+    imgCache.set(nome, Promise.resolve(u));
+    return u;
+  };
   async function imgDireto(nomeOrig) {
     const nome = normImgNome(nomeOrig) || String(nomeOrig || "");
     if (!nome) throw new Error("img vazia");

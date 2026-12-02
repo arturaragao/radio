@@ -201,5 +201,18 @@ test('Radio 1.74.0: Notas — resize de imagem, Enter em toggle/lista e Tab para
     }
   });
 
+  await t.test('colar imagem aparece na hora, tolera espaço em text/plain e retenta em 409', async () => {
+    await reset(par('antes'), par(''), par('depois'));
+    await foco(8);
+    await ev("window.__apiOrig175=BCBR.api;window.__tentativas175=0;BCBR.api=(p,o)=>{if(String(p).includes('/contents/imagens/')){window.__tentativas175++;if(window.__tentativas175===1)return Promise.reject(Object.assign(new Error('409'),{status:409}));return new Promise(r=>setTimeout(()=>r(window.__apiOrig175(p,o)),500))}return window.__apiOrig175(p,o)}");
+    await ev(`(async()=>{const c=document.createElement('canvas');c.width=40;c.height=30;c.getContext('2d').fillRect(0,0,40,30);const png=await new Promise(ok=>c.toBlob(ok,'image/png'));const dt=new DataTransfer();dt.items.add(new File([png],'p.png',{type:'image/png'}));dt.setData('text/plain','   \\n ');document.querySelector('.nt-pm').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))})()`);
+    await ate("!!document.querySelector('img.nt-img')");
+    assert.equal(await ev("!!document.querySelector('.nt-img-ph')"), true, 'mostra selo discreto enquanto envia');
+    await ate("document.querySelector('img.nt-img')?.naturalWidth>0");
+    await ate("!document.querySelector('.nt-img-ph')");
+    assert.ok(await ev("window.__tentativas175>=2"), 'retentou após 409');
+    await ev("BCBR.api=window.__apiOrig175");
+  });
+
   assert.deepEqual(C.erros, []);
 });

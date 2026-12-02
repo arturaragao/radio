@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.75.1 — 02/12/2026
+
+- fix: v1.75.1 — importação do Notion volta a ser inteira (como antes), agora retomável (#8)
+
 ### 1.75.0 — 02/12/2026
 
 - feat(1.75.0): painel ampliado (Top 40/60 + prioFC) e blocos dinamicos de 25 flashcards

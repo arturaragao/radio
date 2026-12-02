@@ -1,4 +1,4 @@
-// Banco CBR app 1.74.2 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.75.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3557,7 +3557,7 @@ function ntBarraPinta(c){
 function ntAlca(c){
   const al=document.createElement('div');al.className='nt-alca';al.contentEditable='false';al.draggable=true;al.hidden=true;al.title='Arrastar (clique para o menu)';al.textContent='⋮⋮';
   const menu=document.createElement('div');menu.className='nt-menu-bloco';menu.hidden=true;
-  menu.innerHTML=[['subir','↑ Subir'],['descer','↓ Descer'],['aninhar','⇥ Entrar no anterior'],['sair','⇤ Sair do nível'],['apagar','🗑 Apagar']].map(([k,t])=>`<button type="button" data-a="${k}">${t}</button>`).join('');
+  menu.innerHTML=[['copiar','⧉ Copiar'],['subir','↑ Subir'],['descer','↓ Descer'],['aninhar','⇥ Entrar no anterior'],['sair','⇤ Sair do nível'],['apagar','🗑 Apagar']].map(([k,t])=>`<button type="button" data-a="${k}">${t}</button>`).join('');
   c.el.append(al,menu);c.alcaEl=al;c.menuEl=menu;
   const bloco=()=>c.alvo!=null&&c.ed.state.doc.content.size>c.alvo?ntBlocoPos(c.ed.state.doc,c.alvo):null;
   const mostra=b=>{
@@ -3598,6 +3598,11 @@ function ntAlca(c){
   menu.addEventListener('mousedown',e=>e.preventDefault());
   menu.addEventListener('click',e=>{
     const k=e.target.closest('[data-a]')?.dataset.a,b=bloco();menu.hidden=true;if(!k||!b)return;
+    if(k==='copiar'){   // 1.75: copia a linha da alça (imagem como imagem; texto inteiro do bloco); grupo selecionado copia o grupo
+      if(!ntBselPos(c.ed.state).includes(b.pos))c.ed.commands.setNodeSelection(b.pos);
+      if(!ntCopiaRica(c,null,false)){const txt=c.ed.state.doc.textBetween(b.pos,b.pos+b.node.nodeSize,'\n','\n');navigator.clipboard?.writeText(txt).then(()=>toast('Copiado.'),()=>toast('Não consegui copiar.'))}
+      return;
+    }
     const ed=c.ed;ed.chain().focus().setTextSelection(Math.min(b.pos+1,ed.state.doc.content.size)).run();
     if(k==='subir')ntSobeDesce(ed,b,-1);else if(k==='descer')ntSobeDesce(ed,b,1);
     else if(k==='aninhar')ntAninha(ed,b,false);else if(k==='sair')ntAninha(ed,b,true);
@@ -5220,7 +5225,86 @@ function ntNotionRevisa(id,p,resumo){
   ov.querySelector('[data-tudo]').onclick=()=>aplica(true);ov.querySelector('[data-selecao]').onclick=()=>aplica(false);
   return {...resumo,diferencas:diff.map(r=>r.tipo)};
 }
+// 1.75: importação por partes (página R3 pesada). Lê só o índice do ZIP do disco; o Artur escolhe as seções; cada página é salva
+// assim que termina (cair/recarregar não perde o que já foi). Rodar de novo com o mesmo export (ou um novo) pula o que já existe
+// pelo notionId do nome do arquivo e reaproveita imagens já enviadas (hash). Id estável 'pn'+notionId mantém os links entre partes.
+async function ntNotionImportaPartes(arquivo){
+  if(NT.importando){toast('Já existe uma importação em andamento.');return}
+  NT.importando=true;let cancelado=false,salvas=0,enviadas=0,falhas=0,reutilizadas=0,primeira='';
+  const ov=ntModal('nt-importa','<h3>Importar do Notion (por partes)</h3><p class="nt-importa-status" role="status">Lendo o índice do ZIP…</p><div class="nt-importa-lista"></div><div class="nt-importa-acoes"><button type="button" class="b">Cancelar</button></div>'),status=ov.querySelector('[role=status]'),acoes=ov.querySelector('.nt-importa-acoes'),lista=ov.querySelector('.nt-importa-lista');
+  ov.aoFechar=()=>{cancelado=true};acoes.querySelector('button').onclick=()=>{cancelado=true;status.textContent='Cancelando…'};
+  const checa=()=>{if(cancelado)throw Error('Importação pausada.')},pausa=()=>new Promise(r=>setTimeout(r,0));
+  try{
+    const schema=ntSchema();if(!schema)throw Error('Abra as Notas antes de importar.');
+    const indice=await ntZipAbre(arquivo,'',0,()=>cancelado);checa();
+    // ExportBlock com Part-N.zip: o prefixo "Part-N/" não conta para seções/profundidade
+    const rel=k=>k.replace(/^Part-\d+\//i,''),prof=k=>rel(k).split('/').length,htmls=[...indice.keys()].filter(k=>/\.html?$/i.test(k)).sort((a,b)=>prof(a)-prof(b)||a.localeCompare(b));
+    if(!htmls.length)throw Error('Nenhuma página HTML encontrada no arquivo.');
+    const existentes=new Map(),cache=new Map();
+    ntPaginas().forEach(p=>{if(p.origem?.tipo!=='notion-zip')return;if(p.origem.notionId)existentes.set(p.origem.notionId,p);Object.entries(p.origem.imagens||{}).forEach(([h,src])=>{if(/^\.\/img\/[\w.-]+$/.test(src))cache.set(h,src)})});
+    const ids=new Map(),feito=new Set();
+    htmls.forEach(k=>{const nid=ntNotionId(k.split('/').pop()),ex=nid&&existentes.get(nid);ids.set(k,ex?ex.id:nid?'pn'+nid:ntNovoId().replace(/^b/,'p'));if(ex)feito.add(k)});
+    const base=prof(htmls[0]),pre=k=>rel(k).replace(/\.html?$/i,'')+'/',grupos=[];
+    // Link para página de outra parte/ZIP: resolve pelo notionId do arquivo (já importada → id dela; senão o id estável que ela terá)
+    const idsLink={get:k=>{if(ids.has(k))return ids.get(k);const nid=ntNotionId(String(k||'').split('/').pop());if(!nid)return undefined;const ex=existentes.get(nid);return ex?ex.id:'pn'+nid}};
+    htmls.forEach(k=>{
+      if(prof(k)<=base+1){grupos.push({k,titulo:(prof(k)>base?'› ':'')+ntNotionNome(k),membros:[k]});return}
+      const g=grupos.find(g=>prof(g.k)===base+1&&rel(k).startsWith(pre(g.k)))||grupos.find(g=>rel(k).startsWith(pre(g.k)));
+      if(g)g.membros.push(k);else grupos.push({k,titulo:ntNotionNome(k),membros:[k]});
+    });
+    const pend=g=>g.membros.filter(k=>!feito.has(k)).length,falta=htmls.length-feito.size;
+    const fecha=()=>{acoes.replaceChildren();const b=document.createElement('button');b.type='button';b.className='b';b.textContent='Fechar';b.onclick=()=>ntModalFecha(ov);acoes.appendChild(b);ov.aoFechar=null};
+    if(!falta){status.textContent=`Tudo já importado (${htmls.length} páginas). Para atualizar uma página, use "Atualizar do Notion" nela.`;lista.remove();fecha();return {paginas:0,faltam:0}}
+    status.textContent=`${htmls.length} páginas no ZIP · ${feito.size} já importadas · ${falta} faltam. Escolha as partes: cada página é salva ao terminar, dá para pausar e continuar depois importando o mesmo ZIP.`;
+    lista.style.cssText='max-height:46vh;overflow:auto;margin:8px 0;font-size:.88rem';
+    lista.innerHTML=grupos.map((g,i)=>{const n=pend(g),t=g.membros.length;return `<label class="check" style="display:flex;gap:6px;margin:3px 0${n?'':';opacity:.6'}"><input type="checkbox" data-g="${i}" ${n?'':'disabled checked'}> ${esc(g.titulo)} <span class="mut">${n?`${n} de ${t} página${t>1?'s':''} a importar`:'✓ já importada'}</span></label>`}).join('');
+    const sel=await new Promise(resolve=>{
+      const tudo=document.createElement('button');tudo.type='button';tudo.className='b s';tudo.textContent='Marcar tudo que falta';tudo.onclick=()=>lista.querySelectorAll('input:not(:disabled)').forEach(c=>c.checked=true);
+      const ir=document.createElement('button');ir.type='button';ir.className='b';ir.textContent='Importar selecionadas';ir.onclick=()=>resolve([...lista.querySelectorAll('input:checked:not(:disabled)')].map(c=>grupos[+c.dataset.g]));
+      acoes.append(tudo,ir);const cancela=()=>{cancelado=true;resolve(null)};acoes.querySelector('button').onclick=cancela;ov.aoFechar=cancela;
+    });checa();
+    acoes.querySelectorAll('button:not(:first-child)').forEach(e=>e.remove());lista.remove();
+    const bp=acoes.querySelector('button');bp.textContent='Pausar';bp.onclick=()=>{cancelado=true;status.textContent='Pausando… o que já foi salvo fica.'};ov.aoFechar=()=>{cancelado=true};
+    const fila=[...new Set(sel.flatMap(g=>g.membros))].filter(k=>!feito.has(k)).sort((a,b)=>prof(a)-prof(b)||a.localeCompare(b));
+    if(!fila.length)throw Error('Nenhuma parte selecionada.');
+    if(navigator.onLine===false||BCBR.semRede)throw Error('Sem conexão: as imagens precisam de internet. Conecte e tente de novo.');
+    const raiz=htmls[0],nidR=ntNotionId(raiz.split('/').pop()),exR=nidR&&existentes.get(nidR);
+    const exPasta=exR?.pasta?exR:htmls.map(k=>existentes.get(ntNotionId(k.split('/').pop()))).find(p=>p?.pasta);   // Part-2/3: usa a pasta da R3 já importada
+    let pasta=exPasta?ntPastas().find(f=>f.id===exPasta.pasta)||null:null,pastaNova=null;
+    if(!pasta&&htmls.length>1){const fid=nidR?'fn'+nidR:'';pasta=fid?ntPastas().find(f=>f.id===fid):null;if(!pasta){const ag=ntAgora();pastaNova=pasta={id:fid||ntNovoId().replace(/^b/,'f'),titulo:ntNotionNome(raiz),ordem:Math.max(0,...ntPastas().map(f=>+f.ordem||0))+10,criado:ag,atualizado:ag}}}
+    for(let i=0;i<fila.length;i++){
+      const k=fila[i],nome=ntNotionNome(k);checa();status.textContent=`Página ${i+1}/${fila.length}: ${nome} · ${salvas} salvas`;await pausa();
+      const raw=await ntZipEntradaLe(indice.get(k),()=>cancelado,NT_ZIP_HTML_MAX);checa();
+      const p=ntNotionConverte(new TextDecoder().decode(raw),k,idsLink),hashes={};
+      for(let j=0;j<p.imagens.length;j++){
+        checa();status.textContent=`Página ${i+1}/${fila.length}: ${nome} · imagem ${j+1}/${p.imagens.length} · ${salvas} salvas`;
+        const img=p.imagens[j],ai=indice.get(img.caminho);let b=null;
+        if(ai&&ai.tamanho<=NT_IMG_LIM)try{b=await ntZipEntradaLe(ai,()=>cancelado,NT_IMG_LIM)}catch(e){checa()}
+        if(!b){falhas++;continue}
+        try{
+          const hash=await ntNotionHash(b);checa();let src=cache.get(hash);
+          if(src)reutilizadas++;else{const blob=await ntImgComprime(new Blob([b]));checa();src='./img/'+await ntImgEnvia(blob);enviadas++;cache.set(hash,src)}
+          hashes[hash]=src;Object.keys(img.no).forEach(x=>delete img.no[x]);Object.assign(img.no,{type:'image',attrs:{src}});
+        }catch(e){checa();falhas++}
+      }
+      checa();
+      const no=schema.nodeFromJSON(p.doc);no.check();const agora=ntAgora();
+      const nova={id:ids.get(k),titulo:p.titulo,origem:{tipo:'notion-zip',titulo:p.titulo,importadoEm:agora,...(p.notionId?{notionId:p.notionId}:{}),imagens:hashes},pasta:pasta?.id||'',fixada:false,ordem:Math.max(0,...ntPaginas().map(x=>+x.ordem||0))+10,criado:agora,atualizado:agora,doc:{v:1,blocos:ntBlocos(no.toJSON(),[],agora)}};
+      if(!pgGrava([...ntPaginas().filter(x=>x.id!==nova.id),nova],pastaNova?[...ntPastas(),pastaNova]:undefined))throw Error('Sem espaço para salvar neste aparelho.');
+      pastaNova=null;feito.add(k);salvas++;if(!primeira)primeira=nova.id;
+    }
+    const resto=htmls.length-feito.size;
+    status.textContent=`${salvas} páginas salvas; ${enviadas} imagens enviadas, ${reutilizadas} reaproveitadas, ${falhas} falhas.${resto?` Faltam ${resto} páginas: importe o mesmo ZIP de novo para continuar.`:' Página completa.'}`;
+    acoes.replaceChildren();const fim=document.createElement('button');fim.type='button';fim.className='b';fim.textContent='Concluir';fim.onclick=()=>ntModalFecha(ov);acoes.appendChild(fim);ov.aoFechar=null;
+    if(primeira)await ntPainelAbre(primeira);
+    return {paginas:salvas,enviadas,falhas,reutilizadas,faltam:resto};
+  }catch(e){
+    if(ov.isConnected){status.textContent=(e.message||'Não consegui importar este arquivo.')+(salvas?` ${salvas} páginas já estão salvas; importe o mesmo ZIP de novo para continuar de onde parou.`:'');lista.remove();acoes.replaceChildren();const b=document.createElement('button');b.type='button';b.className='b';b.textContent='Fechar';b.onclick=()=>ntModalFecha(ov);acoes.appendChild(b);ov.aoFechar=null}
+    return {erro:e.message,paginas:salvas};
+  }finally{NT.importando=false}
+}
 async function ntNotionImporta(arquivo,alvo=''){
+  if(!alvo&&/\.zip$/i.test(arquivo.name)&&!ntNotionImporta.inteiro)return ntNotionImportaPartes(arquivo);
   if(NT.importando){toast('Já existe uma importação em andamento.');return}
   NT.importando=true;let cancelado=false;
   const ov=ntModal('nt-importa','<h3>Importar do Notion</h3><p class="nt-importa-status" role="status">Lendo arquivo…</p><div class="nt-importa-acoes"><button type="button" class="b">Cancelar</button></div>'),status=ov.querySelector('[role=status]'),acoes=ov.querySelector('.nt-importa-acoes');
@@ -7986,14 +8070,36 @@ function fcLotesQuestoes(){
   });
   return [...map.values()];
 }
+function fcLoteFeitosSet(){   // 1.75: feito = respondido (SRS com reps/último ou resposta salva em qualquer bloco, Hoje inclusive, em qualquer aparelho)
+  const m=fcMapaFundidos(),r=id=>m.get(id)||id,s=new Set();
+  Object.entries(fcs).forEach(([id,x])=>{if(x&&(x[2]>0||x[5]>0))s.add(r(id))});
+  [...(cfg.fcBlocos||[]),...(fq?[fq]:[])].forEach(b=>Object.keys(b.resp||{}).forEach(id=>s.add(r(id))));
+  (cfg.fcHoje?.feitos||[]).forEach(id=>s.add(r(id)));return s;
+}
 function fcLoteStart(nome){
   const l=fcLotesQuestoes().find(x=>x.nome===nome);
   if(!l||!l.ids.length){toast('Nenhum cartão ativo neste lote.');return}
   const rsId='lote:'+nome;
   const bEx=(cfg.fcBlocos||[]).find(x=>x.rs===rsId&&!x.fim);
   if(bEx&&fcBlocoCarrega(bEx)){persist('_est');go('fcstudy');return}
-  const now=Date.now(),b={id:'b'+now.toString(36),hoje:'',rs:rsId,titulo:nome,ids:l.ids.slice(),i:0,resp:{},fim:false,t0:now,u:now};
+  const feitos=fcLoteFeitosSet(),ids=l.ids.filter(id=>!feitos.has(id));   // máximo de novos: o que já foi feito não volta
+  if(!ids.length){toast('Lote já concluído.');render();return}
+  const now=Date.now(),b={id:'b'+now.toString(36),hoje:'',rs:rsId,titulo:nome,ids,i:0,resp:{},fim:false,t0:now,u:now};
   fcBlocoSalvaNovo(b);fcBlocoCarrega(b);go('fcstudy');
+}
+function fcLotesHtml(){
+  const lotes=fcLotesQuestoes();if(!lotes.length)return '';
+  const feitos=fcLoteFeitosSet(),bl=cfg.fcBlocos||[],ab=[],fe=[];
+  lotes.forEach(l=>{
+    const rsId='lote:'+l.nome,bEx=bl.find(x=>x.rs===rsId&&!x.fim),tot=l.ids.length,nmEsc=esc(l.nome).replace(/'/g,"\\'");
+    if(bEx){const ids=fcIdsAtivos(bEx.ids,bEx.resp),f=ids.filter(id=>bEx.resp?.[id]).length;ab.push({l,nmEsc,f,n:ids.length,cont:true});return}
+    const nv=l.ids.filter(id=>!feitos.has(id)).length;
+    if(nv)ab.push({l,nmEsc,f:0,n:nv,tot,cont:false});
+    else{const rs=bl.filter(x=>x.rs===rsId),r=rs.flatMap(x=>Object.values(x.resp||{})),ok=r.filter(x=>x?.ok).length,u=Math.max(0,...rs.map(x=>x.u||0));fe.push({l,tot,ok,n:r.length,u})}
+  });
+  const box=x=>`<div class="fc-hoje-box"><div class="row" style="justify-content:space-between;align-items:center"><div><b>${esc(x.l.nome)}</b> <span class="pill">${x.f}/${x.n}</span><div class="mut" style="font-size:.82rem;margin-top:2px">${x.cont?'Questões prioritárias com imagem · progresso salvo':`${x.n} novos${x.tot>x.n?` (de ${x.tot}; ${x.tot-x.n} já feitos)`:''}`}</div></div><button type="button" class="b s" onclick="fcLoteStart('${x.nmEsc}')">${x.cont&&x.f?`Continuar (${x.f}/${x.n})`:`Estudar bloco (${x.n})`}</button></div>${barra(pct(x.f,x.n),'')}</div>`;
+  const fim=fe.length?`<details class="fc-grp-det" style="margin-top:8px"><summary class="mut" style="font-size:.84rem;cursor:pointer">Lotes concluídos (${fe.length})</summary>${fe.map(x=>`<div class="mut" style="font-size:.84rem;margin:4px 0">✓ <b>${esc(x.l.nome)}</b> · ${x.tot} cards${x.n?` · ${pct(x.ok,x.n)}% de acerto`:''}${x.u?` · ${new Date(x.u).toLocaleDateString('pt-BR')}`:''}</div>`).join('')}</details>`:'';
+  return ab.map(box).join('')+fim;
 }
 function fcHojeStart(){
   const h=fcHojeData();
@@ -8560,7 +8666,7 @@ function vFc(){
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
   </div>
-  ${fcLotesQuestoes().map(l=>{const rsId='lote:'+l.nome,b=(cfg.fcBlocos||[]).find(x=>x.rs===rsId&&!x.fim);const feitos=b?l.ids.filter(id=>b.resp&&b.resp[id]).length:0,tot=l.ids.length;const nmEsc=esc(l.nome).replace(/'/g,"\\'");return `<div class="fc-hoje-box"><div class="row" style="justify-content:space-between;align-items:center"><div><b>${esc(l.nome)}</b> <span class="pill">${feitos}/${tot}</span><div class="mut" style="font-size:.82rem;margin-top:2px">Questões prioritárias com imagem para revisar e aprovar</div></div><button type="button" class="b s" onclick="fcLoteStart('${nmEsc}')">${feitos&&feitos<tot?`Continuar (${feitos}/${tot})`:`Estudar bloco (${tot})`}</button></div>${barra(pct(feitos,tot),feitos>=tot?'g':'')}</div>`}).join('')}
+  ${fcLotesHtml()}
   <label class="check" style="margin-top:10px;font-size:.86rem"><input type="checkbox" id="fc_novos_pri" ${cfg.fcNovosPrimeiro?'checked':''} onchange="cfg.fcNovosPrimeiro=this.checked;persist('_est');render()"> Novos primeiro (sem repetir errado na mesma sessão)</label></div>
   <div class="card"><h3>Selecionar por tags</h3>${Object.keys(TG).length?`<div>${Object.entries(TG).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<button class="tag ${fcTags.has(k)?'on':''}" style="cursor:pointer" onclick="fcTog('${k.replace(/'/g,"\\'")}')">${esc(x.t)} · ${x.n}</button>`).join('')}</div>
   <p class="row" style="margin-top:10px"><button class="b" ${fcTags.size&&nSel?'':'disabled'} onclick="fcStart()">Estudar selecionados (${fcTags.size?nSel:0})</button><button class="b s" ${fcTags.size?'':'disabled'} onclick="fcTags.clear();render()">Limpar seleção</button><span class="mut">Cartões com qualquer uma das tags marcadas. A lista abaixo e o botão Estudar agora também respeitam a seleção.</span></p>`:'<p class="mut">Os cartões ainda não têm tags.</p>'}</div>

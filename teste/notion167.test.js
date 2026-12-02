@@ -31,7 +31,7 @@ test('Radio 1.67.0: Notion — ZIP grande lido em pedaços',{timeout:150000},asy
   await ev(`NT_ZIP_MEM=1;window.lidos=[];window.enviadas=0;
     const o=ntZipEntradaLe;ntZipEntradaLe=async(a,...r)=>{window.lidos.push(a.tamanho);return o(a,...r)};
     ntImgComprime=async b=>b;ntImgEnvia=async()=>'nota-'+(++window.enviadas)+'.jpg';0`);
-  const importa=(buf,nome='grande.zip')=>ev(`ntNotionImporta(new File([new Uint8Array(${arr(buf)})],${JSON.stringify(nome)}))`);
+  const importa=(buf,nome='grande.zip')=>ev(`ntNotionImporta.inteiro=true;ntNotionImporta(new File([new Uint8Array(${arr(buf)})],${JSON.stringify(nome)}))`);
   const fecha=()=>ev("document.querySelector('.nt-importa .nt-importa-acoes button:last-child')?.click();0");
   const imgs='<figure class="image"><img src="Pag/pequena.png"></figure><figure class="image"><img src="Pag/enorme.png"></figure><figure class="image"><img src="Pag/sumiu.png"></figure>';
 

@@ -139,7 +139,7 @@ test('Radio 1.55: página Preliminares (Chrome, dados sintéticos)',{timeout:120
   const ABRE=`PRL.estado={'d|2026-11-12':true,'c1|2026-11-12|Ultrassom':true,'c2|2026-11-12|Ultrassom|Doppler de carótidas e vertebrais':true,'a|9000101':true,'d|2026-11-11':true,'c1|2026-11-11|Ultrassom':true,'c2|2026-11-11|Ultrassom|Doppler de carótidas e vertebrais':true,'a|9000102':true,'d|2026-11-10':true,'c1|2026-11-10|Ultrassom':true,'c2|2026-11-10|Ultrassom|Doppler arterial de MMII':true,'a|9000103':true,'c|9000101|p':true,'c|9000101|d':true,'c|9000101|c':true};PRL.filtro={texto:'',de:'',ate:'',so:''};render();0`;
   const clica=async(sel,dx=0)=>{const p=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)throw Error('Ausente '+${JSON.stringify(sel)});const r=e.getBoundingClientRect();return {x:r.x+r.width/2+${dx},y:r.y+r.height/2}})()`);
     await C.mouse('mouseMoved',p.x,p.y);await C.mouse('mousePressed',p.x,p.y);await C.mouse('mouseReleased',p.x,p.y);await espera(120)};
-  await t.test('checkbox "conferi": no canto direito, não abre/fecha o toggle, grava no plano, sincroniza (recarrega) e atualiza os contadores',async()=>{
+  await t.test('checkbox "conferi": no canto direito, marcar fecha e desmarcar não abre o toggle, grava no plano, sincroniza (recarrega) e atualiza os contadores',async()=>{
     await ev(ABRE);await ate("document.querySelectorAll('.prl-n3').length===3&&document.querySelectorAll('.prl-sub').length>=3");
     await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"]>summary').scrollIntoView({block:'center'});0");
     const sel='.prl-n3[data-ac="9000101"]>summary .prl-conf input';
@@ -150,15 +150,15 @@ test('Radio 1.55: página Preliminares (Chrome, dados sintéticos)',{timeout:120
     await ate("!!SM.d.prelConf&&!!SM.d.prelConf['9000101']");
     assert.match(await ev("SM.d.prelConf['9000101']"),/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/);
     assert.deepEqual(await ev("Object.keys(SM.d.prelConf)"),['9000101']);   // só número do acesso + hora
-    assert.equal(await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"]').open"),true,'clicar no check não fecha o toggle');
+    assert.equal(await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"]').open"),false,'marcar no check fecha o toggle');
     assert.equal(await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"] .prl-conf input').checked"),true);
     assert.match(await ev("document.getElementById('prl_pend').textContent"),/5 faltam conferir/);
     assert.deepEqual(await ev("[...document.querySelectorAll('.prl-n0 > summary .prl-pend')].map(s=>s.textContent)"),['1 falta conferir','1 falta conferir','1 falta conferir','1 falta conferir','1 falta conferir']);   // dia 12/11 ainda tem o TC; os outros mantêm
     await ev("document.querySelector('.prl-n3[data-ac=\"9000102\"]>summary').click()");   // outro toggle fecha/abre normalmente
     await ate("!document.querySelector('.prl-n3[data-ac=\"9000102\"]').open");
     await clica('.prl-n3[data-ac="9000101"]>summary .prl-meta');   // clicar fora do check ainda alterna
-    await ate("!document.querySelector('.prl-n3[data-ac=\"9000101\"]').open");
-    await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"]>summary').click()");await ate("document.querySelector('.prl-n3[data-ac=\"9000101\"]').open");
+    await ate("document.querySelector('.prl-n3[data-ac=\"9000101\"]').open");
+    await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"]>summary').click()");await ate("!document.querySelector('.prl-n3[data-ac=\"9000101\"]').open");
     // persiste: grava no GitHub simulado e volta depois de recarregar
     assert.ok(await C.confirmado(),'plano gravado');
     await C.abre();await ev(INST);
@@ -172,6 +172,7 @@ test('Radio 1.55: página Preliminares (Chrome, dados sintéticos)',{timeout:120
     // desmarcar também grava
     await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"] .prl-conf input').click()");
     await ate("!SM.d.prelConf['9000101']");
+    assert.equal(await ev("document.querySelector('.prl-n3[data-ac=\"9000101\"]').open"),false,'desmarcar não abre o toggle');
     assert.ok(await C.confirmado());
     assert.match(await ev("document.getElementById('prl_pend').textContent"),/6 faltam conferir/);
   });

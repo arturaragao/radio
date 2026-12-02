@@ -3,6 +3,7 @@
 
 ### 1.75.2 — 02/12/2026
 
+- feat(1.75.2): barra flashcards em uma linha, colar imagem instantaneo e alças sutis
 - style(1.75.2): largura total e secoes mais sutis no verso dos flashcards
 
 ### 1.75.1 — 02/12/2026

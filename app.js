@@ -6664,11 +6664,69 @@ function foSorteia(top,n,rnd=Math.random){
     if(!w[j])j=w.findIndex(v=>v>0);c[j]++}
   return c}
 
+// ---- 2.0: Prioridade ampliada de Flashcards (incidência + facilidade + erro combinado + discursiva + cobertura) ----
+const foNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const FO_DISCURSIVA=['dig|figado','dig|pancreas','dig|trato gastrointestinal','dig|vias biliares','uro|rim e vias urinarias','uro|prostata','mama|bi-rads','mama|calcificacoes','cp|tireoide','go|ginecologia','tor|pulmao','neuro|doencas vasculares','neuro|tumores','msk|joelho','msk|ombro','msk|tumores osseos','msk|artropatias'];
+const foEhDiscursiva=k=>{const nk=foNorm(k);return FO_DISCURSIVA.some(p=>nk.startsWith(p))};
+function foFlashcardsCalc(Q,log,cards=[],fcs={},fcBlocos=[],o={}){
+  const nivel=o.nivel||'tema',topN=o.top||40,B=foBase(Q),ids=new Set(B.map(q=>q.id)),R=foRespostas(log,ids),vistas=new Set((o.all||log).map(l=>l.q));
+  const C=B.filter(foCBR),totC=C.length,totG=B.length;
+  const eA={},eT={};
+  B.forEach(q=>{const r=R[q.id];if(!r)return;
+    const xa=eA[q._a]??={n:0,e:0};xa.n+=r.n;xa.e+=r.e;
+    const xt=eT[foKT(q)]??={n:0,e:0};xt.n+=r.n;xt.e+=r.e});
+  const feitosSet=new Set(),errosMap={};
+  Object.entries(fcs||{}).forEach(([id,s])=>{
+    if(Array.isArray(s)&&(s[2]>0||s[5]>0)){feitosSet.add(id);if(s[4]>0||s[2]===0)errosMap[id]=(errosMap[id]||0)+Math.max(1,s[4]||1)}
+  });
+  (fcBlocos||[]).forEach(b=>Object.entries(b?.resp||{}).forEach(([id,r])=>{
+    feitosSet.add(id);if(r&&!r.ok)errosMap[id]=(errosMap[id]||0)+1;
+  }));
+  const fcStats={};
+  const metaFn=typeof fcMeta==='function'?fcMeta:null;
+  (cards||[]).forEach(c=>{
+    if(!c||c.x)return;
+    const st=fcs?.[c.id];if(st&&st[6])return;
+    const m=metaFn?metaFn(c):null;
+    const ch=String(c.chave||m?.chave||'').trim();if(!ch)return;
+    const p=ch.split('|').map(x=>x.trim());if(!p[0]||!p[1])return;
+    const key=foNorm(nivel==='sub'?(p[0]+'|'+p[1]+'|'+(p[2]||'')):(p[0]+'|'+p[1]));
+    const d=fcStats[key]??={tot:0,img:0,feitos:0,erros:0};
+    const temImg=!!(c.comImagem||m?.comImagem||(c.fi&&c.fi.length)||(c.vi&&c.vi.length));
+    d.tot++;if(temImg)d.img++;
+    if(feitosSet.has(c.id)){d.feitos++;if(errosMap[c.id])d.erros++}
+  });
+  const keyFn=nivel==='sub'?foKS:foKT,G={};
+  B.forEach(q=>(G[keyFn(q)]??=[]).push(q));
+  const rows=[],porChave=new Map();
+  for(const k in G){
+    const qs=G[k],qc=qs.filter(foCBR),a=foAgg(qs,R,vistas);
+    const incC=totC?qc.length/totC:0,incG=totG?qs.length/totG:0,inc=.75*incC+.25*incG;
+    const ea=eA[qs[0]._a]||{n:0,e:0},pA=(ea.e+.35*4)/(ea.n+4),et=eT[foKT(qs[0])]||{n:0,e:0},erroQ=(et.e+pA*4)/(et.n+4);
+    const nk=foNorm(k),fc=fcStats[nk]||{tot:0,img:0,feitos:0,erros:0};
+    const erroFC=(fc.erros+.35*3)/(fc.feitos+3),erroComb=fc.feitos>0?(.55*erroQ+.45*erroFC):erroQ;
+    const disc=foEhDiscursiva(k),bonusDisc=disc?1.35:1;
+    const prioEstudo=inc*(.5+1.5*erroComb)*(.6+.8*a.fac)*bonusDisc;
+    const alvo=Math.max(8,Math.min(35,a.n*.4)),cobertura=Math.min(1,fc.tot/alvo);
+    const prioConstrucao=prioEstudo*(1.2-.85*cobertura);
+    const qImg=qs.filter(q=>q.imgs&&q.imgs.length).length;
+    const row={k,nk,a:qs[0]._a,t:qs[0].cl[0],s:qs[0].cl[1]||'',n:a.n,nC:qc.length,incC,incG,inc,fac:a.fac,
+      erroQ,erroFC,erroComb,disc,bonusDisc,qImg,fcTot:fc.tot,fcImg:fc.img,fcFeitos:fc.feitos,
+      fcNovos:Math.max(0,fc.tot-fc.feitos),fcErros:fc.erros,cobertura,prioEstudo,prioConstrucao};
+    rows.push(row);porChave.set(nk,row);
+  }
+  const ord=o.ordem||'construcao';
+  const cmp=ord==='estudo'?(a,b)=>b.prioEstudo-a.prioEstudo:ord==='erro'?(a,b)=>b.erroFC-a.erroFC||b.prioEstudo-a.prioEstudo:(a,b)=>b.prioConstrucao-a.prioConstrucao;
+  rows.sort(cmp);
+  return {rows:rows.slice(0,topN),todos:rows,porChave};
+}
+
 // ---- UI (usa os globais do app) ----
-let foUlt=null,foBaseSel='cbr',foOrd='inc',foAbertos=new Set();
+let foUlt=null,foBaseSel='cbr',foOrd='inc',foAbertos=new Set(),foModo='questoes',foTopN=40,foFcNivel='tema',foFcOrd='construcao';
 const foP=v=>v==null?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:v<.1?1:0})+'%';
 const foFmd=(f,m,d)=>`<span style="color:var(--ok)">${f}</span>/${m}/<span style="color:var(--bad,#c0392b)">${d}</span>`;
 const foNome=r=>`${esc(AREA_BY[r.a].nome)} › ${esc(r.t)}`;
+const foFcNome=r=>r.s?`${esc(AREA_BY[r.a].nome)} › ${esc(r.t)} › ${esc(r.s)}`:foNome(r);
 // 1.52.0: resumos ligados (window.RESUMOS_IDX = resumos/indice.json: {pagina,titulo,chave:'area|Tema|Subtema',cards}); chave no formato de foKS
 const foRes=()=>window.RESUMOS_IDX||[];
 const foResTema=k=>foRes().filter(r=>String(r.chave||'').startsWith(k+'|'));
@@ -6688,32 +6746,43 @@ function foMisto(){
   foUlt.top.forEach((r,i)=>{if(c[i])ids=ids.concat(foPacote(c[i],q=>q.gab&&q._a&&q.cl&&q.cl[0]&&foKT(q)===r.k))});
   iniciar(embaralha(ids),'estudo')}
 function foTog(k,el){const a=foAbertos.has(k);if(el.open===a)return;el.open?foAbertos.add(k):foAbertos.delete(k);render()}
-function foSet(k,v){if(k==='b')foBaseSel=v;else foOrd=v;render()}
+function foSet(k,v){if(k==='b')foBaseSel=v;else if(k==='o')foOrd=v;else if(k==='m')foModo=v;else if(k==='top')foTopN=+v||40;else if(k==='fn')foFcNivel=v;else if(k==='fo')foFcOrd=v;render()}
 function foTabHtml(nivel){
-  const T=foTab(Q,log,{nivel,base:foBaseSel,ordem:foOrd,all});
+  const T=foTab(Q,log,{nivel,base:foBaseSel,ordem:foOrd,all,top:Math.max(30,foTopN)});
   const nm=r=>nivel==='area'?esc(AREA_BY[r.q0._a].nome):nivel==='tema'?foNome({a:r.q0._a,t:r.q0.cl[0]}):`${esc(AREA_BY[r.q0._a].nome)} › ${esc(r.q0.cl[0])} › ${esc(r.q0.cl[1]||'—')}`;
   return `<div class="tw"><table><tr><th>${nivel==='area'?'Área':nivel==='tema'?'Tema':'Subtema'}</th><th>n</th><th>%</th><th>f/m/d</th><th>Feitas</th><th>Acerto</th><th>Restam f+m</th></tr>${T.rows.map(r=>`<tr><td>${nm(r)}${nivel==='sub'&&foResSub(r.k).length?`<div>${foResSub(r.k).map(foResBtn).join('')}</div>`:''}</td><td>${r.n}</td><td>${foP(r.pct)}</td><td>${foFmd(r.f,r.m,r.d)}</td><td>${r.feitas}</td><td>${r.acerto==null?'—':foP(r.acerto)}</td><td>${r.restam}</td></tr>`).join('')}</table></div>`}
 function vFoco(){
-  const orc=Math.max(0,diasProva())*RI_DIARIA,F=focoCalc(Q,log,{orcamento:orc,all}),r=F.resumo;foUlt=F;
-  const sel=(k,v,ops)=>`<select onchange="foSet('${k}',this.value)">${ops.map(([x,t])=>`<option value="${x}" ${v===x?'selected':''}>${t}</option>`).join('')}</select>`;
-  const linhas=F.top.map((t,i)=>`<tr><td>${i+1}</td><td style="min-width:150px"><b>${foNome(t)}</b>${t.viaGeral?' <span class="tag">pelo banco geral</span>':''}${t.subs.length?`<div class="mut" style="font-size:.76rem">${t.subs.map(s=>esc(s.s)+' ('+s.n+')'+(foResSub(t.k+'|'+s.s).length?' 📖':'')).join(' · ')}</div>`:''}${foResTema(t.k).length?`<div>${foResTema(t.k).map(foResBtn).join('')}</div>`:''}</td>
-    <td>${foP(t.incC)} (${t.nC})</td><td>${foP(t.incG)}</td><td>${t.nC?foFmd(t.fC,t.mC,t.dC):'—'}</td><td>${t.feitas}/${t.n}</td><td>${t.acerto==null?'—':foP(t.acerto)}</td><td>${t.restam}</td>
-    <td><button class="b s" style="padding:4px 10px" onclick="foTreinar(${i})">Treinar</button></td></tr>`).join('');
+  const orc=Math.max(0,diasProva())*RI_DIARIA,F=focoCalc(Q,log,{orcamento:orc,all,top:foTopN}),r=F.resumo;foUlt=F;
+  const sel=(k,v,ops)=>`<select onchange="foSet('${k}',this.value)">${ops.map(([x,t])=>`<option value="${x}" ${String(v)===String(x)?'selected':''}>${t}</option>`).join('')}</select>`;
+  const modoSeg=`<div class="row" style="justify-content:space-between;align-items:center;margin:8px 0"><div class="seg" role="group" aria-label="Modo do foco"><button type="button" class="${foModo==='questoes'?'on':''}" onclick="foSet('m','questoes')">Questões</button><button type="button" class="${foModo==='flashcards'?'on':''}" onclick="foSet('m','flashcards')">Flashcards (prioridades)</button></div><label>Mostrar ${sel('top',foTopN,[['20','Top 20'],['40','Top 40'],['60','Top 60']])}</label></div>`;
+  let corpo='';
+  if(foModo==='flashcards'){
+    const FC=foFlashcardsCalc(Q,log,typeof cards!=='undefined'?cards:[],typeof fcs!=='undefined'?fcs:{},cfg.fcBlocos||[],{all,nivel:foFcNivel,top:foTopN,ordem:foFcOrd});
+    const flinhas=FC.rows.map((t,i)=>`<tr><td>${i+1}</td><td style="min-width:160px"><b>${foFcNome(t)}</b>${t.disc?' <span class="tag">Discursiva</span>':''}</td><td>${t.nC} (${t.n})</td><td>${t.qImg}</td><td>${t.fcTot}${t.fcTot?` (${t.fcImg} img)`:''}</td><td>${t.fcFeitos}/${t.fcNovos}</td><td>${t.fcFeitos?foP(t.fcErros/t.fcFeitos):'—'}</td><td>${Math.round((foFcOrd==='estudo'?t.prioEstudo:t.prioConstrucao)*1000)}</td></tr>`).join('');
+    corpo=`<div class="row" style="margin-bottom:8px"><label>Nível ${sel('fn',foFcNivel,[['tema','Por tema'],['sub','Por subtema']])}</label><label>Ordenar ${sel('fo',foFcOrd,[['construcao','Lacunas p/ criar'],['estudo','Prioridade de estudo'],['erro','Mais errados nos cards']])}</label></div>
+    <p class="mut">Incidência (75% CBR + 25% banco) × erro combinado (questões + flashcards) × facilidade × bônus discursiva × cobertura de cards.</p>
+    ${FC.rows.length?`<div class="tw"><table><tr><th>#</th><th>Tema / Subtema</th><th>CBR (Tot)</th><th>Q c/ img</th><th>Cards (img)</th><th>Feitos / Novos</th><th>Erro FC</th><th>Score</th></tr>${flinhas}</table></div>`:'<p class="mut">Sem dados suficientes.</p>'}`;
+  }else{
+    const linhas=F.top.map((t,i)=>`<tr><td>${i+1}</td><td style="min-width:150px"><b>${foNome(t)}</b>${t.viaGeral?' <span class="tag">pelo banco geral</span>':''}${t.subs.length?`<div class="mut" style="font-size:.76rem">${t.subs.map(s=>esc(s.s)+' ('+s.n+')'+(foResSub(t.k+'|'+s.s).length?' 📖':'')).join(' · ')}</div>`:''}${foResTema(t.k).length?`<div>${foResTema(t.k).map(foResBtn).join('')}</div>`:''}</td>
+      <td>${foP(t.incC)} (${t.nC})</td><td>${foP(t.incG)}</td><td>${t.nC?foFmd(t.fC,t.mC,t.dC):'—'}</td><td>${t.feitas}/${t.n}</td><td>${t.acerto==null?'—':foP(t.acerto)}</td><td>${t.restam}</td>
+      <td><button class="b s" style="padding:4px 10px" onclick="foTreinar(${i})">Treinar</button></td></tr>`).join('');
+    corpo=`<h3>Top ${F.top.length} prioridades (tema)</h3>
+    <p class="mut">Incidência no CBR (75%) e no banco (25%) × seu erro × facilidade × o que ainda não fez.</p>
+    ${F.top.length?`<div class="tw"><table><tr><th>#</th><th>Área › Tema</th><th>Incid. CBR</th><th>Incid. geral</th><th>f/m/d CBR</th><th>Feitas</th><th>Acerto</th><th>Restam f+m</th><th></th></tr>${linhas}</table></div>`:'<p class="mut">Nenhum tema com fáceis ou médias pendentes.</p>'}
+    <div class="row" style="margin-top:10px"><label>Bloco ${sel('n',String(foN()),[['10','10'],['20','20'],['30','30']]).replace("foSet('n',this.value)","foSetN(this.value)")}</label>
+     <label class="row"><input type="checkbox" ${cfg.focoCbr!==false?'checked':''} onchange="foSetPref(this.checked)"> preferir questões do CBR</label>
+     <button class="b" ${F.top.length?'':'disabled'} onclick="foMisto()">Bloco misto dos ${F.top.length} temas</button></div>`;
+  }
   const D=foDifCmp(Q,log),dp=(c,n)=>['f','m','d'].map(k=>foP(n?c[k]/n:0)).join(' / '),da=['f','m','d'].map(k=>D.acerto[k]==null?'—':foP(D.acerto[k])).join(' / ');
   const pan=(k,nome)=>`<details ${foAbertos.has(k)?'open':''} ontoggle="foTog('${k}',this)" style="margin-top:6px"><summary><b>${nome}</b></summary>${foAbertos.has(k)?foTabHtml(k):''}</details>`;
   return `<div class="card"><h2>Foco até a prova (CBR)</h2>
   <p><b>${r.totC}</b> questões do CBR no banco (${foP(r.pctBanco)} das ${r.totG} válidas) · anos: ${r.anos.length?r.anos.join(', '):'—'}<br>
   Você fez <b>${r.feitasC}</b> do CBR${r.acertoC==null?'':` (acerto ${foP(r.acertoC)})`} · acerto geral ${foP(r.acertoGeral)}<br>
   <b>${diasProva()}</b> dias até a prova · orçamento <b>${orc}</b> questões (${RI_DIARIA}/dia)</p>
-  <h3>Top ${F.top.length} prioridades (tema)</h3>
-  <p class="mut">Incidência no CBR (75%) e no banco (25%) × seu erro × facilidade × o que ainda não fez.</p>
-  ${F.top.length?`<div class="tw"><table><tr><th>#</th><th>Área › Tema</th><th>Incid. CBR</th><th>Incid. geral</th><th>f/m/d CBR</th><th>Feitas</th><th>Acerto</th><th>Restam f+m</th><th></th></tr>${linhas}</table></div>`:'<p class="mut">Nenhum tema com fáceis ou médias pendentes.</p>'}
-  <div class="row" style="margin-top:10px"><label>Bloco ${sel('n',String(foN()),[['10','10'],['20','20'],['30','30']]).replace("foSet('n',this.value)","foSetN(this.value)")}</label>
-   <label class="row"><input type="checkbox" ${cfg.focoCbr!==false?'checked':''} onchange="foSetPref(this.checked)"> preferir questões do CBR</label>
-   <button class="b" ${F.top.length?'':'disabled'} onclick="foMisto()">Bloco misto dos ${F.top.length} temas</button></div>
+  ${modoSeg}${corpo}
   <h3 style="margin-top:14px">Panorama</h3>
   <div class="row">Base: ${sel('b',foBaseSel,[['cbr','CBR'],['geral','Banco inteiro']])} Ordenar por: ${sel('o',foOrd,[['inc','incidência'],['fac','facilidade (mais fáceis)'],['erro','erro (seu)'],['rest','restantes']])}</div>
-  ${pan('area','Por área')}${pan('tema','Por tema (top 30)')}${pan('sub','Por subtema (top 30)')}
+  ${pan('area','Por área')}${pan('tema',`Por tema (top ${Math.max(30,foTopN)})`)}${pan('sub',`Por subtema (top ${Math.max(30,foTopN)})`)}
   <p class="mut" style="margin-top:8px">Dificuldade (fácil / média / difícil; sem dado conta como média): CBR ${dp(D.cbr,D.nC)} · banco inteiro ${dp(D.geral,D.nG)} · seu acerto ${da}</p></div>`}
 
 
@@ -7723,7 +7792,7 @@ const FC0=()=>[2.5,0,0,0,0,0,0]; // ease, intervalo(d), repetições, vence(ms),
 const fst=id=>fcs[id]||FC0();
 const cardBy=id=>cards.find(c=>c.id===id);
 const fcAtivos=()=>cards.filter(c=>!c.x&&!fst(c.id)[6]);
-const FC_HOJE_META=100;
+const FC_HOJE_META=100,FC_BLOCO_TAM=25;
 const fcDKey=t=>typeof dKey==='function'?dKey(t):(()=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 let fcTema='',fcImg='todos',fcGrpAberto=true;var _fcMetaCache=null,_fcIncidCache=null;
 function fcMetaLimpa(){_fcMetaCache=null;_fcIncidCache=null}
@@ -8017,26 +8086,63 @@ function fcHojeOrdem(ids,semente){
   }
   return out;
 }
-function fcHojeFila(){
-  const feitos=fcHojeEstado().feitos,faltam=Math.max(0,FC_HOJE_META-feitos.length);
-  if(!faltam)return [];
-  const h=fcHojeData(),rnd=fcHojeAleatorio(h+':selecao'),grupos=new Map(),conta=new Map(),teto=Math.ceil(FC_HOJE_META*.15);
+function fcErroPorTema(){
+  const agg=new Map(),erros=new Map(),feitos=new Set();
+  Object.entries(fcs||{}).forEach(([id,s])=>{
+    if(Array.isArray(s)&&(s[2]>0||s[5]>0)){feitos.add(id);if(s[4]>0||s[2]===0)erros.set(id,(erros.get(id)||0)+Math.max(1,s[4]||1))}
+  });
+  [...(cfg.fcBlocos||[]),...(fq?[fq]:[])].forEach(b=>Object.entries(b?.resp||{}).forEach(([id,r])=>{
+    feitos.add(id);if(r&&!r.ok)erros.set(id,(erros.get(id)||0)+1);
+  }));
+  feitos.forEach(id=>{
+    const c=cardBy(id);if(!c)return;
+    const k=fcHojeTema(c),cur=agg.get(k)||{f:0,e:0};
+    cur.f++;if(erros.get(id))cur.e++;
+    agg.set(k,cur);
+  });
+  const out=new Map();
+  agg.forEach((v,k)=>out.set(k,(v.e+0.35*3)/(v.f+3)));
+  return out;
+}
+function fcDiscursivaBonus(chave){
+  const nk=norm(chave||'');
+  if(!nk)return 1;
+  const alvos=['dig|figado','dig|pancreas','dig|trato gastrointestinal','dig|vias biliares','uro|rim e vias urinarias','uro|prostata','mama|bi-rads','mama|calcificacoes','cp|tireoide','go|ginecologia','tor|pulmao','neuro|doencas vasculares','neuro|tumores','msk|joelho','msk|ombro','msk|tumores osseos','msk|artropatias'];
+  return alvos.some(p=>nk.startsWith(p))?1.35:1;
+}
+function fcHojePrioridade(c,errMapa){
+  const base=Math.max(0.01,fcHojeIncidencia(c));
+  const m=fcMeta(c),k=fcHojeTema(c);
+  const err=(errMapa&&errMapa.get(k))??0.35;
+  const bonus=fcDiscursivaBonus(m.chave);
+  return base*(0.5+1.5*err)*bonus;
+}
+function fcHojeBlocosDia(h=fcHojeData()){
+  return (cfg.fcBlocos||[]).filter(b=>b&&b.hoje===h);
+}
+function fcHojeFila(tam=FC_BLOCO_TAM,extra=false){
+  const feitos=fcHojeEstado().feitos,faltamMeta=Math.max(0,FC_HOJE_META-feitos.length);
+  const alvo=extra?tam:Math.min(tam,faltamMeta);
+  if(!alvo)return [];
+  const h=fcHojeData(),nConc=fcHojeBlocosDia(h).filter(b=>b.fim).length;
+  const rnd=fcHojeAleatorio(h+':b'+(nConc+1)+':selecao'),grupos=new Map(),conta=new Map(),teto=Math.max(3,Math.ceil(alvo*.2));
+  const errMapa=fcErroPorTema();
   feitos.forEach(id=>{const c=cardBy(id);if(c){const k=fcHojeTema(c);conta.set(k,(conta.get(k)||0)+1)}});
   fcHojeNovos().forEach(c=>{
     const k=fcHojeTema(c);if(!grupos.has(k))grupos.set(k,{k,com:[],sem:[],peso:0});
-    const g=grupos.get(k),s=Math.max(0,fcHojeIncidencia(c));g[fcTemImagem(c)?'com':'sem'].push(c.id);g.peso=Math.max(g.peso,s);
+    const g=grupos.get(k),s=fcHojePrioridade(c,errMapa);g[fcTemImagem(c)?'com':'sem'].push(c.id);g.peso=Math.max(g.peso,s);
   });
   const gs=[...grupos.values()].sort((a,b)=>a.k.localeCompare(b.k)),ids=[];
-  while(ids.length<faltam){
+  while(ids.length<alvo){
     const disponiveis=gs.filter(g=>g.com.length||g.sem.length);if(!disponiveis.length)break;
     let op=disponiveis.filter(g=>(conta.get(g.k)||0)<teto);
     if(!op.length)op=disponiveis; // Só ultrapassa o teto depois de esgotar os demais temas.
     const imagem=op.some(g=>g.com.length),tipo=imagem?'com':'sem';op=op.filter(g=>g[tipo].length);
-    const total=op.reduce((s,g)=>s+g.peso,0);let alvo=rnd()*(total||op.length),g=op[op.length-1];
-    for(const x of op){alvo-=total?x.peso:1;if(alvo<0){g=x;break}}
+    const total=op.reduce((s,g)=>s+g.peso,0);let alvoPeso=rnd()*(total||op.length),g=op[op.length-1];
+    for(const x of op){alvoPeso-=total?x.peso:1;if(alvoPeso<0){g=x;break}}
     const j=Math.floor(rnd()*g[tipo].length);ids.push(g[tipo].splice(j,1)[0]);conta.set(g.k,(conta.get(g.k)||0)+1);
   }
-  return fcHojeOrdem(ids,h);
+  return fcHojeOrdem(ids,h+':b'+(nConc+1));
 }
 function fcHojeAtualiza(b){
   const h=fcHojeData();
@@ -8101,20 +8207,22 @@ function fcLotesHtml(){
   const fim=fe.length?`<details class="fc-grp-det" style="margin-top:8px"><summary class="mut" style="font-size:.84rem;cursor:pointer">Lotes concluídos (${fe.length})</summary>${fe.map(x=>`<div class="mut" style="font-size:.84rem;margin:4px 0">✓ <b>${esc(x.l.nome)}</b> · ${x.tot} cards${x.n?` · ${pct(x.ok,x.n)}% de acerto`:''}${x.u?` · ${new Date(x.u).toLocaleDateString('pt-BR')}`:''}</div>`).join('')}</details>`:'';
   return ab.map(box).join('')+fim;
 }
-function fcHojeStart(){
+function fcHojeStart(extra=false){
   const h=fcHojeData();
   const bEx=(cfg.fcBlocos||[]).find(x=>x.hoje===h&&!x.fim);
   if(bEx){
     fcHojeAtualiza(bEx);
     if(bEx.ids.length&&fcBlocoCarrega(bEx)){persist('_est');go('fcstudy');return}
   }
-  const ids=fcHojeFila();
+  const ids=fcHojeFila(FC_BLOCO_TAM,extra);
   if(!ids.length){
     const n=fcHojeEstado().feitos.length;
-    toast(n>=FC_HOJE_META?'Meta de 100 cards de hoje concluída!':'Nenhum cartão novo para hoje.');
+    toast(n>=FC_HOJE_META&&!extra?'Meta de 100 cards de hoje concluída! Use "+ Novo bloco de 25" para continuar.':'Nenhum cartão inédito disponível.');
     return;
   }
-  const now=Date.now(),b={id:'hoje:'+h,hoje:h,rs:'',titulo:'Hoje: 100 cards',ids,i:0,resp:{},fim:false,t0:now,u:now};
+  const nBloco=fcHojeBlocosDia(h).length+1;
+  const titulo=nBloco<=4?`Hoje · Bloco ${nBloco}/4`:`Hoje · Bloco ${nBloco} (extra)`;
+  const now=Date.now(),b={id:'hoje:'+h+':'+nBloco,hoje:h,rs:'',titulo,ids,i:0,resp:{},fim:false,t0:now,u:now};
   fcBlocoSalvaNovo(b);fcBlocoCarrega(b);go('fcstudy');
 }
 
@@ -8520,9 +8628,11 @@ function vFcStudy(){
   const ids=fq.ids,n=ids.length,rs=fq.resp||{},feitas=ids.filter(i=>rs[i]).length,ok=ids.filter(i=>rs[i]?.ok).length,er=feitas-ok;
   if(fq.fim){
     const hj=fq.rs?fcResumoCards(fq.rs,'hoje').length:0,totRs=fq.rs?fcResumoCards(fq.rs,'tudo').length:0;
+    const hFeitosFim=fq.hoje?fcHojeEstado().feitos.length:0,hExtra=hFeitosFim>=FC_HOJE_META;
+    const hProx=fq.hoje?fcHojeFila(FC_BLOCO_TAM,hExtra).length:0;
     return `<div class="card" style="text-align:center"><h2>Bloco concluído</h2>${fq.titulo?`<p class="mut" style="margin-top:-6px">${esc(fq.titulo)}</p>`:''}
     <div class="kpis" style="margin:14px 0"><div class="kpi"><b>${feitas}/${n}</b><span class="mut">feitos</span></div><div class="kpi"><b style="color:var(--ok)">${ok}</b><span class="mut">acertos</span></div><div class="kpi"><b style="color:var(--bad)">${er}</b><span class="mut">erros</span></div><div class="kpi"><b>${feitas?pct(ok,feitas)+'%':'—'}</b><span class="mut">aproveitamento</span></div></div>
-    <div class="row" style="justify-content:center">${fq.rs?`${hj?`<button class="b" onclick="fcResumoStart('${esc(fq.rs)}','hoje')">Estudar pendentes de hoje (${hj})</button>`:''}<button class="b ${hj?'s':''}" onclick="fcResumoStart('${esc(fq.rs)}','tudo')">Recomeçar tudo (${totRs})</button>`:fq.hoje?`<button class="b" onclick="fcHojeStart()">Hoje: 100 cards (${fcHojeEstado().feitos.length}/${FC_HOJE_META})</button>`:`<button class="b" onclick="fcStart()">Novo bloco</button>`}${er?`<button class="b s" onclick="fcSoErrados()">Só os errados (${er})</button>`:''}${fq.hist.length?`<button class="b s" onclick="fcUndo()">Desfazer (${keyLab('fcundo')})</button>`:''}<button class="b s" onclick="go('fc','lista')">Voltar aos cartões</button></div></div>`;
+    <div class="row" style="justify-content:center">${fq.rs?`${hj?`<button class="b" onclick="fcResumoStart('${esc(fq.rs)}','hoje')">Estudar pendentes de hoje (${hj})</button>`:''}<button class="b ${hj?'s':''}" onclick="fcResumoStart('${esc(fq.rs)}','tudo')">Recomeçar tudo (${totRs})</button>`:fq.hoje?`<button class="b" ${hProx?'':'disabled'} onclick="fcHojeStart(${hExtra})">${hExtra?`+ Bloco extra de ${hProx||FC_BLOCO_TAM}`:`Próximo bloco de ${hProx||FC_BLOCO_TAM} (${hFeitosFim}/${FC_HOJE_META})`}</button>`:`<button class="b" onclick="fcStart()">Novo bloco</button>`}${er?`<button class="b s" onclick="fcSoErrados()">Só os errados (${er})</button>`:''}${fq.hist.length?`<button class="b s" onclick="fcUndo()">Desfazer (${keyLab('fcundo')})</button>`:''}<button class="b s" onclick="go('fc','lista')">Voltar aos cartões</button></div></div>`;
   }
   const id=ids[fq.i],c=cardBy(id),f=fcFace(c),r=rs[id],s=(r&&r.p!==undefined)?(r.p||FC0()):fst(id),inRe=!!fq.re?.[id];
   const lbl=g=>fcNext(s,g,inRe).lb,av=fcAv[id],edAv=fcAvEdit&&fcAvEdit.id===id,meta=fcMeta(c);
@@ -8643,7 +8753,10 @@ function vFc(){
   const lista=filtrados.filter(x=>!q||norm(fcTxt(x.f)+' '+fcTxt(x.v)+' '+(x.tg||'')+' '+fcMeta(x).tema).includes(q)).slice(0,60);
   const TG={};todos.forEach(x=>cTags(x).forEach(t=>{const k=norm(t);(TG[k]??={t,n:0}).n++}));
   const nSel=fcAtivos().filter(fcFiltroOk).length,temFiltro=!!(fcTags.size||fcTema||fcImg!=='todos');
-  const now=Date.now(),hFeitos=fcHojeEstado().feitos.length,hFila=fcHojeFila(),hRest=hFila.length;
+  const now=Date.now(),hFeitos=fcHojeEstado().feitos.length,hExtra=hFeitos>=FC_HOJE_META,hFila=fcHojeFila(FC_BLOCO_TAM,hExtra),hRest=hFila.length;
+  const hBlocos=fcHojeBlocosDia(),hAberto=hBlocos.find(b=>!b.fim),hConc=hBlocos.filter(b=>b.fim).length;
+  const hProxNum=hBlocos.length+1,hAbertoFeitas=hAberto?hAberto.ids.filter(id=>hAberto.resp?.[id]).length:0;
+  const hBtnTxt=hAberto?`Continuar ${hAberto.titulo||'Bloco'} (${hAbertoFeitas}/${hAberto.ids.length})`:hExtra?`+ Novo bloco de ${hRest||FC_BLOCO_TAM} (extra)`:`Iniciar Bloco ${Math.min(4,hProxNum)}/4 (${hRest} cards)`;
   const temGrupos=areas.length>0||sem.n>0;
   return `<div class="card"><h2>Flashcards</h2>${fcBannerBlocos()}
   <div class="fc-filtros">
@@ -8660,9 +8773,9 @@ function vFc(){
   <div class="row" style="margin-top:14px"><button class="b" ${nSel?'':'disabled'} onclick="fcStart()">Estudar agora${temFiltro?` (${nSel})`:''}</button><span class="mut">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</span></div>
   <div class="fc-hoje-box">
     <div class="row" style="justify-content:space-between;align-items:center">
-      <div><b>Hoje: 100 cards</b> <span class="pill" id="fc_hoje_cnt">${hFeitos}/${FC_HOJE_META}</span>
-      <div class="mut" style="font-size:.82rem;margin-top:2px">Mais incidentes no banco (peso CBR), com imagem primeiro · ${hRest} pendentes para hoje</div></div>
-      <button type="button" class="b s" id="fc_hoje_btn" ${hRest?'':'disabled'} onclick="fcHojeStart()">${hFeitos&&hRest?`Continuar Hoje (${hFeitos}/${FC_HOJE_META})`:'Estudar Hoje: 100 cards'}</button>
+      <div><b>Hoje: 4 × 25 cards</b> <span class="pill" id="fc_hoje_cnt">${hFeitos}/${FC_HOJE_META}</span>
+      <div class="mut" style="font-size:.82rem;margin-top:2px">${hConc}/4 blocos concluídos · recalcula prioridades a cada 25 (CBR + erros + discursiva) · sem repetir</div></div>
+      <div class="row"><button type="button" class="b s" id="fc_hoje_btn" ${(hAberto||hRest)?'':'disabled'} onclick="fcHojeStart(${hExtra})">${hBtnTxt}</button>${!hExtra&&!hAberto&&hFeitos>0?`<button type="button" class="b s" onclick="fcHojeStart(true)" title="Gerar bloco extra de 25">+25 extra</button>`:''}</div>
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
   </div>

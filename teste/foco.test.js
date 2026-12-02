@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const ler=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-function ctx(){const c=vm.createContext({console});vm.runInContext(ler('build/foco.js')+'\n;this.F={foCBR,focoCalc,foTab,foDifCmp,foSorteia};',c);vm.runInContext(ler('build/banco.js').slice(0,ler('build/banco.js').indexOf('async function bBaixar')).replace(/^let bq.*$/m,'').replace(/function bCorpo[\s\S]*?\n}\n/,'').replace(/function bStatus[^\n]*\n/,''),c);return c}
+function ctx(){const c=vm.createContext({console});vm.runInContext(ler('build/foco.js')+'\n;this.F={foCBR,focoCalc,foTab,foDifCmp,foSorteia,foFlashcardsCalc};',c);vm.runInContext(ler('build/banco.js').slice(0,ler('build/banco.js').indexOf('async function bBaixar')).replace(/^let bq.*$/m,'').replace(/function bCorpo[\s\S]*?\n}\n/,'').replace(/function bStatus[^\n]*\n/,''),c);return c}
 // dados fictícios: Neuro|A (4 CBR), Neuro|B (2 CBR), Torax|C (só banco geral, 1 sem fáceis/médias)
 let seq=0;
 const mk=(a,t,s,d,cbr,extra={})=>({id:'q'+(++seq),n:seq,gab:'A',_a:a,_d:d,cl:[t,s],pr_prova:cbr?{test:['Provas CBR'],year:['2025']}:{test:[]},pr_tags:{},...extra});
@@ -62,4 +62,24 @@ test('Painel: foco em primeiro e aparece sem respostas (receita)',()=>{
   assert.match(app,/if\(!log\.length\)return vFoco\(\)/);
   assert.match(app,/sv\.includes\('foco'\)\?r:\['foco'/);
   assert.match(app,/bOrdena\(Q\.filter/);
+});
+test('foFlashcardsCalc: erro nos flashcards, bônus discursiva e lacuna de cobertura',()=>{
+  const {foFlashcardsCalc}=ctx().F,Q=dados();
+  // Adiciona tema discursivo sem cards (dig|Pâncreas) e tema com muitos cards errados (neuro|B)
+  for(let i=0;i<4;i++)Q.push(mk('dig','Pâncreas','Lesões císticas','f',true,{imgs:['x.jpg']}));
+  const cards=[
+    {id:'c1',chave:'neuro|B|b1',fi:['a.jpg']},
+    {id:'c2',chave:'neuro|B|b1',fi:['b.jpg']}
+  ];
+  const fcs={c1:[2.3,1,1,9e15,2,1000,0],c2:[2.5,1,1,9e15,0,1000,0]};
+  const res=foFlashcardsCalc(Q,[],cards,fcs,[],{top:40,ordem:'construcao'});
+  const pan=res.porChave.get('dig|pancreas');
+  const nb=res.porChave.get('neuro|b');
+  assert.ok(pan.disc,'Pâncreas recebe flag Discursiva');
+  assert.equal(pan.fcTot,0);
+  assert.equal(pan.qImg,4);
+  assert.equal(nb.fcTot,2);
+  assert.equal(nb.fcFeitos,2);
+  assert.equal(nb.fcErros,1);
+  assert.ok(pan.prioConstrucao>nb.prioConstrucao,'tema discursivo sem cards sobe na fila de construção');
 });

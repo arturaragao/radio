@@ -2,7 +2,7 @@ const FC0=()=>[2.5,0,0,0,0,0,0]; // ease, intervalo(d), repetições, vence(ms),
 const fst=id=>fcs[id]||FC0();
 const cardBy=id=>cards.find(c=>c.id===id);
 const fcAtivos=()=>cards.filter(c=>!c.x&&!fst(c.id)[6]);
-const FC_HOJE_META=100;
+const FC_HOJE_META=100,FC_BLOCO_TAM=25;
 const fcDKey=t=>typeof dKey==='function'?dKey(t):(()=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 let fcTema='',fcImg='todos',fcGrpAberto=true;var _fcMetaCache=null,_fcIncidCache=null;
 function fcMetaLimpa(){_fcMetaCache=null;_fcIncidCache=null}
@@ -296,26 +296,63 @@ function fcHojeOrdem(ids,semente){
   }
   return out;
 }
-function fcHojeFila(){
-  const feitos=fcHojeEstado().feitos,faltam=Math.max(0,FC_HOJE_META-feitos.length);
-  if(!faltam)return [];
-  const h=fcHojeData(),rnd=fcHojeAleatorio(h+':selecao'),grupos=new Map(),conta=new Map(),teto=Math.ceil(FC_HOJE_META*.15);
+function fcErroPorTema(){
+  const agg=new Map(),erros=new Map(),feitos=new Set();
+  Object.entries(fcs||{}).forEach(([id,s])=>{
+    if(Array.isArray(s)&&(s[2]>0||s[5]>0)){feitos.add(id);if(s[4]>0||s[2]===0)erros.set(id,(erros.get(id)||0)+Math.max(1,s[4]||1))}
+  });
+  [...(cfg.fcBlocos||[]),...(fq?[fq]:[])].forEach(b=>Object.entries(b?.resp||{}).forEach(([id,r])=>{
+    feitos.add(id);if(r&&!r.ok)erros.set(id,(erros.get(id)||0)+1);
+  }));
+  feitos.forEach(id=>{
+    const c=cardBy(id);if(!c)return;
+    const k=fcHojeTema(c),cur=agg.get(k)||{f:0,e:0};
+    cur.f++;if(erros.get(id))cur.e++;
+    agg.set(k,cur);
+  });
+  const out=new Map();
+  agg.forEach((v,k)=>out.set(k,(v.e+0.35*3)/(v.f+3)));
+  return out;
+}
+function fcDiscursivaBonus(chave){
+  const nk=norm(chave||'');
+  if(!nk)return 1;
+  const alvos=['dig|figado','dig|pancreas','dig|trato gastrointestinal','dig|vias biliares','uro|rim e vias urinarias','uro|prostata','mama|bi-rads','mama|calcificacoes','cp|tireoide','go|ginecologia','tor|pulmao','neuro|doencas vasculares','neuro|tumores','msk|joelho','msk|ombro','msk|tumores osseos','msk|artropatias'];
+  return alvos.some(p=>nk.startsWith(p))?1.35:1;
+}
+function fcHojePrioridade(c,errMapa){
+  const base=Math.max(0.01,fcHojeIncidencia(c));
+  const m=fcMeta(c),k=fcHojeTema(c);
+  const err=(errMapa&&errMapa.get(k))??0.35;
+  const bonus=fcDiscursivaBonus(m.chave);
+  return base*(0.5+1.5*err)*bonus;
+}
+function fcHojeBlocosDia(h=fcHojeData()){
+  return (cfg.fcBlocos||[]).filter(b=>b&&b.hoje===h);
+}
+function fcHojeFila(tam=FC_BLOCO_TAM,extra=false){
+  const feitos=fcHojeEstado().feitos,faltamMeta=Math.max(0,FC_HOJE_META-feitos.length);
+  const alvo=extra?tam:Math.min(tam,faltamMeta);
+  if(!alvo)return [];
+  const h=fcHojeData(),nConc=fcHojeBlocosDia(h).filter(b=>b.fim).length;
+  const rnd=fcHojeAleatorio(h+':b'+(nConc+1)+':selecao'),grupos=new Map(),conta=new Map(),teto=Math.max(3,Math.ceil(alvo*.2));
+  const errMapa=fcErroPorTema();
   feitos.forEach(id=>{const c=cardBy(id);if(c){const k=fcHojeTema(c);conta.set(k,(conta.get(k)||0)+1)}});
   fcHojeNovos().forEach(c=>{
     const k=fcHojeTema(c);if(!grupos.has(k))grupos.set(k,{k,com:[],sem:[],peso:0});
-    const g=grupos.get(k),s=Math.max(0,fcHojeIncidencia(c));g[fcTemImagem(c)?'com':'sem'].push(c.id);g.peso=Math.max(g.peso,s);
+    const g=grupos.get(k),s=fcHojePrioridade(c,errMapa);g[fcTemImagem(c)?'com':'sem'].push(c.id);g.peso=Math.max(g.peso,s);
   });
   const gs=[...grupos.values()].sort((a,b)=>a.k.localeCompare(b.k)),ids=[];
-  while(ids.length<faltam){
+  while(ids.length<alvo){
     const disponiveis=gs.filter(g=>g.com.length||g.sem.length);if(!disponiveis.length)break;
     let op=disponiveis.filter(g=>(conta.get(g.k)||0)<teto);
     if(!op.length)op=disponiveis; // Só ultrapassa o teto depois de esgotar os demais temas.
     const imagem=op.some(g=>g.com.length),tipo=imagem?'com':'sem';op=op.filter(g=>g[tipo].length);
-    const total=op.reduce((s,g)=>s+g.peso,0);let alvo=rnd()*(total||op.length),g=op[op.length-1];
-    for(const x of op){alvo-=total?x.peso:1;if(alvo<0){g=x;break}}
+    const total=op.reduce((s,g)=>s+g.peso,0);let alvoPeso=rnd()*(total||op.length),g=op[op.length-1];
+    for(const x of op){alvoPeso-=total?x.peso:1;if(alvoPeso<0){g=x;break}}
     const j=Math.floor(rnd()*g[tipo].length);ids.push(g[tipo].splice(j,1)[0]);conta.set(g.k,(conta.get(g.k)||0)+1);
   }
-  return fcHojeOrdem(ids,h);
+  return fcHojeOrdem(ids,h+':b'+(nConc+1));
 }
 function fcHojeAtualiza(b){
   const h=fcHojeData();
@@ -380,20 +417,22 @@ function fcLotesHtml(){
   const fim=fe.length?`<details class="fc-grp-det" style="margin-top:8px"><summary class="mut" style="font-size:.84rem;cursor:pointer">Lotes concluídos (${fe.length})</summary>${fe.map(x=>`<div class="mut" style="font-size:.84rem;margin:4px 0">✓ <b>${esc(x.l.nome)}</b> · ${x.tot} cards${x.n?` · ${pct(x.ok,x.n)}% de acerto`:''}${x.u?` · ${new Date(x.u).toLocaleDateString('pt-BR')}`:''}</div>`).join('')}</details>`:'';
   return ab.map(box).join('')+fim;
 }
-function fcHojeStart(){
+function fcHojeStart(extra=false){
   const h=fcHojeData();
   const bEx=(cfg.fcBlocos||[]).find(x=>x.hoje===h&&!x.fim);
   if(bEx){
     fcHojeAtualiza(bEx);
     if(bEx.ids.length&&fcBlocoCarrega(bEx)){persist('_est');go('fcstudy');return}
   }
-  const ids=fcHojeFila();
+  const ids=fcHojeFila(FC_BLOCO_TAM,extra);
   if(!ids.length){
     const n=fcHojeEstado().feitos.length;
-    toast(n>=FC_HOJE_META?'Meta de 100 cards de hoje concluída!':'Nenhum cartão novo para hoje.');
+    toast(n>=FC_HOJE_META&&!extra?'Meta de 100 cards de hoje concluída! Use "+ Novo bloco de 25" para continuar.':'Nenhum cartão inédito disponível.');
     return;
   }
-  const now=Date.now(),b={id:'hoje:'+h,hoje:h,rs:'',titulo:'Hoje: 100 cards',ids,i:0,resp:{},fim:false,t0:now,u:now};
+  const nBloco=fcHojeBlocosDia(h).length+1;
+  const titulo=nBloco<=4?`Hoje · Bloco ${nBloco}/4`:`Hoje · Bloco ${nBloco} (extra)`;
+  const now=Date.now(),b={id:'hoje:'+h+':'+nBloco,hoje:h,rs:'',titulo,ids,i:0,resp:{},fim:false,t0:now,u:now};
   fcBlocoSalvaNovo(b);fcBlocoCarrega(b);go('fcstudy');
 }
 
@@ -799,9 +838,11 @@ function vFcStudy(){
   const ids=fq.ids,n=ids.length,rs=fq.resp||{},feitas=ids.filter(i=>rs[i]).length,ok=ids.filter(i=>rs[i]?.ok).length,er=feitas-ok;
   if(fq.fim){
     const hj=fq.rs?fcResumoCards(fq.rs,'hoje').length:0,totRs=fq.rs?fcResumoCards(fq.rs,'tudo').length:0;
+    const hFeitosFim=fq.hoje?fcHojeEstado().feitos.length:0,hExtra=hFeitosFim>=FC_HOJE_META;
+    const hProx=fq.hoje?fcHojeFila(FC_BLOCO_TAM,hExtra).length:0;
     return `<div class="card" style="text-align:center"><h2>Bloco concluído</h2>${fq.titulo?`<p class="mut" style="margin-top:-6px">${esc(fq.titulo)}</p>`:''}
     <div class="kpis" style="margin:14px 0"><div class="kpi"><b>${feitas}/${n}</b><span class="mut">feitos</span></div><div class="kpi"><b style="color:var(--ok)">${ok}</b><span class="mut">acertos</span></div><div class="kpi"><b style="color:var(--bad)">${er}</b><span class="mut">erros</span></div><div class="kpi"><b>${feitas?pct(ok,feitas)+'%':'—'}</b><span class="mut">aproveitamento</span></div></div>
-    <div class="row" style="justify-content:center">${fq.rs?`${hj?`<button class="b" onclick="fcResumoStart('${esc(fq.rs)}','hoje')">Estudar pendentes de hoje (${hj})</button>`:''}<button class="b ${hj?'s':''}" onclick="fcResumoStart('${esc(fq.rs)}','tudo')">Recomeçar tudo (${totRs})</button>`:fq.hoje?`<button class="b" onclick="fcHojeStart()">Hoje: 100 cards (${fcHojeEstado().feitos.length}/${FC_HOJE_META})</button>`:`<button class="b" onclick="fcStart()">Novo bloco</button>`}${er?`<button class="b s" onclick="fcSoErrados()">Só os errados (${er})</button>`:''}${fq.hist.length?`<button class="b s" onclick="fcUndo()">Desfazer (${keyLab('fcundo')})</button>`:''}<button class="b s" onclick="go('fc','lista')">Voltar aos cartões</button></div></div>`;
+    <div class="row" style="justify-content:center">${fq.rs?`${hj?`<button class="b" onclick="fcResumoStart('${esc(fq.rs)}','hoje')">Estudar pendentes de hoje (${hj})</button>`:''}<button class="b ${hj?'s':''}" onclick="fcResumoStart('${esc(fq.rs)}','tudo')">Recomeçar tudo (${totRs})</button>`:fq.hoje?`<button class="b" ${hProx?'':'disabled'} onclick="fcHojeStart(${hExtra})">${hExtra?`+ Bloco extra de ${hProx||FC_BLOCO_TAM}`:`Próximo bloco de ${hProx||FC_BLOCO_TAM} (${hFeitosFim}/${FC_HOJE_META})`}</button>`:`<button class="b" onclick="fcStart()">Novo bloco</button>`}${er?`<button class="b s" onclick="fcSoErrados()">Só os errados (${er})</button>`:''}${fq.hist.length?`<button class="b s" onclick="fcUndo()">Desfazer (${keyLab('fcundo')})</button>`:''}<button class="b s" onclick="go('fc','lista')">Voltar aos cartões</button></div></div>`;
   }
   const id=ids[fq.i],c=cardBy(id),f=fcFace(c),r=rs[id],s=(r&&r.p!==undefined)?(r.p||FC0()):fst(id),inRe=!!fq.re?.[id];
   const lbl=g=>fcNext(s,g,inRe).lb,av=fcAv[id],edAv=fcAvEdit&&fcAvEdit.id===id,meta=fcMeta(c);
@@ -922,7 +963,10 @@ function vFc(){
   const lista=filtrados.filter(x=>!q||norm(fcTxt(x.f)+' '+fcTxt(x.v)+' '+(x.tg||'')+' '+fcMeta(x).tema).includes(q)).slice(0,60);
   const TG={};todos.forEach(x=>cTags(x).forEach(t=>{const k=norm(t);(TG[k]??={t,n:0}).n++}));
   const nSel=fcAtivos().filter(fcFiltroOk).length,temFiltro=!!(fcTags.size||fcTema||fcImg!=='todos');
-  const now=Date.now(),hFeitos=fcHojeEstado().feitos.length,hFila=fcHojeFila(),hRest=hFila.length;
+  const now=Date.now(),hFeitos=fcHojeEstado().feitos.length,hExtra=hFeitos>=FC_HOJE_META,hFila=fcHojeFila(FC_BLOCO_TAM,hExtra),hRest=hFila.length;
+  const hBlocos=fcHojeBlocosDia(),hAberto=hBlocos.find(b=>!b.fim),hConc=hBlocos.filter(b=>b.fim).length;
+  const hProxNum=hBlocos.length+1,hAbertoFeitas=hAberto?hAberto.ids.filter(id=>hAberto.resp?.[id]).length:0;
+  const hBtnTxt=hAberto?`Continuar ${hAberto.titulo||'Bloco'} (${hAbertoFeitas}/${hAberto.ids.length})`:hExtra?`+ Novo bloco de ${hRest||FC_BLOCO_TAM} (extra)`:`Iniciar Bloco ${Math.min(4,hProxNum)}/4 (${hRest} cards)`;
   const temGrupos=areas.length>0||sem.n>0;
   return `<div class="card"><h2>Flashcards</h2>${fcBannerBlocos()}
   <div class="fc-filtros">
@@ -939,9 +983,9 @@ function vFc(){
   <div class="row" style="margin-top:14px"><button class="b" ${nSel?'':'disabled'} onclick="fcStart()">Estudar agora${temFiltro?` (${nSel})`:''}</button><span class="mut">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</span></div>
   <div class="fc-hoje-box">
     <div class="row" style="justify-content:space-between;align-items:center">
-      <div><b>Hoje: 100 cards</b> <span class="pill" id="fc_hoje_cnt">${hFeitos}/${FC_HOJE_META}</span>
-      <div class="mut" style="font-size:.82rem;margin-top:2px">Mais incidentes no banco (peso CBR), com imagem primeiro · ${hRest} pendentes para hoje</div></div>
-      <button type="button" class="b s" id="fc_hoje_btn" ${hRest?'':'disabled'} onclick="fcHojeStart()">${hFeitos&&hRest?`Continuar Hoje (${hFeitos}/${FC_HOJE_META})`:'Estudar Hoje: 100 cards'}</button>
+      <div><b>Hoje: 4 × 25 cards</b> <span class="pill" id="fc_hoje_cnt">${hFeitos}/${FC_HOJE_META}</span>
+      <div class="mut" style="font-size:.82rem;margin-top:2px">${hConc}/4 blocos concluídos · recalcula prioridades a cada 25 (CBR + erros + discursiva) · sem repetir</div></div>
+      <div class="row"><button type="button" class="b s" id="fc_hoje_btn" ${(hAberto||hRest)?'':'disabled'} onclick="fcHojeStart(${hExtra})">${hBtnTxt}</button>${!hExtra&&!hAberto&&hFeitos>0?`<button type="button" class="b s" onclick="fcHojeStart(true)" title="Gerar bloco extra de 25">+25 extra</button>`:''}</div>
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
   </div>

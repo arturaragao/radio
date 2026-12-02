@@ -484,10 +484,10 @@ test('blocos comuns: deduplicam frentes e IDs e não reservam o mesmo novo em do
   assert.equal(ctx.ev('fq.i'),1,'deduplicação preserva o card atual');
 });
 
-test('Hoje: escolha e ordem estáveis por dia, embaralhadas e sem temas consecutivos quando possível',()=>{
+test('Hoje: escolha e ordem estáveis por dia/bloco, embaralhadas e sem temas consecutivos quando possível',()=>{
   const cards=cardsDoDia(),ctx=criaCtx({cards,agora:AGORA_BLOCO});
   const ids=[...ctx.fcHojeFila()],igual=criaCtx({cards:cards.slice().reverse(),agora:AGORA_BLOCO});
-  assert.equal(ids.length,100);
+  assert.equal(ids.length,25);
   assert.deepEqual([...igual.fcHojeFila()],ids,'mesma semente e catálogo em outra ordem');
   const temas=ids.map(id=>ctx.ev('fcHojeTema')(cards.find(c=>c.id===id)));
   assert.ok(temas.every((t,i)=>!i||t!==temas[i-1]));
@@ -502,16 +502,15 @@ test('Hoje: escolha e ordem estáveis por dia, embaralhadas e sem temas consecut
   assert.ok(intercalados.every((t,i)=>!i||t!==intercalados[i-1]),'tema majoritário com metade arredondada ainda intercala');
 });
 
-test('Hoje: teto de 15 por tema agrupa subtemas e só é relaxado quando faltam alternativas',()=>{
+test('Hoje: teto por tema (20% = 5) agrupa subtemas e só é relaxado quando faltam alternativas',()=>{
   const cards=cardsDoDia(),ctx=criaCtx({cards,agora:AGORA_BLOCO});
   const ids=[...ctx.fcHojeFila()],conta={};
   ids.forEach(id=>{const tema=ctx.ev('fcHojeTema')(cards.find(c=>c.id===id));conta[tema]=(conta[tema]||0)+1});
-  assert.equal(ids.length,100);
-  assert.ok(Object.values(conta).every(n=>n<=15));
-  assert.equal(conta['a|tema 0'],15,'alta incidência ocupa o teto, sem dominar o dia');
-  const escassos=cardsDoDia(1,95).concat(cardsDoDia(2,5).filter(c=>c.tema==='Tema 1'));
+  assert.equal(ids.length,25);
+  assert.ok(Object.values(conta).every(n=>n<=5));
+  const escassos=cardsDoDia(1,20).concat(cardsDoDia(2,5).filter(c=>c.tema==='Tema 1'));
   const pouco=criaCtx({cards:escassos,agora:AGORA_BLOCO}),fila=[...pouco.fcHojeFila()];
-  assert.equal(fila.length,100,'usa todos os disponíveis se o teto impedir completar');
+  assert.equal(fila.length,25,'usa todos os disponíveis se o teto impedir completar');
   assert.equal(fila.filter(id=>id.startsWith('t1-')).length,5,'esgota as alternativas');
 });
 
@@ -519,16 +518,37 @@ test('Hoje: amostragem favorece proporcionalmente a incidência e prioriza image
   const cards=cardsDoDia(200,10).map((c,i)=>({...c,incid:Math.floor(i/10)<100?5:1}));
   const ctx=criaCtx({cards,agora:AGORA_BLOCO}),fila=[...ctx.fcHojeFila()];
   const alta=fila.filter(id=>Number(id.match(/^t(\d+)/)[1])<100).length;
-  assert.equal(fila.length,100);
-  assert.ok(alta>=65&&alta<100,`seleção ponderada inclui ambos os grupos: ${alta}/100 de alta incidência`);
+  assert.equal(fila.length,25);
+  assert.ok(alta>=12,'seleção ponderada favorece alta incidência: '+alta+'/25');
   const imagens=cardsDoDia().map(c=>({...c,fi:Number(c.id.split('-c')[1])<4?['imagem.jpg']:[],incid:1}));
   const imgCtx=criaCtx({cards:imagens,agora:AGORA_BLOCO}),imgIds=[...imgCtx.fcHojeFila()];
-  assert.equal(imgIds.length,100);
-  assert.equal(imgIds.filter(id=>imagens.find(c=>c.id===id).fi.length>0).length,40,'inclui todas as imagens disponíveis antes dos cards sem imagem');
+  assert.equal(imgIds.length,25);
+  assert.equal(imgIds.filter(id=>imagens.find(c=>c.id===id).fi.length>0).length,25,'prioriza cards com imagem antes dos sem imagem');
   const concentradas=cardsDoDia().map(c=>({...c,fi:c.tema==='Tema 0'?['imagem.jpg']:[]}));
   const capCtx=criaCtx({cards:concentradas,agora:AGORA_BLOCO}),capIds=[...capCtx.fcHojeFila()];
-  assert.equal(capIds.length,100);
-  assert.equal(capIds.filter(id=>id.startsWith('t0-')).length,15,'imagem não permite furar o teto havendo outros temas');
+  assert.equal(capIds.length,25);
+  assert.equal(capIds.filter(id=>id.startsWith('t0-')).length,5,'imagem não permite furar o teto de 5 havendo outros temas');
+});
+
+test('Hoje: 4 blocos de 25 por dia + bloco extra sem repetir cards feitos',()=>{
+  const cards=cardsDoDia(10,20); // 200 cards
+  const ctx=criaCtx({cards,agora:AGORA_BLOCO});
+  const vistos=new Set();
+  for(let b=1;b<=4;b++){
+    ctx.fcHojeStart(false);
+    const ids=[...ctx.ev('fq.ids')];
+    assert.equal(ids.length,25,`bloco ${b}/4 tem 25 cards`);
+    assert.ok(ids.every(id=>!vistos.has(id)),`bloco ${b}/4 não repete cards`);
+    ids.forEach(id=>vistos.add(id));
+    for(let k=0;k<25;k++){ctx.ev('fq.shown=true');ctx.fcGrade(k%5===0?1:3)}
+    assert.equal(ctx.ev('fq.fim'),true);
+  }
+  assert.equal(ctx.fcHojeEstado().feitos.length,100);
+  assert.equal(ctx.fcHojeFila(25,false).length,0,'meta de 100 atingida trava bloco normal');
+  ctx.fcHojeStart(true); // bloco extra
+  const extraIds=[...ctx.ev('fq.ids')];
+  assert.equal(extraIds.length,25,'bloco extra gera mais 25 inéditos');
+  assert.ok(extraIds.every(id=>!vistos.has(id)),'bloco extra também nunca repete');
 });
 
 test('Hoje: retomar mantém o bloco salvo e sincronizar adota ordem e posição mais recentes',()=>{
@@ -545,17 +565,17 @@ test('Hoje: retomar mantém o bloco salvo e sincronizar adota ordem e posição 
   assert.equal(retomado.ev('fq.i'),1);
   assert.equal(retomado.ev('fq.resp[fq.ids[0]].ok'),false);
   const h=retomado.ev('fcHojeData()'),local=retomado.ev('cfg.fcBlocos[0]');
-  const remoto={...JSON.parse(JSON.stringify(local)),ids:ordem.slice().reverse(),i:50,t0:local.t0+10,u:local.u+100,resp:{[ordem[2]]:{g:3,ok:true,t:AGORA_BLOCO+100,p:null}}};
+  const remoto={...JSON.parse(JSON.stringify(local)),ids:ordem.slice().reverse(),i:12,t0:local.t0+10,u:local.u+100,resp:{[ordem[2]]:{g:3,ok:true,t:AGORA_BLOCO+100,p:null}}};
   retomado.mergeRemote([{id:'estado',data:()=>({u:AGORA_BLOCO+100,cfg:{fcHoje:{d:h,feitos:[]},fcBlocos:[remoto]}})}]);
   const unido=retomado.ev('cfg.fcBlocos[0]');
   assert.deepEqual([...unido.ids],remoto.ids,'sincronização preserva a ordem do bloco mais recente');
-  assert.equal(unido.i,50);
+  assert.equal(unido.i,12);
   assert.ok(unido.resp[primeiro]);assert.ok(unido.resp[ordem[2]],'preserva respostas dos dois aparelhos');
   assert.ok(retomado.fcHojeEstado().feitos.includes(primeiro));
   assert.ok(retomado.fcHojeEstado().feitos.includes(ordem[2]));
   retomado.fcRetoma(unido.id);
   assert.deepEqual([...retomado.ev('fq.ids')],remoto.ids);
-  assert.equal(retomado.ev('fq.i'),50);
+  assert.equal(retomado.ev('fq.i'),12);
 });
 
 test('Hoje: bloco legado conserva a ordem e não cresce ao retomar ou atualizar',()=>{
@@ -576,7 +596,7 @@ test('Hoje: respondidos não voltam como novos no dia seguinte, inclusive sem SR
   const copia={id:'outro-id',f:cards.find(c=>c.id===feitos[0]).f.toUpperCase()};
   for(const progresso of [fcs,{}]){
     const amanha=criaCtx({cards:[copia,...cards],cfg,fcs:progresso,agora:AGORA_BLOCO+864e5}),fila=[...amanha.fcHojeFila()];
-    assert.equal(fila.length,100);
+    assert.equal(fila.length,25);
     assert.ok(feitos.every(id=>!fila.includes(id)));
     assert.ok(!fila.includes('outro-id'),'frente respondida sob outro ID também fica excluída');
   }

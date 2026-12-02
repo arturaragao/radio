@@ -7895,11 +7895,11 @@ function fcContagem(){
   return {n,d,m,hj,nh,tot:fcAtivos().length};
 }
 const fcFmt=d=>d>=365?(d/365).toFixed(1).replace('.',',')+' a':d>=30?(d/30).toFixed(1).replace('.',',')+' m':d+' d';
-const fcTemParaHoje=c=>cfg.fcNovosPrimeiro?(c.n+c.d):(c.d+Math.min(c.n,Math.max(0,cfg.fcNovos-c.nh)));
+const fcTemParaHoje=c=>cfg.fcNovosPrimeiro?c.n:(c.d+Math.min(c.n,Math.max(0,cfg.fcNovos-c.nh)));
 
 // ---- 1.63.0: Bloco diário de 100 ("Hoje: 100 cards") ----
 const fcHojeData=()=>fcDKey(Date.now());
-const fcFrenteChave=c=>norm(fcTxt(c?.f||'')).replace(/\s+/g,' ').trim();
+const fcFrenteChave=c=>norm(fcTxt(c?.f||'')).replace(/\blegenda:\s*.*$/i,'').replace(/^legenda:\s*[^.?!]*[.?!]?\s*/i,'').replace(/\s+/g,' ').trim();
 const fcHojeTema=c=>{
   const m=fcMeta(c),p=fcChaveParts(m.chave);
   return norm(p?(p.a+'|'+p.t):(m.tema||c.tg||'Sem tema')).replace(/\s+/g,' ').trim();
@@ -7971,10 +7971,13 @@ function fcHojeIncidencia(c){
   return Number(m.incid)||0;
 }
 function fcNovosDisponiveis(bloco='',prioridade=[]){
-  const mapa=fcMapaFundidos(),porId=new Map(),ids=new Set(),frentes=new Set();
+  const mapa=fcMapaFundidos(),porId=new Map(),ids=new Set(),frentes=new Set(),qs=new Set();
   cards.forEach(c=>{if(!porId.has(c.id))porId.set(c.id,c)});
   const resolve=id=>mapa.get(id)||id;
-  const marca=id=>{const k=resolve(id),f=fcFrenteChave(porId.get(k)||porId.get(id));ids.add(k);if(f)frentes.add(f)};
+  const marca=id=>{
+    const k=resolve(id),card=porId.get(k)||porId.get(id),f=fcFrenteChave(card),q=card?fcMeta(card).q:'';
+    ids.add(k);if(f)frentes.add(f);if(q)qs.add(String(q));
+  };
   // reps=0 também ocorre após uma resposta errada no modo antigo: último>0 prova que já foi visto.
   Object.entries(fcs).forEach(([id,s])=>{if(s[2]>0||s[5]>0)marca(id)});
   (cfg.fcHoje?.feitos||[]).forEach(marca);
@@ -7983,8 +7986,8 @@ function fcNovosDisponiveis(bloco='',prioridade=[]){
     if(b.id!==bloco&&!b.fim&&(!b.hoje||b.hoje===fcHojeData()))(b.ids||[]).forEach(marca);
   });
   return [...prioridade.map(id=>porId.get(resolve(id))),...cards].filter(c=>c&&!c.x&&!fst(c.id)[6]).filter(c=>{
-    const k=resolve(c.id),f=fcFrenteChave(c);
-    if(k!==c.id||ids.has(k)||(f&&frentes.has(f)))return false;
+    const k=resolve(c.id),f=fcFrenteChave(c),q=fcMeta(c).q;
+    if(k!==c.id||ids.has(k)||(f&&frentes.has(f))||(q&&qs.has(String(q))))return false;
     marca(k);return true;
   });
 }
@@ -8311,8 +8314,8 @@ function fcStart(){
   const now=Date.now(),c=fcContagem(),A=fcAtivos().filter(fcFiltroOk);
   const rev=A.filter(x=>{const s=fcs[x.id];return s&&s[2]>0&&s[3]<=now}).sort((a,b)=>fcs[a.id][3]-fcs[b.id][3]).slice(0,cfg.fcMax).map(x=>x.id);
   const novAll=fcNovosDisponiveis().filter(fcFiltroOk).map(x=>x.id);
-  const ids=cfg.fcNovosPrimeiro?(novAll.length?novAll:rev):[...rev,...novAll.slice(0,Math.max(0,cfg.fcNovos-c.nh))];
-  if(!ids.length){toast('Nada para estudar agora.');return}
+  const ids=cfg.fcNovosPrimeiro?novAll:[...rev,...novAll.slice(0,Math.max(0,cfg.fcNovos-c.nh))];
+  if(!ids.length){toast(cfg.fcNovosPrimeiro?'Todos os cartões inéditos deste filtro já foram feitos!':'Nada para estudar agora.');return}
   const tgNomes=fcTags.size?[...new Set(A.flatMap(cTags).filter(t=>fcTags.has(norm(t))))].slice(0,3).join(', '):'';
   const tmNome=fcTema?(fcTema==='__sem__'?'Sem tema':fcChaveLabel(fcChaveParts(fcTema))):'';
   const imgNome=fcImg==='com'?'Com imagem':fcImg==='sem'?'Sem imagem':'';
@@ -8328,7 +8331,7 @@ function fcResumoCards(rsId,modo='hoje'){
   const novos=new Set(fcNovosDisponiveis('rs:'+rsId).map(c=>c.id));
   const now=Date.now(),nov=A.filter(c=>novos.has(c.id)).map(c=>c.id);
   const rev=A.filter(c=>{const s=fcs[c.id];return s&&s[2]>0&&s[3]<=now}).sort((a,b)=>fcs[a.id][3]-fcs[b.id][3]).map(c=>c.id);
-  return cfg.fcNovosPrimeiro?(nov.length?nov:rev):[...rev,...nov];
+  return cfg.fcNovosPrimeiro?nov:[...rev,...nov];
 }
 function fcResumoStart(rsId,modo='hoje'){
   const r=(window.RESUMOS_IDX||[]).find(x=>x.pagina===rsId);if(!r)return false;
@@ -8475,7 +8478,13 @@ function fcSanitiza(raw){
 }
 function fcFormataCard(html){
   if(!html)return '';
-  let s=html,peg='';
+  let s=html,peg='',leg='';
+  const legRe=/(?:^|<br>\s*)<i>\s*(Legenda\s*:[\s\S]*?)<\/i>(?:\s*<br>|\s*$)/i;
+  const ml=s.match(legRe);
+  if(ml){
+    leg=`<div class="fc-leg">${ml[1].trim()}</div>`;
+    s=s.replace(legRe,(m,_,off)=>off>0&&m.endsWith('<br>')?'<br>':'').replace(/^(?:\s*<br>\s*)+|(?:\s*<br>\s*)+$/gi,'').trim();
+  }
   const pegaPeg=re=>{
     const m=s.match(re);
     if(!m)return false;
@@ -8498,6 +8507,34 @@ function fcFormataCard(html){
     ||pegaPeg(/(?:<br>\s*|\s)*<i>\s*(Pegadinha\s*:?)([\s\S]*?)<\/i>([\s\S]*)$/i)
     ||pegaPeg(/(?:<br>\s*|\s)*<b>\s*(Pegadinha\s*:?)\s*<\/b>([\s\S]*)$/i)
     ||pegaPeg(/(?:<br>\s*|\s)*(Pegadinha\s*:)([\s\S]*)$/i);
+  const montaSecoes=(cab,itens)=>{
+    const temSecao=itens.some(x=>/^\s*(?:<b>)?\s*(?:Na imagem(?: da frente)?|Diferenciais cobrados|Na discursiva|Imagem comparativa)\b/i.test(x));
+    if(!temSecao)return (cab?`<div class="fc-dx">${cab}</div>`:'')+`<ul>${itens.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+    let out=cab?`<div class="fc-dx">${cab}</div>`:'',emDif=false,difs=[],comuns=[];
+    const fechaComuns=()=>{if(comuns.length){out+=`<ul>${comuns.map(x=>`<li>${x}</li>`).join('')}</ul>`;comuns=[]}};
+    const fechaDifs=()=>{if(emDif){out+=`<div class="fc-sec fc-sec-dif"><div class="fc-sec-t">Diferenciais cobrados</div>${difs.length?`<ul>${difs.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`;emDif=false;difs=[]}};
+    for(const it of itens){
+      let m;
+      if((m=it.match(/^\s*<b>\s*(Na imagem(?: da frente)?)\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
+        fechaDifs();fechaComuns();
+        out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
+      }else if((m=it.match(/^\s*<b>\s*Diferenciais cobrados\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
+        fechaDifs();fechaComuns();emDif=true;if(m[1].trim())difs.push(m[1].trim());
+      }else if((m=it.match(/^\s*<b>\s*Na discursiva\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
+        fechaDifs();fechaComuns();
+        out+=`<div class="fc-sec fc-sec-disc"><div class="fc-sec-t">Na discursiva</div><div>${m[1].trim()}</div></div>`;
+      }else if((m=it.match(/^\s*<b>\s*(Imagem comparativa[^<]*?)\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
+        fechaDifs();fechaComuns();
+        out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
+      }else if(emDif){
+        difs.push(it);
+      }else{
+        comuns.push(it);
+      }
+    }
+    fechaDifs();fechaComuns();
+    return out;
+  };
   if(/•/.test(s)&&!/<ul>/i.test(s)){
     const idx=s.search(/(?:<br>\s*|\s)*•\s*/);
     let cab=idx>=0?s.slice(0,idx):'';
@@ -8505,7 +8542,7 @@ function fcFormataCard(html){
     cab=cab.replace(/(?:\s*<br>\s*)+$/gi,'').replace(/<\/b>\s*\.\s*$/i,'</b>').trim();
     const itens=corpo.split(/(?:<br>\s*|\s)*•\s*/).map(x=>x.replace(/(?:\s*<br>\s*)+$/gi,'').trim()).filter(Boolean);
     if(itens.length){
-      return (cab?`<div class="fc-dx">${cab}</div>`:'')+`<ul>${itens.map(x=>`<li>${x}</li>`).join('')}</ul>`+peg;
+      return montaSecoes(cab,itens)+peg+leg;
     }
   }
   if(/<ul>/i.test(s)){
@@ -8513,9 +8550,9 @@ function fcFormataCard(html){
       const c=cab.replace(/(?:\s*<br>\s*)+$/gi,'').replace(/<\/b>\s*\.\s*$/i,'</b>').trim();
       return (c?`<div class="fc-dx">${c}</div>`:'')+ul;
     });
-    return s+peg;
+    return s+peg+leg;
   }
-  return peg?(s?`<div>${s}</div>`:'')+peg:s;
+  return (peg?(s?`<div>${s}</div>`:'')+peg:s)+leg;
 }
 function fcTxt(s){
   s=String(s||'');

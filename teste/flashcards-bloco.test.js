@@ -355,17 +355,18 @@ test('parte 3: novos primeiro (sem limite diário e sem repetir errado) vs modo 
   assert.ok(ctx.fcs.n1[3]>=now+DAY-5000,'erro agendado para >= 1 dia');
   assert.ok(ctx.fcs.n1[2]>=1,'registrado no SRS');
 
-  // Conclui n2 e n3 -> próximo bloco traz o vencido v1
+  // Conclui n2 e n3 -> modo novos primeiro NÃO repete v1 já feito
   ev('fq.shown=true');ctx.fcGrade(3);
   ev('fq.shown=true');ctx.fcGrade(3);
   assert.equal(ev('fq.fim'),true);
   ctx.fcStart();
-  assert.deepEqual([...ev('fq.ids')],['v1']);
+  assert.match(ctx.toasts.at(-1),/inéditos/i);
 
-  // Tag órfã não bloqueia fcStart()
-  ev('fcTags.add("resumo: inexistente");fq=null;cfg.fcBlocos=[]');
-  ctx.fcStart();
-  assert.deepEqual([...ev('fq.ids')],['v1']);
+  // Tag órfã não bloqueia fcStart() quando há inédito
+  const ctxTag=criaCtx({cards:[{id:'n1',f:'Novo 1',v:'R1',u:1}],cfg:{fcNovos:1,fcMax:50}});
+  ctxTag.ev('fcTags.add("resumo: inexistente")');
+  ctxTag.fcStart();
+  assert.deepEqual([...ctxTag.ev('fq.ids')],['n1']);
 
   // Desligar o modo restaura ordem antiga ([rev, ...nov com limite]) e reinserção na mesma sessão
   ev('cfg.fcNovosPrimeiro=false');
@@ -704,4 +705,27 @@ test('1.75 lotes de questões: lote concluído sai da lista e vira "Lotes conclu
   assert.doesNotMatch(html,/Estudar bloco/);
   assert.doesNotMatch(html,/Continuar/);
   assert.match(html,/Lotes concluídos \(1\)/);
+});
+
+test('1.75.1 layout: legenda vai para baixo menor (.fc-leg) e verso separa seções visuais',()=>{
+  const ctx=criaCtx({cards:[]});
+  const frente=ctx.fcFormataCard('<i>Legenda: TC de abdome.</i><br>Qual o diagnóstico?');
+  assert.match(frente,/^Qual o diagnóstico\?<div class="fc-leg">Legenda: TC de abdome\.<\/div>$/);
+  const verso=ctx.fcFormataCard('<b>Bosniak IIF</b>.<br>• <b>Na imagem da frente:</b> septos finos.<br>• <b>Diferenciais cobrados:</b><br>• <b>Bosniak II</b>: até 3 septos.<br>• <b>Bosniak III</b>: septo ≥ 4 mm.<br>• <b>Na discursiva:</b> citar septos ≤ 2 mm.');
+  assert.match(verso,/<div class="fc-dx"><b>Bosniak IIF<\/b><\/div>/);
+  assert.match(verso,/<div class="fc-sec fc-sec-img"><div class="fc-sec-t">Na imagem da frente<\/div><div>septos finos\.<\/div><\/div>/);
+  assert.match(verso,/<div class="fc-sec fc-sec-dif"><div class="fc-sec-t">Diferenciais cobrados<\/div><ul><li><b>Bosniak II<\/b>: até 3 septos\.<\/li><li><b>Bosniak III<\/b>: septo ≥ 4 mm\.<\/li><\/ul><\/div>/);
+  assert.match(verso,/<div class="fc-sec fc-sec-disc"><div class="fc-sec-t">Na discursiva<\/div><div>citar septos ≤ 2 mm\.<\/div><\/div>/);
+});
+
+test('1.75.1 trava anti-repetição: card da mesma questão q já feita ou legenda diferente não volta',()=>{
+  const cards=[
+    {id:'c1',q:'q100',f:'Qual o achado?<br><i>Legenda: TC axial.</i>',v:'R1',u:1},
+    {id:'c2',q:'q100',f:'Outro texto da mesma questão',v:'R2',u:2},
+    {id:'c3',q:'q200',f:'Qual o achado?<br><i>Legenda: RM sagital.</i>',v:'R3',u:3},
+    {id:'c4',q:'q300',f:'Questão inédita real',v:'R4',u:4}
+  ];
+  const ctx=criaCtx({cards,fcs:{c1:[2.5,1,1,9e15,0,Date.now()-864e5,0]}});
+  const disp=ctx.fcNovosDisponiveis().map(c=>c.id);
+  assert.deepEqual([...disp],['c4']);
 });

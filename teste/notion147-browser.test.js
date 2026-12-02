@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {iniciar}=require('./chrome-util.js'),{exemplo,id:notionId}=require('./notion147-ficticio.js');
 test('Notion 1.47 Chrome: ZIPs v1/v2, diff, decisão parcial, backup, fila, imagem e isolamento',{timeout:120000},async t=>{
   const C=await iniciar({porta:8781,sw:true,env:{BCBR_QS:'10'}});t.after(()=>C.fim());const {ev,click,ate,call}=C;await C.abre('notas');
-  const importa=(v,id='')=>ev(`ntNotionImporta.inteiro=true;ntNotionImporta(new File([new Uint8Array(${JSON.stringify([...exemplo(v)])})],'exemplo-v${v}.zip'),${JSON.stringify(id)})`);
+  const importa=(v,id='')=>ev(`ntNotionImporta(new File([new Uint8Array(${JSON.stringify([...exemplo(v)])})],'exemplo-v${v}.zip'),${JSON.stringify(id)})`);
   const r=await importa(1);assert.equal(r.paginas,1);assert.equal(r.enviadas,1);assert.equal(r.falhas,0);
   const inicial=await ev('pgAchar(NT.pagina)'),id=inicial.id;assert.equal(inicial.origem.tipo,'notion-zip');assert.equal(inicial.origem.titulo,'Página fictícia');assert.equal(inicial.origem.notionId,notionId);assert.ok(Date.parse(inicial.origem.importadoEm));assert.equal(Object.keys(inicial.origem.imagens).length,1);
   assert.deepEqual(await ev("[...NT.el.querySelectorAll('[data-type=details]')].map(n=>n.classList.contains('is-open'))"),[false]);

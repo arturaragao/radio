@@ -828,7 +828,7 @@ function ntBarraPinta(c){
 function ntAlca(c){
   const al=document.createElement('div');al.className='nt-alca';al.contentEditable='false';al.draggable=true;al.hidden=true;al.title='Arrastar (clique para o menu)';al.textContent='⋮⋮';
   const menu=document.createElement('div');menu.className='nt-menu-bloco';menu.hidden=true;
-  menu.innerHTML=[['subir','↑ Subir'],['descer','↓ Descer'],['aninhar','⇥ Entrar no anterior'],['sair','⇤ Sair do nível'],['apagar','🗑 Apagar']].map(([k,t])=>`<button type="button" data-a="${k}">${t}</button>`).join('');
+  menu.innerHTML=[['copiar','⧉ Copiar'],['subir','↑ Subir'],['descer','↓ Descer'],['aninhar','⇥ Entrar no anterior'],['sair','⇤ Sair do nível'],['apagar','🗑 Apagar']].map(([k,t])=>`<button type="button" data-a="${k}">${t}</button>`).join('');
   c.el.append(al,menu);c.alcaEl=al;c.menuEl=menu;
   const bloco=()=>c.alvo!=null&&c.ed.state.doc.content.size>c.alvo?ntBlocoPos(c.ed.state.doc,c.alvo):null;
   const mostra=b=>{
@@ -869,6 +869,11 @@ function ntAlca(c){
   menu.addEventListener('mousedown',e=>e.preventDefault());
   menu.addEventListener('click',e=>{
     const k=e.target.closest('[data-a]')?.dataset.a,b=bloco();menu.hidden=true;if(!k||!b)return;
+    if(k==='copiar'){   // 1.75: copia a linha da alça (imagem como imagem; texto inteiro do bloco); grupo selecionado copia o grupo
+      if(!ntBselPos(c.ed.state).includes(b.pos))c.ed.commands.setNodeSelection(b.pos);
+      if(!ntCopiaRica(c,null,false)){const txt=c.ed.state.doc.textBetween(b.pos,b.pos+b.node.nodeSize,'\n','\n');navigator.clipboard?.writeText(txt).then(()=>toast('Copiado.'),()=>toast('Não consegui copiar.'))}
+      return;
+    }
     const ed=c.ed;ed.chain().focus().setTextSelection(Math.min(b.pos+1,ed.state.doc.content.size)).run();
     if(k==='subir')ntSobeDesce(ed,b,-1);else if(k==='descer')ntSobeDesce(ed,b,1);
     else if(k==='aninhar')ntAninha(ed,b,false);else if(k==='sair')ntAninha(ed,b,true);

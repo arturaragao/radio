@@ -665,3 +665,23 @@ test('setas cima/baixo rolam a página nos flashcards com qRola',()=>{
   const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
   assert.match(app,/if\(tela==='fc'&&!e\.shiftKey&&\(k==='ArrowDown'\|\|k==='ArrowUp'\)\)\{e\.preventDefault\(\);qRola\(k==='ArrowDown'\?1:-1\);return\}/);
 });
+
+test('1.75 lotes de questões: lote concluído sai da lista e vira "Lotes concluídos"; lote novo só leva cards nunca vistos',()=>{
+  const mk=()=>{const cards=['q1','q2','q3'].map((id,i)=>({id,f:'Pergunta '+id,v:'Resp',u:i+1}));
+    const ctx=criaCtx({cards,cfg:{fcNovos:10,fcMax:50}});
+    ctx.window.FC_QUESTOES={cards:cards.map(c=>({id:c.id,lote:'Lote A'}))};return ctx};
+  // 1 card já visto antes (SRS com reps>0): o bloco novo leva só os 2 restantes
+  let ctx=mk();ctx.fcs.q1=[2.5,1,1,0,0,Date.now()-864e5,0];
+  assert.match(ctx.fcLotesHtml(),/2 novos \(de 3; 1 já feitos\)/);
+  ctx.fcLoteStart('Lote A');
+  assert.deepEqual([...ctx.ev('fq.ids')].sort(),['q2','q3']);
+  // lote totalmente respondido num bloco encerrado: sem "Estudar bloco", vai para "Lotes concluídos (1)"
+  ctx=mk();ctx.fcLoteStart('Lote A');
+  assert.deepEqual([...ctx.ev('fq.ids')].sort(),['q1','q2','q3']);
+  for(let i=0;i<3;i++){ctx.ev('fq.shown=true');ctx.fcGrade(3)}
+  assert.equal(ctx.ev('fq.fim'),true);
+  const html=ctx.fcLotesHtml();
+  assert.doesNotMatch(html,/Estudar bloco/);
+  assert.doesNotMatch(html,/Continuar/);
+  assert.match(html,/Lotes concluídos \(1\)/);
+});

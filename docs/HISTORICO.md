@@ -1,8 +1,9 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
-### Não lançado
+### 1.75.0 — 02/12/2026
 
+- feat: v1.75.0 — lotes de flashcards concluídos saem da tela; importação do Notion por partes; Copiar na alça (#7)
 - fix(flashcards): card novo gradua após reaprendizado e bloco Hoje une respostas entre aparelhos (#6)
 - feat: docs/HISTORICO.md gerado do git log (scripts/historico.py + Action) (#5)
 

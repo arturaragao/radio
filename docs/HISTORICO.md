@@ -3,6 +3,7 @@
 
 ### 1.75.1 — 02/12/2026
 
+- feat(1.75.1): legenda menor abaixo, seções visuais no verso e trava anti-repetição
 - fix: v1.75.1 — importação do Notion volta a ser inteira (como antes), agora retomável (#8)
 
 ### 1.75.0 — 02/12/2026

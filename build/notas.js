@@ -423,10 +423,42 @@ async function ntImgPng(img){
 // 1.56: copiar blocos/células com imagens (Ctrl+C/Ctrl+X, grupo do retângulo ou seleção normal): text/html com <img> em data URL na ordem dos blocos (e data-nt-src com o
 // ./img/ original, para colar de volta nas Notas como bloco de imagem), text/plain só com o texto; uma imagem sozinha também vai como image/png. Grupo sem imagem também usa este caminho (menu 1.59); texto nativo segue a cópia normal.
 const ntImgPronta=img=>img.complete&&img.naturalWidth?Promise.resolve():new Promise((ok,no)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',no,{once:true})});
-async function ntImgDados(img){
-  await ntImgPronta(img);
-  const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);
-  return c.toDataURL('image/jpeg',0.9);
+async function ntImgBlobDe(src,el){
+  if(el instanceof HTMLImageElement&&el.complete&&el.naturalWidth){
+    return new Promise((ok,no)=>{const c=document.createElement('canvas');c.width=el.naturalWidth;c.height=el.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(el,0,0);c.toBlob(b=>b?ok(b):no(new Error('blob')),'image/jpeg',0.9)});
+  }
+  const nome=ntNomeImg(src);
+  try{
+    const cache=await caches.open('bcbr-img');
+    const hit=(src&&await cache.match(src))||(nome&&((await cache.match('./img/'+encodeURIComponent(nome)))||(await cache.match('./img/'+nome))));
+    if(hit&&hit.ok)return hit.blob();
+  }catch(e){}
+  const pronta=(nome&&window.BCBR?.imgPronta?.(nome))||(el instanceof HTMLImageElement&&(el.currentSrc||el.src))||src;
+  const r=await fetch(pronta);if(!r.ok)throw new Error('img');
+  return r.blob();
+}
+async function ntImgParaPng(src,el){
+  if(el instanceof HTMLImageElement){
+    try{await ntImgPronta(el);if(el.naturalWidth)return ntImgPng(el)}catch(e){}
+  }
+  const blob=await ntImgBlobDe(src,null);
+  if(blob.type==='image/png')return blob;
+  const u=URL.createObjectURL(blob);
+  try{
+    const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+    return ntImgPng(im);
+  }finally{URL.revokeObjectURL(u)}
+}
+async function ntImgDados(img,src){
+  if(img instanceof HTMLImageElement){
+    try{
+      await ntImgPronta(img);
+      const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);
+      return c.toDataURL('image/jpeg',0.9);
+    }catch(e){}
+  }
+  const blob=await ntImgBlobDe(src,null);
+  return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=no;r.readAsDataURL(blob)});
 }
 const NT_SEM_MARCADOR_COPIA=new Set(['notas usg','notas tc','notas rm']);
 function ntPaginaSemMarcadorCopia(c){
@@ -465,6 +497,53 @@ function ntCopiaSemMarcador(c,v,e,corta){
   if(corta)v.dispatch(st.tr.deleteSelection().scrollIntoView());
   return true;
 }
+let ntCopiaBarT=0;
+function ntCopiaBarra(imgs){
+  clearTimeout(ntCopiaBarT);
+  document.getElementById('nt_copia_bar')?.remove();
+  if(!imgs?.length||typeof document==='undefined')return;
+  const bar=document.createElement('div');bar.id='nt_copia_bar';bar.className='nt-copia-bar';bar.setAttribute('role','region');bar.setAttribute('aria-label','Fotos copiadas');
+  const fecha=()=>{clearTimeout(ntCopiaBarT);bar.remove()};
+  const arma=()=>{clearTimeout(ntCopiaBarT);ntCopiaBarT=setTimeout(fecha,20000)};
+  const lbl=document.createElement('span');lbl.className='nt-cp-lbl';lbl.textContent='Copiado · Fotos p/ chat:';
+  bar.appendChild(lbl);
+  imgs.forEach(({src,el},i)=>{
+    const bt=document.createElement('button');bt.type='button';bt.className='nt-cp-foto';bt.dataset.i=String(i);
+    const nome=ntNomeImg(src);
+    const thumb=(el instanceof HTMLImageElement&&(el.currentSrc||el.src))||(nome&&window.BCBR?.imgPronta?.(nome))||src||'';
+    const im=document.createElement('img');im.alt='';im.src=thumb;
+    const sp=document.createElement('span');sp.textContent=`Foto ${i+1}`;
+    bt.append(im,sp);
+    bt.addEventListener('click',async()=>{
+      arma();
+      try{
+        await navigator.clipboard.write([new ClipboardItem({'image/png':ntImgParaPng(src,el)})]);
+        bt.classList.add('ok');sp.textContent=`✓ Foto ${i+1}`;
+      }catch(x){toast('Não consegui copiar a foto.')}
+    });
+    bar.appendChild(bt);
+  });
+  if(imgs.length>=2){
+    const bx=document.createElement('button');bx.type='button';bx.className='nt-cp-bx';bx.textContent=`Baixar (${imgs.length})`;
+    bx.addEventListener('click',async()=>{
+      arma();
+      for(let i=0;i<imgs.length;i++){
+        try{
+          const b=await ntImgBlobDe(imgs[i].src,imgs[i].el),u=URL.createObjectURL(b),a=document.createElement('a');
+          a.href=u;a.download=`foto-${i+1}.jpg`;document.body.appendChild(a);a.click();a.remove();
+          setTimeout(()=>URL.revokeObjectURL(u),4000);
+        }catch(x){}
+        if(i<imgs.length-1)await new Promise(r=>setTimeout(r,120));
+      }
+    });
+    bar.appendChild(bx);
+  }
+  const x=document.createElement('button');x.type='button';x.className='nt-cp-x';x.setAttribute('aria-label','Fechar');x.textContent='×';
+  x.addEventListener('click',fecha);
+  bar.appendChild(x);
+  document.body.appendChild(bar);
+  arma();
+}
 function ntCopiaRica(c,e,corta){
   const ed=c.ed;if(!ed||!navigator.clipboard?.write||!window.ClipboardItem)return false;
   const v=ed.view,st=v.state,grupo=ntBselPos(st),{Slice,Fragment}=TT.pm.model,faixas=[];let slice;
@@ -474,17 +553,21 @@ function ntCopiaRica(c,e,corta){
   if(!pos.length&&!grupo.length)return false;
   pos.sort((a,b)=>a-b);
   const ntImgDom=el=>el instanceof HTMLImageElement?el:el?.querySelector?.('img.nt-img')||null;
-  const els=pos.map(p=>ntImgDom(v.nodeDOM(p))),{dom,text}=v.serializeForClipboard(slice),solo=pos.length===1&&slice.content.childCount===1&&slice.content.firstChild.type.name==='image';
+  const imgs=pos.map(p=>({src:st.doc.nodeAt(p)?.attrs?.src||'',el:ntImgDom(v.nodeDOM(p))}));
+  const {dom,text}=v.serializeForClipboard(slice),solo=pos.length===1&&slice.content.childCount===1&&slice.content.firstChild.type.name==='image';
   if(ntPaginaSemMarcadorCopia(c))ntRemoveMarcadoresHTML(dom);
   const html=(async()=>{
-    await Promise.all([...dom.querySelectorAll('img')].map(async(im,i)=>{const el=els[i];if(!(el instanceof HTMLImageElement))return;
-      try{const src=im.getAttribute('src');im.setAttribute('src',await ntImgDados(el));im.setAttribute('data-nt-src',src)}catch(x){}}));
+    await Promise.all([...dom.querySelectorAll('img')].map(async(im,i)=>{const info=imgs[i];if(!info)return;
+      try{const src=im.getAttribute('src')||info.src;im.setAttribute('src',await ntImgDados(info.el,src));im.setAttribute('data-nt-src',src)}catch(x){}}));
     return new Blob([dom.innerHTML],{type:'text/html'});
   })();
   const itens={'text/html':html,'text/plain':new Blob([text],{type:'text/plain'})};
-  if(solo&&els[0] instanceof HTMLImageElement)itens['image/png']=ntImgPronta(els[0]).then(()=>ntImgPng(els[0]));
+  if(solo)itens['image/png']=ntImgParaPng(imgs[0].src,imgs[0].el);
   e?.preventDefault();
-  navigator.clipboard.write([new ClipboardItem(itens)]).then(()=>toast(solo?'Imagem copiada.':pos.length?'Copiado com as imagens.':'Copiado.'),()=>toast('Não consegui copiar.'));
+  navigator.clipboard.write([new ClipboardItem(itens)]).then(()=>{
+    if(imgs.length&&!solo)ntCopiaBarra(imgs);
+    else toast(solo?'Imagem copiada.':'Copiado.');
+  },()=>toast('Não consegui copiar.'));
   if(corta){if(grupo.length)ntBselApaga(v,grupo);else v.dispatch(st.tr.deleteSelection().scrollIntoView())}
   return true;
 }

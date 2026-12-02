@@ -214,5 +214,22 @@ test('Radio 1.74.0: Notas — resize de imagem, Enter em toggle/lista e Tab para
     await ev("BCBR.api=window.__apiOrig175");
   });
 
+  await t.test('copiar seleção com múltiplas imagens mostra barra rápida de fotos para chat', async () => {
+    await ev(`(()=>{window.__cbItems=null;window.ClipboardItem=function(m){this.m=m;this.types=Object.keys(m)};navigator.clipboard.write=async it=>{const o={};for(const k of Object.keys(it[0].m)){const v=await it[0].m[k];o[k]=v instanceof Blob?(k==='image/png'?'png:'+v.size:await v.text()):v}window.__cbItems=o}})()`);
+    await reset(par('t1'), { type: 'image', attrs: { src: './img/f1.png' } }, par('t2'), { type: 'image', attrs: { src: './img/f2.png' } });
+    await ate("document.querySelectorAll('img.nt-img').length===2 && [...document.querySelectorAll('img.nt-img')].every(i=>i.naturalWidth>0)");
+    await ev(`(()=>{const pos=[];NT.ed.state.doc.forEach((n,p)=>pos.push(p));NT.ed.view.dispatch(ntBselMeta(NT.ed.state.tr,pos));NT.ed.view.focus()})()`);
+    await ev("window.__cbItems=null;NT.ed.view.dom.dispatchEvent(new ClipboardEvent('copy',{bubbles:true,cancelable:true}))");
+    await ate("!!window.__cbItems && !!document.getElementById('nt_copia_bar')");
+    assert.equal(await ev("document.querySelectorAll('#nt_copia_bar .nt-cp-foto').length"), 2);
+    assert.equal(await ev("!!document.querySelector('#nt_copia_bar .nt-cp-bx')"), true);
+    await ev("window.__cbItems=null;document.querySelector('#nt_copia_bar .nt-cp-foto').click()");
+    await ate("!!window.__cbItems");
+    assert.match(await ev("window.__cbItems['image/png']"), /^png:\d+$/);
+    assert.equal(await ev("document.querySelector('#nt_copia_bar .nt-cp-foto').classList.contains('ok')"), true);
+    await ev("document.querySelector('#nt_copia_bar .nt-cp-x').click()");
+    assert.equal(await ev("!document.getElementById('nt_copia_bar')"), true);
+  });
+
   assert.deepEqual(C.erros, []);
 });

@@ -185,8 +185,8 @@ function ntBselExt(c){
           return false;
         },
         handleDOMEvents:{
-          copy(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e,c);return true},
-          cut(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;ntBselCopia(v,p,e,c);ntBselApaga(v,p);return true},
+          copy(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;if(typeof ntCopiaRica==='function'&&ntCopiaRica(c,e,false))return true;ntBselCopia(v,p,e,c);return true},
+          cut(v,e){const p=K.getState(v.state).pos;if(!p.length)return false;if(typeof ntCopiaRica==='function'&&ntCopiaRica(c,e,true))return true;ntBselCopia(v,p,e,c);ntBselApaga(v,p);return true},
           mousedown(v,e){
             if(ntCliqueContexto(e)){e.preventDefault();return true}
             if(e.button!==0)return false;

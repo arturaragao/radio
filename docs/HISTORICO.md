@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.75.3 — 02/12/2026
+
+- feat(1.75.3): barra rapida de fotos ao copiar selecao com imagens para chat
+
 ### 1.75.2 — 02/12/2026
 
 - feat(1.75.2): barra flashcards em uma linha, colar imagem instantaneo e alças sutis

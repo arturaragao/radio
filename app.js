@@ -1,4 +1,4 @@
-// Banco CBR app 1.79.7 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.79.8 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -4126,18 +4126,17 @@ async function ntSincroniza(){
   }catch(e){NT.erro=e.message}
 }
 async function ntMonta(){
-  if(!document.getElementById('nt_raiz')||!SM.d)return;
+  const raiz=document.getElementById('nt_raiz');if(!raiz||!SM.d)return;
+  const h=document.querySelector('header');if(h)raiz.closest('.nt')?.style.setProperty('--nt-top',Math.round(h.getBoundingClientRect().height)+'px');
   if(NT.prel)return;
   if(NT.laudos){ntLaudosMonta();return}
   if(!window.TT)return;
   if(!NT.pagina){let id=NTA;try{id||=localStorage.getItem('bcbr_ultima_pagina')}catch(e){}await ntPainelAbre(id||'notas',id===NTA?NTB:'');return}
-  const raiz=document.getElementById('nt_raiz');if(!raiz)return;
   if(NT.carregando){raiz.textContent='Carregando página…';return}
   if(NT.erro){raiz.textContent=NT.erro;return}
   if(!NT.ed&&!ntCria())return;
   if(NT.el.parentNode!==raiz){raiz.replaceChildren();raiz.appendChild(NT.el)}
   const slot=document.getElementById('nt_barra');if(slot&&NT.barra)slot.replaceChildren(NT.barra);
-  const h=document.querySelector('header');if(h)raiz.closest('.nt')?.style.setProperty('--nt-top',Math.round(h.getBoundingClientRect().height)+'px');
   if(NT.focoTitulo){NT.focoTitulo=false;document.getElementById('nt_titulo')?.focus()}
   else if(NT.eraFoco){NT.eraFoco=false;NT.ed.commands.focus(null,{scrollIntoView:false})}
   ntDrenaImgsPendentes();
@@ -4202,7 +4201,41 @@ function ntNavLatHtml(){
   const avanca=NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':'<span class="nt-volta-sp" aria-hidden="true"></span>';
   return `<div class="nt-nav-lat">${volta}${avanca}</div>`;
 }
+const ntTextoNo=n=>!n?'':(n.text||'')+(n.content||[]).map(ntTextoNo).join('');
+const ntEhApareceEm=n=>n?.type==='details'&&ntTextoNo((n.content||[]).find(c=>c.type==='detailsSummary')).trim().toLowerCase()==='aparece em';
+const ntApareceBloco=()=>((NT.paginaDados?.doc?.blocos||[]).find(b=>ntEhApareceEm(b?.conteudo))?.conteudo)||null;
+let ntApareceFecha=null;
+function ntApareceRender(no){
+  if(!no)return '';
+  if(no.type==='text'){const lk=(no.marks||[]).find(m=>m.type==='link'&&m.attrs?.href);const t=esc(no.text||'');return lk?`<a href="${esc(lk.attrs.href)}">${t}</a>`:t}
+  const inner=(no.content||[]).map(ntApareceRender).join('');
+  if(no.type==='bulletList')return `<ul>${inner}</ul>`;
+  if(no.type==='listItem')return `<li>${inner}</li>`;
+  if(no.type==='paragraph')return `<span>${inner}</span>`;
+  return inner;
+}
+function ntApareceToggle(ev){
+  ev?.stopPropagation?.();
+  if(ntApareceFecha){ntApareceFecha();return}
+  const bt=document.getElementById('nt_aparece_bt'),blk=ntApareceBloco();if(!bt||!blk)return;
+  const cont=(blk.content||[]).find(c=>c.type==='detailsContent');if(!cont)return;
+  const pop=document.createElement('div');pop.className='nt-aparece-pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Aparece em');
+  pop.innerHTML='<div class="nt-aparece-pop-t">Aparece em</div>'+ntApareceRender(cont);
+  document.body.appendChild(pop);bt.setAttribute('aria-expanded','true');
+  const r=bt.getBoundingClientRect();
+  pop.style.left=Math.max(8,Math.min(r.left,innerWidth-pop.offsetWidth-8))+'px';
+  pop.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-pop.offsetHeight-8))+'px';
+  const fecha=()=>{pop.remove();bt.setAttribute('aria-expanded','false');document.removeEventListener('pointerdown',fora,true);document.removeEventListener('keydown',tecla,true);ntApareceFecha=null};ntApareceFecha=fecha;
+  const fora=e=>{if(!pop.contains(e.target)&&!bt.contains(e.target))fecha()},tecla=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fecha()}};
+  document.addEventListener('pointerdown',fora,true);document.addEventListener('keydown',tecla,true);
+  pop.onclick=e=>{const a=e.target.closest?.('a[href]');if(!a)return;const b=ntBlocoHref(a.getAttribute('href'));if(!b)return;e.preventDefault();fecha();if(b.b)ntIrBloco(b.p,b.b);else ntPainelAbre(b.p)};
+}
+function ntApareceBtnHtml(){
+  if(NT.prel||NT.laudos||!ntApareceBloco())return '';
+  return '<div class="nt-aparece-wrap"><button type="button" class="nt-aparece-bt" id="nt_aparece_bt" onclick="ntApareceToggle(event)" aria-expanded="false" aria-haspopup="true" title="Ver onde esta doença aparece no Atlas"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 4h4M3 8h3m1 0h6M3 12h3m1 0h6M5 4v8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg><span>Aparece em</span></button></div>';
+}
 function ntAtualizaCabecalho(){
+  ntApareceFecha?.();
   const wrap=document.querySelector('.nt-titulo-wrap'),tit=document.getElementById('nt_titulo'),conteudo=document.querySelector('.nt-conteudo');
   if(!wrap||!tit||!conteudo)return false;
   const trilha=ntTrilhaHtml(),nav=ntNavLatHtml();
@@ -4211,6 +4244,8 @@ function ntAtualizaCabecalho(){
     if(!lat){lat=document.createElement('div');lat.className='nt-lat-trilha';wrap.prepend(lat)}
     lat.innerHTML=trilha+nav;
   }else lat?.remove();
+  wrap.querySelector('.nt-aparece-wrap')?.remove();
+  const ap=ntApareceBtnHtml();if(ap)wrap.insertAdjacentHTML('beforeend',ap);
   tit.value=NT.paginaDados?.titulo||'';
   conteudo.querySelector('.nt-rs')?.remove();
   const rs=ntResumoBtn();if(rs)conteudo.insertAdjacentHTML('beforeend',rs);
@@ -4226,7 +4261,7 @@ function vNotas(){
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
   const lat=ntLateralAberta(),trilha=ntTrilhaHtml(),navHtml=ntNavLatHtml(),latTrilha=(trilha||navHtml)?`<div class="nt-lat-trilha">${trilha}${navHtml}</div>`:'';
-  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"></div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
+  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}">${ntApareceBtnHtml()}</div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====
@@ -4552,7 +4587,10 @@ function ntVaiBloco(c,bloco){
 function ntAlvoExt(c){
   const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view;
   return TT.Extension.create({name:'alvoBloco',addProseMirrorPlugins(){return [new Plugin({props:{decorations(st){
-    if(!c.alvoId)return null;const ds=[];st.doc.descendants((n,pos)=>{if(n.attrs?.id===c.alvoId){ds.push(Decoration.node(pos,pos+n.nodeSize,{class:'nt-alvo'}));return false}});
+    const ds=[];st.doc.forEach((n,pos)=>{
+      if(n.type.name==='details'&&n.firstChild?.textContent?.trim().toLowerCase()==='aparece em')ds.push(Decoration.node(pos,pos+n.nodeSize,{class:'nt-aparece-oculto'}));
+    });
+    if(c.alvoId)st.doc.descendants((n,pos)=>{if(n.attrs?.id===c.alvoId){ds.push(Decoration.node(pos,pos+n.nodeSize,{class:'nt-alvo'}));return false}});
     return ds.length?DecorationSet.create(st.doc,ds):null}}})]}});
 }
 async function ntIrBloco(p,b){

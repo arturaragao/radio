@@ -133,5 +133,24 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   assert.equal(await ev("document.querySelectorAll('#nt_barra .nt-barra').length"), 1, 'barra de formatação não duplica ao trocar de página');
   assert.ok(await ev("Math.abs(document.getElementById('nt_volta').getBoundingClientRect().left - window.__voltaX0) <= 1"), 'seta ← mantém posição fixa com ou sem seta →');
 
+  // (h) 1.79.8: Banco de Laudos define --nt-top e "Aparece em" vira botão discreto à direita do título
+  await ev("ntLaudosAbre()");
+  await ate("!!document.querySelector('.nt.laudos')");
+  assert.ok(await ev("parseFloat(getComputedStyle(document.querySelector('.nt')).getPropertyValue('--nt-top')) > 0"), 'Banco de Laudos define --nt-top para não sobrepor o cabeçalho');
+  const apLink = { type: 'paragraph', content: [{ type: 'text', text: 'Grupo X', marks: [{ type: 'link', attrs: { href: './?pagina=pga177&bloco=tg1' } }] }] };
+  await mk('pg_doenca', 'Doenca fict', [
+    bl('ap1', { type: 'details', content: [{ type: 'detailsSummary', content: [txt('Aparece em')] }, { type: 'detailsContent', content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [apLink] }] }] }] }),
+    par('dp1', 'texto da doenca')
+  ]);
+  await ev("ntPainelAbre('pg_doenca')");
+  await ate("NT.pagina==='pg_doenca'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("getComputedStyle(document.querySelector('.nt-pm .nt-aparece-oculto')).display"), 'none', 'bloco Aparece em oculto no texto');
+  assert.ok(await ev("document.getElementById('nt_aparece_bt').getBoundingClientRect().left > document.getElementById('nt_titulo').getBoundingClientRect().left"), 'botão Aparece em à direita do título');
+  await ev("document.getElementById('nt_aparece_bt').click()");
+  await ate("!!document.querySelector('.nt-aparece-pop a')");
+  await ev("document.querySelector('.nt-aparece-pop a').click()");
+  await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("document.querySelector('.nt-aparece-pop')"), null);
+
   assert.deepEqual(C.erros.filter(e => !/Failed to load resource|ERR_/.test(String(e))), []);
 });

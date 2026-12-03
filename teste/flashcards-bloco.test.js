@@ -796,3 +796,23 @@ test('Hoje: card marcado como não gostei é depriorizado e seleção interna fa
   const pRuim=ctx.fcHojePrioridade(cards[1],new Map());
   assert.ok(pBom>pRuim*10,'card com voto -1 tem prioridade muito menor');
 });
+
+test('1.79.4 vFc: bloco Hoje no topo, células retráteis fechadas por padrão e sem Importar cartões',()=>{
+  const cards=[{id:'c1',f:'F1',v:'V1',tg:'TagA',u:1}];
+  const ctx=criaCtx({cards,agora:AGORA_BLOCO});
+  ctx.ev("globalThis.rtEd=(id)=>'<div id=\"'+id+'\"></div>'");
+  const html=ctx.vFc();
+  const iH2=html.indexOf('<h2>Flashcards</h2>');
+  const iHoje=html.indexOf('class="fc-hoje-box fc-hoje-top"');
+  const iFil=html.indexOf('class="fc-filtros"');
+  assert.ok(iH2>=0&&iHoje>iH2&&iFil>iHoje,'bloco Hoje aparece logo abaixo do título Flashcards e antes dos filtros');
+  assert.doesNotMatch(html,/Importar cartões/);
+  assert.match(html,/<details class="card fc-col"\s+ontoggle="fcSec\.tags=this\.open"><summary class="fc-col-sum"><h3>Selecionar por tags<\/h3>/);
+  assert.match(html,/<details class="card fc-col"\s+ontoggle="fcSec\.add=this\.open"><summary class="fc-col-sum"><h3>Adicionar cartão<\/h3>/);
+  assert.match(html,/<details class="card fc-col"\s+ontoggle="fcSec\.nav=this\.open"><summary class="fc-col-sum"><h3>Navegar \(1\)<\/h3>/);
+  ctx.ev('fcSec.tags=true;fcSec.add=true;fcSec.nav=true');
+  const htmlAberto=ctx.vFc();
+  assert.match(htmlAberto,/<details class="card fc-col" open ontoggle="fcSec\.tags=this\.open">/);
+  assert.match(htmlAberto,/<details class="card fc-col" open ontoggle="fcSec\.add=this\.open">/);
+  assert.match(htmlAberto,/<details class="card fc-col" open ontoggle="fcSec\.nav=this\.open">/);
+});

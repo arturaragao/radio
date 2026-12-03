@@ -1,4 +1,4 @@
-// Banco CBR app 1.79.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.79.2 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -2804,7 +2804,8 @@ const pgAchar=id=>ntPaginas().find(p=>p.id===id);
 const pgAcharMeta=id=>ntPaginasMeta().find(p=>p.id===id);
 const ntPgOrdem=(a,b)=>(Number(a.ordem)||0)-(Number(b.ordem)||0)||String(a.id).localeCompare(String(b.id));
 const ntPaginaLarga=()=>!!(NT.pagina&&!NT.prel&&!NT.laudos&&(NT.paginaDados?.larga??pgAcharMeta(NT.pagina)?.larga));
-const ntAplicaLargura=()=>{const el=document.querySelector('.nt');if(el)el.classList.toggle('larga',ntPaginaLarga())};
+const ntPaginaAtlas=()=>{if(!NT.pagina||NT.prel||NT.laudos)return false;const pid=NT.paginaDados?.pasta??pgAcharMeta(NT.pagina)?.pasta;if(!pid)return false;return (ntPastas().find(f=>f.id===pid)?.titulo||'').trim().toLowerCase()==='atlas'};
+const ntAplicaLargura=()=>{const el=document.querySelector('.nt');if(!el)return;el.classList.toggle('larga',ntPaginaLarga());el.classList.toggle('atlas',ntPaginaAtlas())};
 
 // Texto antigo (1.37/1.38) -> blocos do editor: "- "/"• " listas, "> " toggles (recuo = dentro), "[img:arquivo]" imagem, resto parágrafos.
 const ntRecuo=l=>/^[ \t]*/.exec(l)[0].replace(/\t/g,'  ').length;
@@ -4163,7 +4164,7 @@ function vNotas(){
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
   const lat=ntLateralAberta();
-  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button>${NTN.pilha.length&&!NT.prel&&!NT.laudos?`<button type="button" class="b s nt-volta" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">← Voltar</button>`:''}${NTN.fut.length&&!NT.prel&&!NT.laudos?'<button type="button" class="b s nt-volta" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}<div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
+  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-row">${NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:''}${NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"></div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====
@@ -8480,7 +8481,8 @@ function fcHojeIncidencia(c){
       if(M.isCbr(q))incBanco*=1.25;
     }
   }
-  if(incBanco>0)return 100+incBanco*100+(Number(m.incid)||0)*1e-6;
+  if(incBanco>0)return incBanco*1000+(Number(m.incid)||0)*1e-4;
+  if(M.n>0)return Math.min(5,(Number(m.incid)||0)/50)||0.25;
   return Number(m.incid)||0;
 }
 function fcNovosDisponiveis(bloco='',prioridade=[]){
@@ -8559,7 +8561,9 @@ function fcHojePrioridade(c,errMapa){
   const m=fcMeta(c),k=fcHojeTema(c);
   const err=(errMapa&&errMapa.get(k))??0.35;
   const bonus=fcDiscursivaBonus(m.chave);
-  return base*(0.5+1.5*err)*bonus;
+  const avPen=(typeof fcAv!=='undefined'&&fcAv[c.id]?.voto===-1)?0.05:1;
+  const compBonus=(fcTemImagem(c)&&/Diferenciais cobrados/i.test(String(c.v||'')))?1.15:1;
+  return base*(0.5+1.5*err)*bonus*avPen*compBonus;
 }
 function fcHojeBlocosDia(h=fcHojeData()){
   return (cfg.fcBlocos||[]).filter(b=>b&&b.hoje===h);
@@ -8569,22 +8573,35 @@ function fcHojeFila(tam=FC_BLOCO_TAM,extra=false){
   const alvo=extra?tam:Math.min(tam,faltamMeta);
   if(!alvo)return [];
   const h=fcHojeData(),nConc=fcHojeBlocosDia(h).filter(b=>b.fim).length;
-  const rnd=fcHojeAleatorio(h+':b'+(nConc+1)+':selecao'),grupos=new Map(),conta=new Map(),teto=Math.max(3,Math.ceil(alvo*.2));
+  const rnd=fcHojeAleatorio(h+':b'+(nConc+1)+':selecao'),grupos=new Map(),contaBloco=new Map(),contaDia=new Map();
+  const tetoBloco=Math.max(3,Math.ceil(alvo*.2)),tetoDia=Math.max(tetoBloco,Math.ceil(FC_HOJE_META*.2));
   const errMapa=fcErroPorTema();
-  feitos.forEach(id=>{const c=cardBy(id);if(c){const k=fcHojeTema(c);conta.set(k,(conta.get(k)||0)+1)}});
+  feitos.forEach(id=>{const c=cardBy(id);if(c){const k=fcHojeTema(c);contaDia.set(k,(contaDia.get(k)||0)+1)}});
   fcHojeNovos().forEach(c=>{
-    const k=fcHojeTema(c);if(!grupos.has(k))grupos.set(k,{k,com:[],sem:[],peso:0});
-    const g=grupos.get(k),s=fcHojePrioridade(c,errMapa);g[fcTemImagem(c)?'com':'sem'].push(c.id);g.peso=Math.max(g.peso,s);
+    const k=fcHojeTema(c);if(!grupos.has(k))grupos.set(k,{k,com:[],sem:[]});
+    const g=grupos.get(k),prio=fcHojePrioridade(c,errMapa);
+    g[fcTemImagem(c)?'com':'sem'].push({id:c.id,prio});
   });
-  const gs=[...grupos.values()].sort((a,b)=>a.k.localeCompare(b.k)),ids=[];
+  const ordItem=(a,b)=>(b.prio-a.prio)||String(a.id).localeCompare(String(b.id));
+  const gs=[...grupos.values()].sort((a,b)=>a.k.localeCompare(b.k));
+  gs.forEach(g=>{g.com.sort(ordItem);g.sem.sort(ordItem)});
+  const pesoTipo=(g,tipo)=>{const arr=g[tipo].slice(0,3);return arr.length?arr.reduce((s,x)=>s+x.prio,0)/arr.length:0};
+  const ids=[];
   while(ids.length<alvo){
     const disponiveis=gs.filter(g=>g.com.length||g.sem.length);if(!disponiveis.length)break;
-    let op=disponiveis.filter(g=>(conta.get(g.k)||0)<teto);
+    let op=disponiveis.filter(g=>(contaBloco.get(g.k)||0)<tetoBloco&&(extra||(contaDia.get(g.k)||0)<tetoDia));
+    if(!op.length)op=disponiveis.filter(g=>(contaBloco.get(g.k)||0)<tetoBloco);
     if(!op.length)op=disponiveis; // Só ultrapassa o teto depois de esgotar os demais temas.
     const imagem=op.some(g=>g.com.length),tipo=imagem?'com':'sem';op=op.filter(g=>g[tipo].length);
-    const total=op.reduce((s,g)=>s+g.peso,0);let alvoPeso=rnd()*(total||op.length),g=op[op.length-1];
-    for(const x of op){alvoPeso-=total?x.peso:1;if(alvoPeso<0){g=x;break}}
-    const j=Math.floor(rnd()*g[tipo].length);ids.push(g[tipo].splice(j,1)[0]);conta.set(g.k,(conta.get(g.k)||0)+1);
+    const pesos=op.map(g=>pesoTipo(g,tipo)),total=pesos.reduce((s,w)=>s+w,0);
+    let alvoPeso=rnd()*(total||op.length),g=op[op.length-1];
+    for(let i=0;i<op.length;i++){alvoPeso-=total?pesos[i]:1;if(alvoPeso<0){g=op[i];break}}
+    const arr=g[tipo],totItem=arr.reduce((s,x)=>s+x.prio,0);
+    let alvoItem=rnd()*(totItem||arr.length),j=arr.length-1;
+    for(let i=0;i<arr.length;i++){alvoItem-=totItem?arr[i].prio:1;if(alvoItem<0){j=i;break}}
+    ids.push(arr.splice(j,1)[0].id);
+    contaBloco.set(g.k,(contaBloco.get(g.k)||0)+1);
+    contaDia.set(g.k,(contaDia.get(g.k)||0)+1);
   }
   return fcHojeOrdem(ids,h+':b'+(nConc+1));
 }

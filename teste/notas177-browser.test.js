@@ -38,6 +38,7 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   assert.match(await ev("document.querySelector('#nt_raiz .nt-pm').textContent"), /texto de B/);
   assert.equal(await ev("document.getElementById('nt_titulo').value"), 'Pagina B fict');
   assert.equal(await ev("!!document.getElementById('nt_volta')"), true, 'botão Voltar visível');
+  assert.equal(await ev("document.getElementById('nt_volta').closest('.nt-titulo-row')!==null && document.getElementById('nt_volta').textContent==='←'"), true, 'seta ← sutil ao lado do título');
   await ev("document.getElementById('nt_volta').click()");
   await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
   await ate("document.querySelector('.nt-pm [data-type=details]')?.classList.contains('is-open')");
@@ -88,5 +89,18 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   await ev("document.querySelector('#nt_pg_menu [data-larga]').click()");
   assert.equal(await ev("document.querySelector('.nt').classList.contains('larga')"), false);
   assert.equal(await ev("getComputedStyle(document.getElementById('nt_raiz')).maxWidth"), '708px');
+
+  // (f) 1.79.2: link de página com cor normal + sublinhado; negrito só na pasta Atlas
+  await mk('pg_lnk', 'Link estilo', [bl('plk', { type: 'paragraph', content: [{ type: 'text', text: 'Ir para B', marks: [{ type: 'link', attrs: { href: './?pagina=pgb177' } }] }] })]);
+  await ev("ntPainelAbre('pg_lnk')");
+  await ate("NT.pagina==='pg_lnk'&&!!NT.ed&&!NT.carregando");
+  const stFora = await ev("(()=>{const a=document.querySelector('.nt-pm a[href*=\"?pagina=\"]'),pm=document.querySelector('.nt-pm');const sa=getComputedStyle(a),sp=getComputedStyle(pm);return {w:sa.fontWeight,u:sa.textDecorationLine,eq:sa.color===sp.color,atlas:document.querySelector('.nt').classList.contains('atlas')}})()");
+  assert.equal(stFora.w, '400');
+  assert.ok(stFora.u.includes('underline'));
+  assert.equal(stFora.eq, true);
+  assert.equal(stFora.atlas, false);
+  await ev("(()=>{ntPastasMuda(l=>l.push({id:'fatlas179',titulo:'Atlas',ordem:90}));pgMuda(l=>{const p=l.find(x=>x.id==='pg_lnk');if(p)p.pasta='fatlas179'});return 1})()");
+  await ate("document.querySelector('.nt').classList.contains('atlas')");
+  assert.equal(await ev("getComputedStyle(document.querySelector('.nt-pm a[href*=\"?pagina=\"]')).fontWeight"), '700');
   assert.deepEqual(C.erros.filter(e => !/Failed to load resource|ERR_/.test(String(e))), []);
 });

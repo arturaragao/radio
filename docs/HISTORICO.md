@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.76.0 — 02/12/2026
+
+- notas: pausa importação quando a cota do GitHub fica abaixo de 1500 + importador local do Notion (v1.76.0)
+
 ### 1.75.3 — 02/12/2026
 
 - feat(1.75.3): barra rapida de fotos ao copiar selecao com imagens para chat

@@ -72,7 +72,8 @@ function ntBuscaExt(){
   }});
 }
 const ntBuscaEstado=c=>c.ed?NT_BUSCA_PK().getState(c.ed.state):null;
-function ntBuscaSet(c,q,sel){c.ed.view.dispatch(c.ed.state.tr.setMeta(NT_BUSCA_PK(),{q,sel}))}
+function ntBuscaSet(c,q,sel){if(q&&c.lazy?.size)ntLazyTudo(c);   // 1.79: a busca precisa do texto de todos os toggles
+  c.ed.view.dispatch(c.ed.state.tr.setMeta(NT_BUSCA_PK(),{q,sel}))}
 function ntBuscaPinta(c){
   const e=ntBuscaEstado(c),n=c.buscaEl?.querySelector('.nt-busca-n');if(!e||!n)return;
   n.textContent=e.q?(e.ms.length?`${e.sel+1}/${e.ms.length}`:'0/0'):'';
@@ -545,7 +546,7 @@ function ntHistAbre(c=NT){
   const schema=ntSchema(),ser=schema&&TT.pm.model.DOMSerializer.fromSchema(schema);
   let fonte='pagina',pag=0,fim=false,ocupado=false,escolhida=null,visita=0;const itens=[];   // {sha,data,plano,p}
   ov.querySelector('.nt-x').onclick=()=>ntModalFecha(ov);
-  const atual=()=>{if(NT.pagina===id&&NT.ed){NT._progFlush?.();return ntBlocos(NT.ed.getJSON(),NT.shown||[])}return pgAchar(id)?.doc?.blocos||[]};
+  const atual=()=>{if(NT.pagina===id&&NT.ed){NT._progFlush?.();return ntBlocos(ntLazyJson(NT),NT.shown||[])}return pgAchar(id)?.doc?.blocos||[]};
   const render=b=>{const el=document.createElement('div');el.className='nt-ed nt-hist-bloco-c';
     try{el.appendChild(ser.serializeNode(schema.nodeFromJSON(b.conteudo)))}catch(e){el.textContent=ntHistTexto(b)}return el};
   const copiar=async(el,t)=>{

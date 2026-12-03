@@ -352,3 +352,5 @@ body.nt-aba-pg>main{display:none}
 .nt-cp-foto.ok{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card2))}
 .nt-cp-x{border:0;background:none;color:var(--mut);font:inherit;font-size:1.1rem;line-height:1;padding:2px 6px;border-radius:6px;cursor:pointer}
 .nt-cp-x:hover{background:var(--card2);color:var(--tx)}
+/* 1.79: botão ← Voltar (pilha de navegação entre páginas inteiras) */
+.nt-volta{white-space:nowrap;flex:none}

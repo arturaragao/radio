@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.2 — 03/12/2026
+
+- notas 1.79.2: links com cor normal/sublinhado (negrito no Atlas) e setas sutis ←/→ ao lado do título
+
 ### 1.79.1 — 03/12/2026
 
 - notas 1.79.1: links abrem como página normal com Voltar/Avançar, margem esquerda na largura completa e grupos de flashcards fechados

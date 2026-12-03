@@ -732,6 +732,10 @@
  * com CAS e devolve {d,sha}; receberLegado(storage) importa pendências antigas.
  * Cache é opcional, assíncrono, nunca bloqueia a fila ou emite avisos de quota.
  * Confirmação = PUT da página + PUT do índice. Falha deixa a entrada pendente.
+ * 1.79.0 (cota do GitHub): salvar = 2 chamadas (PUT página com o sha conhecido + PUT índice a partir do índice em memória, sem GET de conferência;
+ *   409 → aí relê e funde). Abrir = cache por sha (0 chamadas) ou 1 GET `raw` (sem base64 nem git/blobs); quem só lê nunca regrava o índice.
+ *   Índice leve: `origem` do Notion fica só na página (no índice só tipo/notionId/titulo, usados no vínculo de links da importação).
+ *   Página grande (>300 KB) salva após ~10 s ocioso, ao ocultar a aba ou ao abrir outra página; fila grande só no IndexedDB (marcador no localStorage).
  * 1.49.1 (perda real 12/11): nunca descartar texto. Com base desconhecida/≠ remoto, após 409, na migração e na fila
  *   antiga, os blocos são UNIDOS por id (mesmo id → o mais novo; bloco só do remoto fica). Página vazia não apaga remoto
  *   com conteúdo. Migração só limpa o plano após reler cada arquivo e achar todos os ids. PUT que reduziria >50% do texto
@@ -751,7 +755,9 @@ function criarSyncNotas(o){
   const pend=new Map(),abertas=new Map(),shas=new Map(),revisoes=new Map(),legadoPreservado=[];
   const mudou=()=>{o.alterou?.()};
   const msgErro=e=>o.descreveErro?o.descreveErro(e):(e?.message||'Erro de sincronização');
-  const metadados=p=>({id:p.id,titulo:p.titulo||'',pasta:p.pasta||'',ordem:p.ordem||0,atualizado:p.atualizado||'',sha:p.sha,...(p.fixada?{fixada:true}:{}),...(p.oculta?{oculta:true}:{}),...(p.copiaDe?{copiaDe:p.copiaDe}:{}),...(p.origem?{origem:clone(p.origem)}:{})});
+  const slimOrigem=x=>{if(!x||typeof x!=='object')return undefined;const r={};for(const k of ['tipo','notionId','titulo'])if(x[k]!=null)r[k]=x[k];return Object.keys(r).length?r:undefined};
+  const metadados=p=>({id:p.id,titulo:p.titulo||'',pasta:p.pasta||'',ordem:p.ordem||0,atualizado:p.atualizado||'',sha:p.sha,...(p.fixada?{fixada:true}:{}),...(p.oculta?{oculta:true}:{}),...(p.copiaDe?{copiaDe:p.copiaDe}:{}),...(slimOrigem(p.origem)?{origem:slimOrigem(p.origem)}:{})});
+  const semOrigemPesada=m=>{if(!m||!m.origem)return m;const r=slimOrigem(m.origem),{origem,...resto}=m;return r?{...resto,origem:r}:resto};
   const lista=()=>{const m=new Map(indice.map(p=>[p.id,p]));for(const {p} of pend.values()){if(p.excluida)m.delete(p.id);else m.set(p.id,metadados({...m.get(p.id),...p}))}return [...m.values()]};
   function cache(k,v){try{Promise.resolve(o.cache?.set(k,clone(v))).catch(()=>{})}catch(e){}}
   async function cacheLer(k){try{return await o.cache?.get(k)}catch(e){return null}}
@@ -763,7 +769,9 @@ function criarSyncNotas(o){
       const p2=Promise.resolve(o.cache.set('notas:fila:idx',[...pend.keys()]));
       const ambos=Promise.all([p1,p2]);
       ambos.catch(()=>{});
-      filaWrites=filaWrites.then(()=>ambos).catch(()=>{e.idb=false;if(localFalhou){e.volatil=true;clearTimeout(timer);timer=setTimeout(()=>enviar(),0);mudou()}});
+      filaWrites=filaWrites.then(()=>ambos).catch(()=>{e.idb=false;let ok=!localFalhou&&!e.marcador;
+        if(e.marcador){try{o.storage.setItem(e.k,JSON.stringify(e));e.marcador=false;ok=true}catch(x){}}   // IndexedDB falhou: volta a guardar inteira no localStorage
+        if(!ok){e.volatil=true;clearTimeout(timer);timer=setTimeout(()=>enviar(),0);mudou()}});
       return true;
     }catch(err){
       return false;
@@ -776,19 +784,21 @@ function criarSyncNotas(o){
       await o.cache.set('notas:fila:idx',[...pend.keys()]);
     }).catch(()=>{});
   }
+  const LIM_LOCAL=20000,LIM_GRANDE=300000;   // acima de LIM_LOCAL a página inteira vai só ao IndexedDB; acima de LIM_GRANDE o envio espera ociosidade
   function persistir(e){
-    let localOk=false;
-    try{o.storage.setItem(e.k,JSON.stringify(e));localOk=true}catch(x){localOk=false}
+    let localOk=false,json='';try{json=JSON.stringify(e)}catch(x){}
+    e.grande=json.length>LIM_GRANDE;e.marcador=!!(o.cache?.set&&json.length>LIM_LOCAL);
+    try{o.storage.setItem(e.k,e.marcador?JSON.stringify({k:e.k,p:{id:e.p.id},em:e.em,criadoEm:e.criadoEm,rev:e.rev,marcador:true}):json);localOk=true}catch(x){localOk=false}
     const idbOk=gravaFilaIdb(e,!localOk);
     if(!localOk&&idbOk){try{o.storage?.removeItem(e.k)}catch(x){}}
-    e.idb=idbOk;
+    e.idb=idbOk;if(e.marcador&&!idbOk){try{o.storage.setItem(e.k,json);e.marcador=false;localOk=true}catch(x){}}
     e.volatil=!(localOk||idbOk);
     return !e.volatil;
   }
   function carregarFila(){
     try{for(const [k,e] of pend)if(!e.volatil&&!e.idb&&!o.storage?.getItem(k))pend.delete(k);
       for(let i=0;i<(o.storage?.length||0);i++){const k=o.storage.key(i);if(!k?.startsWith(prefixo))continue;
-      try{const e=JSON.parse(o.storage.getItem(k));if(e?.p?.id&&e.rev){const cur=pend.get(k);if(!cur||(!cur.volatil&&((e.em||0)>(cur.em||0)||((e.em||0)===(cur.em||0)&&String(e.rev)>String(cur.rev))))){chaveId(e.p.id);e.k=k;e.criadoEm=cur?.criadoEm||e.criadoEm||e.em;pend.set(k,e)}}}catch(e){erro='Uma página pendente não pôde ser lida; a cópia local foi preservada.'}
+      try{const e=JSON.parse(o.storage.getItem(k));if(e?.p?.id&&e.rev&&!e.marcador){const cur=pend.get(k);if(!cur||(!cur.volatil&&((e.em||0)>(cur.em||0)||((e.em||0)===(cur.em||0)&&String(e.rev)>String(cur.rev))))){chaveId(e.p.id);e.k=k;e.criadoEm=cur?.criadoEm||e.criadoEm||e.em;pend.set(k,e)}}}catch(e){erro='Uma página pendente não pôde ser lida; a cópia local foi preservada.'}
     }}catch(e){}
   }
   function hidratarFila(){
@@ -826,6 +836,8 @@ function criarSyncNotas(o){
       return {...f,d:dec(f.content)};
     }catch(e){if(e.status===404)return {d:null,sha:null};throw e}
   }
+  // 1.79: leitura `raw` (1 chamada, sem base64 nem git/blobs; vale até 100 MB). Não traz sha: quem chama usa o do índice.
+  async function lerRaw(path){const r=await api('contents/'+path,{accept:'raw'});return JSON.parse(typeof r?.text==='function'?await r.text():JSON.stringify(r))}
   async function put(path,d,sha){const body={message:'notas: '+path,branch:'main',content:b64(JSON.stringify(d))};if(sha)body.sha=sha;const r=await api('contents/'+path,{method:'PUT',body:JSON.stringify(body)});if(!r?.content?.sha)throw Error('GitHub não confirmou sha');return r.content.sha}
   const conflito=e=>e.status===409||e.status===422;
   async function listarPaginasCache(){
@@ -851,23 +863,24 @@ function criarSyncNotas(o){
     if(c.sha)shas.set(id,c.sha);tamanhos.set(id,textoDe(p.doc));abertas.set(id,clone(p));return clone(p);
   }
   async function abrirPagina(id){
-    chaveId(id);await hidratarFila();const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));return clone(e.p)}
+    chaveId(id);await hidratarFila();descarregarGrandes(id);const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));return clone(e.p)}
     const meta=lista().find(p=>p.id===id),atual=abertas.get(id),rev=revisoes.get(id)||0;
     if(atual&&meta?.sha&&shas.get(id)===meta.sha&&!e)return clone(atual);
     let p,f=null;
-    try{f=await ler(caminho(id));if(!f.d||f.d.excluida)throw Object.assign(Error('Página não encontrada'),{status:404});p=f.d;shas.set(id,f.sha);tamanhos.set(id,textoDe(f.d.doc));cache('notas:pagina:'+id,{sha:f.sha,p})}
-    catch(x){const c=await cacheLer('notas:pagina:'+id);if(!c?.p)throw x;p=c.p}
-    if(f?.d){
-      const noIndice=indice.find(x=>x.id===id);
-      if(!noIndice||(noIndice.sha!==f.sha&&String(f.d.atualizado||'')>=String(noIndice.atualizado||''))){
-        indice=[...indice.filter(x=>x.id!==id),metadados({...f.d,sha:f.sha})];mudou();
-        await atualizarIndice(id).catch(()=>{});
-      }
+    const c0=meta?.sha?await cacheLer('notas:pagina:'+id):null;   // cache por sha: igual ao do índice = nenhuma chamada
+    if(c0?.p&&c0.sha===meta.sha&&!c0.p.excluida){p=c0.p;shas.set(id,c0.sha);tamanhos.set(id,textoDe(p.doc))}
+    else{
+      try{f=meta?.sha?{d:await lerRaw(caminho(id)),sha:meta.sha}:await ler(caminho(id));if(!f.d||f.d.excluida)throw Object.assign(Error('Página não encontrada'),{status:404});p=f.d;shas.set(id,f.sha);tamanhos.set(id,textoDe(f.d.doc));cache('notas:pagina:'+id,{sha:f.sha,p})}
+      catch(x){const c=await cacheLer('notas:pagina:'+id);if(!c?.p)throw x;p=c.p}
+      // Só repara índice sem entrada (página órfã); divergência de sha NÃO regrava o índice (quem só lê não gasta PUT nem causa ping-pong entre aparelhos).
+      if(f?.d&&!meta){indice=[...indice.filter(x=>x.id!==id),metadados({...f.d,sha:f.sha})];mudou();await atualizarIndice(id,f.d,f.sha).catch(()=>{})}
     }
     const novo=pendente(id);if((revisoes.get(id)||0)!==rev&&novo?.p.doc)p=novo.p;else if(e)p={...p,...e.p};
     if(p.origem===null)delete p.origem;
     abertas.set(id,clone(p));return clone(p);
   }
+  // Abrir outra página (ou ocultar a aba) envia já o que estava esperando ociosidade.
+  function descarregarGrandes(id){if([...pend.values()].some(x=>x.grande&&x.p.id!==id))enviar().catch(()=>{})}
   function salvarPagina(p){
     chaveId(p.id);const antPend=pendente(p.id),anterior=antPend?.p||abertas.get(p.id)||{},em=Date.now(),
       novo={...clone(anterior),...clone(p),atualizado:p.atualizado||new Date().toISOString(),aparelhoId:aparelho};
@@ -876,17 +889,26 @@ function criarSyncNotas(o){
     if(p.doc&&anterior.doc&&textoDe(p.doc)<textoDe(anterior.doc))apagou.add(p.id);
     pend.set(k,e);revisoes.set(p.id,(revisoes.get(p.id)||0)+1);
     if(novo.excluida)abertas.delete(p.id);else if(abertas.has(p.id)||novo.doc)abertas.set(p.id,clone(novo));
-    const duravel=persistir(e),ms=duravel?(o.atraso??1500):0;clearTimeout(timer);timer=setTimeout(()=>enviar(),ms);if(ms>=10000&&typeof timer?.unref==='function')timer.unref();mudou();return true;
+    const duravel=persistir(e),ms=duravel?(e.grande?Math.max(o.atraso??1500,o.atrasoGrande??10000):(o.atraso??1500)):0;clearTimeout(timer);timer=setTimeout(()=>enviar(),ms);if(ms>=10000&&typeof timer?.unref==='function')timer.unref();mudou();return true;
   }
-  async function atualizarIndice(id){
+  // Índice sem GET: parte do índice em memória (indice+indiceSha, sempre um par coerente) e só relê após 409.
+  // `pag` = página já gravada (ou lida) com o `sha` dela; null/excluida retira a entrada. Ao gravar, remove `origem` pesada (migração automática).
+  async function putIndice(l,sha){
+    const body={message:'notas: '+indicePath,branch:'main',content:b64(JSON.stringify(l))};if(sha)body.sha=sha;
+    const r=await api('contents/'+indicePath,{method:'PUT',body:JSON.stringify(body),etag:''});   // etag:'' só pede o ETag na resposta (sem If-None-Match)
+    if(!r?.content?.sha)throw Error('GitHub não confirmou sha');return {sha:r.content.sha,etag:r.etag||''};
+  }
+  async function atualizarIndice(id,pag,sha){
+    const entrada=pag&&!pag.excluida?metadados({...pag,sha}):null;let f=null;
     for(let t=0;t<8;t++){
-      const pagina=await ler(caminho(id)),f=await ler(indicePath);if(!pagina.d)throw Error('Página ainda não confirmada');
-      if(f.d!==null&&!Array.isArray(f.d))throw Error('Índice de páginas inválido');
-      const l=(f.d||[]).filter(p=>p.id!==id);if(!pagina.d.excluida)l.push(metadados({...pagina.d,sha:pagina.sha}));
-      try{const sha=await put(indicePath,l,f.sha);indice=l;indiceSha=sha;etag='';cache('notas:indice',l);
-        // Um PUT concorrente pode ter ocorrido entre o GET da página e o PUT do índice.
-        const conf=await ler(caminho(id));if(conf.sha!==pagina.sha)continue;return pagina;
-      }catch(e){if(!conflito(e))throw e}
+      let base,bsha;
+      if(f){base=f.d||[];bsha=f.sha}
+      else if(indiceSha){base=indice;bsha=indiceSha}
+      else{f=await ler(indicePath);base=f.d||[];bsha=f.sha}
+      if(!Array.isArray(base))throw Error('Índice de páginas inválido');
+      const l=base.filter(p=>p.id!==id).map(semOrigemPesada);if(entrada)l.push(entrada);
+      try{const r=await putIndice(l,bsha);indice=l;indiceSha=r.sha;etag=r.etag;indiceConhecido=true;cache('notas:indice',l);return {d:pag,sha}}
+      catch(e){if(!conflito(e))throw e;f=await ler(indicePath)}
     }throw Error('Índice ocupado; a página permanece na fila.');
   }
   // 1.49.1: nunca descartar texto. União por id: bloco só do remoto fica; mesmo id → o de `atualizado` mais novo.
@@ -918,7 +940,7 @@ function criarSyncNotas(o){
   }
   async function gravar(p,uniao=false){
     let f=null,sha=shas.get(p.id),teveConflito=false;if(uniao||!p.doc||!sha){f=await ler(caminho(p.id));sha=f.sha}
-    if(f&&!f.d&&p.excluida){await atualizarIndice(p.id).catch(()=>{});return {d:{...p,excluida:true},sha:null}}
+    if(f&&!f.d&&p.excluida){await atualizarIndice(p.id,null).catch(()=>{});return {d:{...p,excluida:true},sha:null}}
     let unir=uniao||(!!f&&shas.get(p.id)!==f.sha);   // base desconhecida/diferente do remoto
     for(let t=0;t<8;t++){
       let completo={...(f?.d||{}),...p};
@@ -926,14 +948,14 @@ function criarSyncNotas(o){
       delete completo.sha;if(completo.origem===null||(p.doc&&!('origem' in p)&&!(uniao&&completo===f?.d)))delete completo.origem;
       if(p.doc&&f?.d?.doc&&unir)completo.doc={...p.doc,blocos:unirBlocos(blocosDe(p.doc),blocosDe(f.d.doc))};
       if(!completo.doc)throw Error('Conteúdo da página indisponível; alteração preservada.');
-      if(f?.d&&!f.d.excluida&&(uniao||docVazio(completo.doc))&&JSON.stringify(completo.doc)===JSON.stringify(f.d.doc)){const r=await atualizarIndice(p.id);if(teveConflito)o.aoResolverConflito?.(p.id);return r}   // nada a acrescentar
+      if(f?.d&&!f.d.excluida&&(uniao||docVazio(completo.doc))&&JSON.stringify(completo.doc)===JSON.stringify(f.d.doc)){const r=await atualizarIndice(p.id,f.d,f.sha);if(teveConflito)o.aoResolverConflito?.(p.id);return r}   // nada a acrescentar
       if(f?.d&&!f.d.excluida&&docVazio(completo.doc)&&!docVazio(f.d.doc))completo.doc=clone(f.d.doc);   // página vazia nunca apaga remoto com conteúdo
       try{
         if(!f&&!apagou.has(p.id)&&p.id!=='notas-recuperadas'&&textoDe(completo.doc)<(tamanhos.get(p.id)||0)*0.5){f=await ler(caminho(p.id));if(f.sha!==sha){unir=true;continue}}
         const antes=f?.d?.doc?textoDe(f.d.doc):0;
         if(antes>0&&textoDe(completo.doc)<antes*0.5&&!apagou.has(p.id)&&p.id!=='notas-recuperadas'&&!f.d.excluida)await guardarCopia(p.id,f);
         sha=await put(caminho(p.id),completo,sha);shas.set(p.id,sha);tamanhos.set(p.id,textoDe(completo.doc));
-        const resInd=await atualizarIndice(p.id);
+        const resInd=await atualizarIndice(p.id,completo,sha);
         if(teveConflito)o.aoResolverConflito?.(p.id);
         return resInd;
       }catch(e){if(!conflito(e))throw e;teveConflito=true;f=await ler(caminho(p.id));sha=f.sha;unir=true}
@@ -1046,6 +1068,7 @@ function criarSyncNotas(o){
     const pgs=await listarPaginas(),imgs=new Set(),colhe=x=>{const s=JSON.stringify(x||'');for(const m of s.matchAll(/\.\/img\/([^"'\s?#<>\\]+)/g)){let nm=m[1];try{nm=decodeURIComponent(nm)}catch(e){}imgs.add(nm)}};
     let n=0;
     for(const m of pgs){
+      if(o.cotaBaixa?.())break;   // 1.79: cota do GitHub quase no fim: para e retoma na próxima rodada
       try{
         let p=abertas.get(m.id);
         if(!p||!m.sha||shas.get(m.id)!==m.sha){
@@ -1069,8 +1092,9 @@ function criarSyncNotas(o){
   }));
   return {listarPaginas,listarPaginasCache,abrirPagina,abrirPaginaCache,baixarTodas,salvarPagina,versoes,restaurar,enviar,integrarPlano,receberLegado,pendentesDetalhe,pronto:hidratarFila(),
     resumo:()=>({pendentes:pend.size,volatil:[...pend.values()].some(e=>e.volatil),erro,ultima,enviando:!!voo,indiceConhecido,criadoEmMin:pend.size?criadoEmMin():0}),
+    descarregar:()=>enviar(),
     paginasMeta:()=>clone(lista()),
-    estado:()=>({paginas:clone(lista()),abertas:clone(Object.fromEntries(abertas)),pendentes:pend.size,volatil:[...pend.values()].some(e=>e.volatil),erro,ultima,enviando:!!voo,indiceConhecido,legado:clone(legadoPreservado)})};
+    estado:()=>({paginas:clone(lista()).map(m=>{const og=abertas.get(m.id)?.origem;return og?{...m,origem:clone(og)}:m}),abertas:clone(Object.fromEntries(abertas)),pendentes:pend.size,volatil:[...pend.values()].some(e=>e.volatil),erro,ultima,enviando:!!voo,indiceConhecido,legado:clone(legadoPreservado)})};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={criarSyncNotas};
 
@@ -1137,9 +1161,13 @@ const SyncNotas=typeof BCBR==='undefined'?null:criarSyncNotas({
   aoFalhar:e=>{try{window.RadioFila?.aoFalhar?.(e)}catch(x){}},
   descreveErro:e=>typeof window!=='undefined'&&window.RadioFila?.descreveErro?window.RadioFila.descreveErro(e):(e?.message||'Erro de sincronização'),
   podeEnviar:()=>{const b=typeof window!=='undefined'&&window.BCBR;if(!b)return true;if((b.pausaAte||0)>Date.now())return false;let tk='';try{tk=localStorage.getItem('bcbr_gh_token')||''}catch(e){}return !(b.chaveErro&&(!b.chaveErroToken||b.chaveErroToken===tk))},
+  cotaBaixa:()=>{const c=typeof window!=='undefined'&&window.BCBR?.cota;return !!c&&c.rest<1500},
   alterou:()=>{if(typeof RadioFila!=='undefined')RadioFila.atualizaUI();else if(typeof rdPinta==='function')rdPinta();if(typeof ntLateralPinta==='function')ntLateralPinta()}
 });
 if(typeof window!=='undefined'){
+  const descarrega=()=>{try{SyncNotas?.enviar()}catch(e){}};
+  window.addEventListener('pagehide',descarrega);
+  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')descarrega()});
   window.addEventListener('online',()=>{if(typeof RadioFila==='undefined')SyncNotas?.enviar().then(()=>smPuxar())});
   window.addEventListener('storage',e=>{if(e.key?.startsWith('bcbr_paginas_pendentes_v2:')){if(typeof RadioFila!=='undefined')RadioFila.tentarAgora('storage');else SyncNotas?.enviar().then(()=>smPuxar())}});
 }
@@ -6888,7 +6916,7 @@ async function ofDesligar(){
 function ofAlterna(){return ofAtivo()?ofDesligar():ofLigar()}
 async function ofAtualizaFundo(){
   if(!ofAtivo()||OF.baixando||navigator.onLine===false)return;
-  const ag=Date.now();if(ag-OF.ultFundo<120000)return;OF.ultFundo=ag;
+  const ag=Date.now();if(ag-OF.ultFundo<600000)return;   // 1.79: a cada 10 min (era 2) — cota do GitHubOF.ultFundo=ag;
   try{
     if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration();await reg?.update?.().catch(()=>{})}
     await ofBaixaTudo(true);

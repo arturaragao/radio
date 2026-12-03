@@ -12,6 +12,7 @@ function github(){
     if(method==='PUT'){const b=JSON.parse(opt.body),f=files.get(path);if(b.sha!==(f?.sha))throw erro(409);const sha=g.seed(path,JSON.parse(Buffer.from(b.content,'base64').toString()));return {content:{sha}}}
     const f=u.searchParams.has('ref')?hist.find(h=>h.path===path&&h.sha===u.searchParams.get('ref')):files.get(path);
     if(!f)throw erro(404);if(opt.etag==='"'+f.sha+'"')return {naoMudou:true};
+    if(opt.accept==='raw')return {text:async()=>JSON.stringify(f.d)};   // 1.79: leitura raw (sem sha nem base64)
     return {sha:f.sha,etag:'"'+f.sha+'"',content:Buffer.from(JSON.stringify(f.d)).toString('base64')};
   };return g;
 }
@@ -131,17 +132,16 @@ test('1.48: legado mais velho que o arquivo remoto não sobrescreve (última gra
   await a.s.receberLegado();assert.deepEqual(a.g.files.get(path('p1')).d,remoto);
   assert.ok(a.g.files.get('notas/indice.json').d.some(p=>p.id==='p1'),'mas o índice ganha a entrada');
 });
-test('1.48: autocura do índice ao abrir arquivo sem entrada ou mais novo que a entrada',async()=>{
+test('1.48/1.79: autocura do índice só para página sem entrada; abrir arquivo mais novo que a entrada NÃO regrava o índice (sem ping-pong)',async()=>{
   const a=setup(),orfa=page('orfa','sem índice'),nova=page('nova','v2','2026-11-11T12:00:00Z');
   a.g.seed(path('orfa'),orfa);const shaVelho=a.g.seed(path('nova'),page('nova','v1'));a.g.seed(path('nova'),nova);
   a.g.seed('notas/indice.json',[{id:'nova',titulo:'nova',sha:shaVelho,atualizado:'2026-11-11T10:00:00Z'}]);
   await a.s.listarPaginas();assert.deepEqual(a.s.estado().paginas.map(p=>p.id),['nova']);
   assert.equal((await a.s.abrirPagina('orfa')).doc.blocos[0].conteudo.content[0].text,'sem índice');
-  await a.s.abrirPagina('nova');
+  const puts=a.g.calls.filter(c=>c.method==='PUT').length;
+  await a.s.abrirPagina('nova');assert.equal(a.g.calls.filter(c=>c.method==='PUT').length,puts,'leitor não grava índice');
   const ind=a.g.files.get('notas/indice.json').d;
-  assert.deepEqual(ind.map(p=>p.id).sort(),['nova','orfa']);assert.equal(ind.find(p=>p.id==='nova').sha,a.g.files.get(path('nova')).sha);
-  assert.equal(ind.find(p=>p.id==='nova').atualizado,'2026-11-11T12:00:00Z');
-  assert.deepEqual(a.s.estado().paginas.map(p=>p.id).sort(),['nova','orfa']);
+  assert.deepEqual(ind.map(p=>p.id).sort(),['nova','orfa']);assert.equal(ind.find(p=>p.id==='nova').sha,shaVelho);
 });
 test('1.48: pendência 1.42 já confirmada pela 1.43 (recibo legado_ok) não é reenviada',async()=>{
   const a=setup();a.g.seed('semana/plano.json',{v:2});

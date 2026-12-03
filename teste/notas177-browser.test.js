@@ -38,8 +38,9 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   assert.match(await ev("document.querySelector('#nt_raiz .nt-pm').textContent"), /texto de B/);
   assert.equal(await ev("document.getElementById('nt_titulo').value"), 'Pagina B fict');
   assert.equal(await ev("!!document.getElementById('nt_volta')"), true, 'botão Voltar visível');
-  assert.equal(await ev("document.getElementById('nt_volta').closest('.nt-trilha')!==null && document.getElementById('nt_volta').textContent==='←'"), true, 'seta ← sutil na trilha');
-  assert.ok(await ev("Math.abs(document.getElementById('nt_titulo').getBoundingClientRect().left - document.getElementById('nt_raiz').getBoundingClientRect().left) <= 1"), 'título alinhado com o conteúdo');
+  assert.equal(await ev("document.getElementById('nt_volta').closest('.nt-titulo-wrap .nt-nav-lat')!==null && document.getElementById('nt_volta').textContent==='←'"), true, 'seta ← sutil na lateral esquerda do título');
+  assert.ok(await ev("document.getElementById('nt_volta').getBoundingClientRect().right <= document.getElementById('nt_titulo').getBoundingClientRect().left + 2"), 'seta à esquerda do título');
+  assert.ok(await ev("Math.abs(document.querySelector('.nt-titulo-wrap').getBoundingClientRect().left - document.getElementById('nt_raiz').getBoundingClientRect().left) <= 1 && Math.abs(document.getElementById('nt_titulo').getBoundingClientRect().left - document.querySelector('#nt_raiz .nt-pm > *').getBoundingClientRect().left) <= 1"), 'título alinhado com o conteúdo');
   await ev("document.getElementById('nt_volta').click()");
   await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
   await ate("document.querySelector('.nt-pm [data-type=details]')?.classList.contains('is-open')");
@@ -103,15 +104,28 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   await ev("(()=>{ntPastasMuda(l=>l.push({id:'fatlas179',titulo:'Atlas',ordem:90}));pgMuda(l=>{const p=l.find(x=>x.id==='pg_lnk');if(p)p.pasta='fatlas179'});return 1})()");
   await ate("document.querySelector('.nt').classList.contains('atlas')");
   assert.equal(await ev("getComputedStyle(document.querySelector('.nt-pm a[href*=\"?pagina=\"]')).fontWeight"), '700');
-  await ev("NTN.pilha.length=0;NTN.fut.length=0;ntPainelAbre('pga177',{semPilha:true})");
-  await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
-  await ev("NTN.pilha.length=0;NTN.fut.length=0;document.querySelector('.nt-plink[data-pagina=pgb177]').click()");
+  // (g) 1.79.4: escadinha restrita à hierarquia real da página/pasta (página raiz nunca mostra trilha; oculta não herda página de outra pasta)
+  await ev("NTN.pilha.length=0;NTN.fut.length=0;ntPainelAbre('pgb177',{semPilha:true})");
   await ate("NT.pagina==='pgb177'&&!!NT.ed&&!NT.carregando");
-  await ev("ntPainelAbre('pgo177')");
-  await ate("NT.pagina==='pgo177'&&!!NT.ed&&!NT.carregando");
-  assert.equal(await ev("document.querySelectorAll('.nt-trilha-lin').length"), 2, 'trilha diagonal com 2 níveis');
-  await ev("document.querySelector('.nt-trilha-bt[data-idx=\"0\"]').click()");
+  await ev("ntPainelAbre('pga177')");
   await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("document.querySelector('.nt-trilha')"), null, 'página raiz não mostra trilha acima do título');
+  assert.equal(await ev("!!document.getElementById('nt_volta')"), true, 'mas mantém seta ← para voltar');
+  // Cria subpágina com origem.mae em 2 níveis (R3 -> Sub1 -> Sub2), vindo antes de outra página/pasta ('pg_lnk' em Atlas)
+  await mk('pg_r3', 'R3 fict', [par('r3p', 'raiz')], { pasta: 'f_laudos' });
+  await mk('pg_sub1', 'Tomografia fict', [par('s1p', 'tc')], { pasta: 'f_laudos', oculta: true, origem: { tipo: 'divisao', mae: 'pg_r3' } });
+  await mk('pg_sub2', 'Abdome fict', [par('s2p', 'abd')], { pasta: 'f_laudos', oculta: true, origem: { tipo: 'divisao', mae: 'pg_sub1' } });
+  await ev("NTN.pilha.length=0;NTN.fut.length=0;ntPainelAbre('pg_lnk',{semPilha:true})");
+  await ate("NT.pagina==='pg_lnk'&&!!NT.ed&&!NT.carregando");
+  await ev("ntPainelAbre('pg_r3')");
+  await ate("NT.pagina==='pg_r3'&&!!NT.ed&&!NT.carregando");
+  await ev("ntPainelAbre('pg_sub1')");
+  await ate("NT.pagina==='pg_sub1'&&!!NT.ed&&!NT.carregando");
+  await ev("ntPainelAbre('pg_sub2')");
+  await ate("NT.pagina==='pg_sub2'&&!!NT.ed&&!NT.carregando");
+  assert.deepEqual(await ev("[...document.querySelectorAll('.nt-trilha-bt')].map(b=>b.dataset.pg)"), ['pg_r3', 'pg_sub1'], 'trilha mostra só R3 -> Tomografia, sem vazar pg_lnk de outra pasta');
+  await ev("document.querySelector('.nt-trilha-bt[data-pg=\"pg_r3\"]').click()");
+  await ate("NT.pagina==='pg_r3'&&!!NT.ed&&!NT.carregando");
 
   assert.deepEqual(C.erros.filter(e => !/Failed to load resource|ERR_/.test(String(e))), []);
 });

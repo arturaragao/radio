@@ -34,7 +34,7 @@ function criarSyncNotas(o){
   const pend=new Map(),abertas=new Map(),shas=new Map(),revisoes=new Map(),legadoPreservado=[];
   const mudou=()=>{o.alterou?.()};
   const msgErro=e=>o.descreveErro?o.descreveErro(e):(e?.message||'Erro de sincronização');
-  const slimOrigem=x=>{if(!x||typeof x!=='object')return undefined;const r={};for(const k of ['tipo','notionId','titulo'])if(x[k]!=null)r[k]=x[k];return Object.keys(r).length?r:undefined};
+  const slimOrigem=x=>{if(!x||typeof x!=='object')return undefined;const r={};for(const k of ['tipo','notionId','titulo','mae'])if(x[k]!=null)r[k]=x[k];return Object.keys(r).length?r:undefined};
   const metadados=p=>({id:p.id,titulo:p.titulo||'',pasta:p.pasta||'',ordem:p.ordem||0,atualizado:p.atualizado||'',sha:p.sha,...(p.fixada?{fixada:true}:{}),...(p.oculta?{oculta:true}:{}),...(p.larga?{larga:true}:{}),...(p.copiaDe?{copiaDe:p.copiaDe}:{}),...(slimOrigem(p.origem)?{origem:slimOrigem(p.origem)}:{})});
   const semOrigemPesada=m=>{if(!m||!m.origem)return m;const r=slimOrigem(m.origem),{origem,...resto}=m;return r?{...resto,origem:r}:resto};
   const lista=()=>{const m=new Map(indice.map(p=>[p.id,p]));for(const {p} of pend.values()){if(p.excluida)m.delete(p.id);else m.set(p.id,metadados({...m.get(p.id),...p}))}return [...m.values()]};

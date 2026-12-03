@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.77.1 — 03/12/2026
+
+- notas 1.77.1: importação sem pasta aleatória (subpáginas ocultas) + --atualizar no importador local
+
 ### 1.77.0 — 02/12/2026
 
 - notas 1.77.0: link de página abre painel flutuante (fecha clicando fora, mantém a página de baixo) + páginas ocultas na lateral

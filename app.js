@@ -1,4 +1,4 @@
-// Banco CBR app 1.79.4 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.79.5 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -4165,9 +4165,10 @@ function ntTrilhaAncestrais(){
   if(!atual?.oculta)return [];
   const res=[],vistos=new Set([atual.id]);
   let cur=atual;
-  while(cur?.origem?.mae){
-    const maeId=cur.origem.mae;if(vistos.has(maeId))break;vistos.add(maeId);
-    const m=pgAcharMeta(maeId);if(!m)break;
+  while(cur){
+    const maeId=cur?.origem?.mae||ntMemPega(cur?.id)?.origem?.mae;
+    if(!maeId||vistos.has(maeId))break;vistos.add(maeId);
+    const m=pgAcharMeta(maeId)||ntMemPega(maeId);if(!m)break;
     res.unshift(m);
     if(!m.oculta)break;
     cur=m;
@@ -4187,11 +4188,11 @@ function ntTrilhaHtml(){
   const ancs=ntTrilhaAncestrais();
   if(!ancs.length)return '';
   const linhas=ancs.map((m,i)=>{
-    const t=m.titulo||'Sem título';
+    const t=m.titulo||'Sem título',dist=ancs.length-i;
     let idx=-1;for(let j=NTN.pilha.length-1;j>=0;j--)if(NTN.pilha[j].pagina===m.id){idx=j;break}
     const acao=idx>=0?`ntVoltarPara(${idx})`:`ntPainelAbre('${esc(m.id)}')`;
     const bt=`<button type="button" class="nt-trilha-bt" data-pg="${esc(m.id)}" onclick="${acao}" title="Ir para ${esc(t)}">${i>0?'<span class="nt-trilha-sep" aria-hidden="true">↳</span>':''}<span>${esc(t)}</span></button>`;
-    return `<div class="nt-trilha-lin" data-lv="${i}" style="--lv:${i}">${bt}</div>`;
+    return `<div class="nt-trilha-lin" data-lv="${i}" style="--lv:${i};--dist:${dist}">${bt}</div>`;
   });
   return `<nav class="nt-trilha" aria-label="Caminho de páginas">${linhas.join('')}</nav>`;
 }
@@ -4199,8 +4200,8 @@ function vNotas(){
   if(!SM.d)return '<div class="card"><p class="mut">As notas ainda não estão disponíveis neste aparelho. Tente novamente com conexão.</p></div>';
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
-  const lat=ntLateralAberta(),trilha=ntTrilhaHtml(),navHtml=(!NT.prel&&!NT.laudos&&(NTN.pilha.length||NTN.fut.length))?`<div class="nt-nav-lat">${NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:''}${NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}</div>`:'';
-  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`${trilha}<div class="nt-titulo-wrap${trilha?' com-trilha':''}">${navHtml}<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"></div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
+  const lat=ntLateralAberta(),trilha=ntTrilhaHtml(),navHtml=(!NT.prel&&!NT.laudos&&(NTN.pilha.length||NTN.fut.length))?`<div class="nt-nav-lat">${NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:''}${NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}</div>`:'',latTrilha=(trilha||navHtml)?`<div class="nt-lat-trilha">${trilha}${navHtml}</div>`:'';
+  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"></div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====

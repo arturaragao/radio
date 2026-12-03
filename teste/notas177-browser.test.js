@@ -124,6 +124,9 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   await ev("ntPainelAbre('pg_sub2')");
   await ate("NT.pagina==='pg_sub2'&&!!NT.ed&&!NT.carregando");
   assert.deepEqual(await ev("[...document.querySelectorAll('.nt-trilha-bt')].map(b=>b.dataset.pg)"), ['pg_r3', 'pg_sub1'], 'trilha mostra só R3 -> Tomografia, sem vazar pg_lnk de outra pasta');
+  assert.ok(await ev("document.querySelector('.nt-trilha').getBoundingClientRect().right <= document.getElementById('nt_titulo').getBoundingClientRect().left + 2"), 'trilha na lateral esquerda do título');
+  assert.ok(await ev("document.querySelector('.nt-trilha-bt[data-pg=\"pg_r3\"]').getBoundingClientRect().right < document.querySelector('.nt-trilha-bt[data-pg=\"pg_sub1\"]').getBoundingClientRect().right"), 'escadinha diagonal');
+  assert.ok(await ev("Math.abs(document.querySelector('.nt-titulo-wrap').getBoundingClientRect().left - document.getElementById('nt_raiz').getBoundingClientRect().left) <= 1 && Math.abs(document.getElementById('nt_titulo').getBoundingClientRect().left - document.querySelector('#nt_raiz .nt-pm > *').getBoundingClientRect().left) <= 1"), 'título alinhado mesmo com escadinha');
   await ev("document.querySelector('.nt-trilha-bt[data-pg=\"pg_r3\"]').click()");
   await ate("NT.pagina==='pg_r3'&&!!NT.ed&&!NT.carregando");
 

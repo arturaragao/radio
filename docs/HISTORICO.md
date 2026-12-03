@@ -1,6 +1,12 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.0 — 03/12/2026
+
+- notas 1.79.0: patch de metadados não apaga origem da página; fila até 1,5 MB também no localStorage; script dividir_pagina
+- notas 1.79.0 (sync): salvar com 2 chamadas, abrir por sha sem rede, leitura raw, índice leve, imagens via servidor local/raw com orçamento na API
+- notas 1.79.0: página gigante abre rápido (toggles fechados montados sob demanda) e Voltar/Avançar entre páginas restaura rolagem e toggles na hora
+
 ### 1.78.1 — 03/12/2026
 
 - notas 1.78.1: opção Largura completa por página no menu ⋯

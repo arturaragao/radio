@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.77.0 — 02/12/2026
+
+- notas 1.77.0: link de página abre painel flutuante (fecha clicando fora, mantém a página de baixo) + páginas ocultas na lateral
+
 ### 1.76.0 — 02/12/2026
 
 - notas: pausa importação quando a cota do GitHub fica abaixo de 1500 + importador local do Notion (v1.76.0)

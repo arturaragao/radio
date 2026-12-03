@@ -38,7 +38,8 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   assert.match(await ev("document.querySelector('#nt_raiz .nt-pm').textContent"), /texto de B/);
   assert.equal(await ev("document.getElementById('nt_titulo').value"), 'Pagina B fict');
   assert.equal(await ev("!!document.getElementById('nt_volta')"), true, 'botão Voltar visível');
-  assert.equal(await ev("document.getElementById('nt_volta').closest('.nt-titulo-row')!==null && document.getElementById('nt_volta').textContent==='←'"), true, 'seta ← sutil ao lado do título');
+  assert.equal(await ev("document.getElementById('nt_volta').closest('.nt-trilha')!==null && document.getElementById('nt_volta').textContent==='←'"), true, 'seta ← sutil na trilha');
+  assert.ok(await ev("Math.abs(document.getElementById('nt_titulo').getBoundingClientRect().left - document.getElementById('nt_raiz').getBoundingClientRect().left) <= 1"), 'título alinhado com o conteúdo');
   await ev("document.getElementById('nt_volta').click()");
   await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
   await ate("document.querySelector('.nt-pm [data-type=details]')?.classList.contains('is-open')");
@@ -102,5 +103,15 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   await ev("(()=>{ntPastasMuda(l=>l.push({id:'fatlas179',titulo:'Atlas',ordem:90}));pgMuda(l=>{const p=l.find(x=>x.id==='pg_lnk');if(p)p.pasta='fatlas179'});return 1})()");
   await ate("document.querySelector('.nt').classList.contains('atlas')");
   assert.equal(await ev("getComputedStyle(document.querySelector('.nt-pm a[href*=\"?pagina=\"]')).fontWeight"), '700');
+  await ev("NTN.pilha.length=0;NTN.fut.length=0;ntPainelAbre('pga177',{semPilha:true})");
+  await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
+  await ev("NTN.pilha.length=0;NTN.fut.length=0;document.querySelector('.nt-plink[data-pagina=pgb177]').click()");
+  await ate("NT.pagina==='pgb177'&&!!NT.ed&&!NT.carregando");
+  await ev("ntPainelAbre('pgo177')");
+  await ate("NT.pagina==='pgo177'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("document.querySelectorAll('.nt-trilha-lin').length"), 2, 'trilha diagonal com 2 níveis');
+  await ev("document.querySelector('.nt-trilha-bt[data-idx=\"0\"]').click()");
+  await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
+
   assert.deepEqual(C.erros.filter(e => !/Failed to load resource|ERR_/.test(String(e))), []);
 });

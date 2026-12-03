@@ -44,11 +44,11 @@ test('1.79: índice gravado sem o mapa pesado de imagens (origem) — migração
 test('1.79: página grande (>300 KB) espera ociosidade; fila grande não vai inteira ao localStorage; abrir outra página envia',async()=>{
   const cache=idb(),a=setup(undefined,armazenamento(),{cache,atraso:10,atrasoGrande:100000});
   a.s.salvarPagina(page('g','x'.repeat(400*1024)));
-  const k=[...a.storage.m.keys()].find(k=>k.startsWith('bcbr_paginas_pendentes_v2:'));assert.ok(JSON.parse(a.storage.m.get(k)).marcador,'só marcador no localStorage');
-  assert.ok(a.storage.m.get(k).length<500);await new Promise(r=>setTimeout(r,60));assert.equal(a.g.calls.length,0,'ainda esperando ociosidade');
+  const k=[...a.storage.m.keys()].find(k=>k.startsWith('bcbr_paginas_pendentes_v2:'));assert.ok(!JSON.parse(a.storage.m.get(k)).marcador,'até 1,5 MB a fila fica inteira também no localStorage');
+  const gg=page('gg','x'.repeat(1600*1024));a.s.salvarPagina(gg);const k2=[...a.storage.m.keys()].find(k=>k.endsWith(':gg'));assert.ok(!k2||a.storage.m.get(k2).length<500,'acima de 1,5 MB só marcador');await new Promise(r=>setTimeout(r,60));assert.equal(a.g.calls.length,0,'ainda esperando ociosidade');
   a.s.salvarPagina(page('q','pequena'));a.g.seed(caminho('outra'),page('outra'));a.g.seed('notas/indice.json',[{id:'outra',sha:a.g.files.get(caminho('outra')).sha}]);
   await a.s.listarPaginas();await a.s.abrirPagina('outra');await a.s.enviar();   // abrir outra página descarrega a grande
-  assert.ok(a.g.files.has(caminho('g'))&&a.g.files.has(caminho('q')));assert.equal([...a.storage.m.keys()].filter(k=>k.startsWith('bcbr_paginas_pendentes_v2:')).length,0);
+  assert.ok(a.g.files.has(caminho('g'))&&a.g.files.has(caminho('q'))&&a.g.files.has(caminho('gg')));assert.equal([...a.storage.m.keys()].filter(k=>k.startsWith('bcbr_paginas_pendentes_v2:')).length,0);
 });
 test('1.79: marcador no localStorage + IndexedDB perdido recarrega a página grande da fila (reload)',async()=>{
   const cache=idb(),st=armazenamento(),g=github(),a=setup(g,st,{cache,atraso:100000,atrasoGrande:100000});
@@ -90,4 +90,12 @@ test('1.79 SW: sem servidor local usa raw.githubusercontent (não a API); API s�
   assert.deepEqual(externas(w.log),['https://raw.githubusercontent.com/arturaragao/banco-cbr-app/main/imagens/b.png']);
   const w2=carregaSW({local:false,rawStatus:404}),r2=await w2.pede('c.png');assert.equal(r2.status,200);
   assert.ok(externas(w2.log).some(u=>u.startsWith('https://api.github.com')),'raw 404 → API como último recurso');
+});
+test('1.79: patch de metadados (renomear/ocultar pela lateral) não apaga origem.imagens da página',async()=>{
+  const a=setup(),imagens={h1:'./img/a1.jpg'};a.g.seed('notas/indice.json',[]);await a.s.listarPaginas();
+  const p=page('q');p.origem={tipo:'notion-zip',notionId:'n3',titulo:'q',importadoEm:'2026-12-01',imagens};a.s.salvarPagina(p);await a.s.enviar();
+  const meta=a.s.estado().paginas.find(x=>x.id==='q'),patch={...meta,titulo:'novo'};delete patch.doc;
+  a.s.salvarPagina(patch);await a.s.enviar();
+  const pg=a.g.files.get('notas/paginas/q.json').d;
+  assert.equal(pg.titulo,'novo');assert.deepEqual(pg.origem.imagens,imagens);assert.equal(pg.origem.importadoEm,'2026-12-01');
 });

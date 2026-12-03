@@ -63,7 +63,7 @@ function criarSyncNotas(o){
       await o.cache.set('notas:fila:idx',[...pend.keys()]);
     }).catch(()=>{});
   }
-  const LIM_LOCAL=20000,LIM_GRANDE=300000;   // acima de LIM_LOCAL a página inteira vai só ao IndexedDB; acima de LIM_GRANDE o envio espera ociosidade
+  const LIM_LOCAL=1500000,LIM_GRANDE=300000;   // acima de LIM_LOCAL a página inteira vai só ao IndexedDB; acima de LIM_GRANDE o envio espera ociosidade
   function persistir(e){
     let localOk=false,json='';try{json=JSON.stringify(e)}catch(x){}
     e.grande=json.length>LIM_GRANDE;e.marcador=!!(o.cache?.set&&json.length>LIM_LOCAL);
@@ -224,6 +224,7 @@ function criarSyncNotas(o){
     for(let t=0;t<8;t++){
       let completo={...(f?.d||{}),...p};
       if(f?.d&&uniao&&String(f.d.atualizado||'')>=String(p.atualizado||''))completo={...p,...f.d};   // metadados: o mais novo
+      if(!p.doc&&f?.d?.origem&&p.origem&&typeof p.origem==='object')completo.origem={...f.d.origem,...p.origem};   // 1.79: patch de metadados traz origem enxuta do índice; não apaga imagens/importadoEm da página
       delete completo.sha;if(completo.origem===null||(p.doc&&!('origem' in p)&&!(uniao&&completo===f?.d)))delete completo.origem;
       if(p.doc&&f?.d?.doc&&unir)completo.doc={...p.doc,blocos:unirBlocos(blocosDe(p.doc),blocosDe(f.d.doc))};
       if(!completo.doc)throw Error('Conteúdo da página indisponível; alteração preservada.');

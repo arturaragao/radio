@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.7 — 03/12/2026
+
+- notas 1.79.7: corrige duplicação da barra superior e fixa posição das setas ←/→
+
 ### 1.79.6 — 03/12/2026
 
 - notas 1.79.6: escadinha alinhada pela esquerda, scrollbar estável e troca de página sem piscar

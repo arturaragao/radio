@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.81.0 — 03/12/2026
+
+- busca 1.81.0: Ctrl+P indexa todas as paginas das Notas, questoes completas e flashcards com auto-atualizacao
+
 ### 1.80.1 — 03/12/2026
 
 - notas 1.80.1: corrige ntImgsPagina em objeto doc para duplo clique nas imagens

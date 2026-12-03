@@ -1,4 +1,4 @@
-// Banco CBR app 1.80.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.80.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3515,7 +3515,9 @@ function ntImgsPagina(c){
     }
     for(const f of n.content||[])anda(f);
   };
-  for(const b of ntLazyJson(c))anda(b.conteudo||b);
+  const raiz=ntLazyJson(c);
+  if(Array.isArray(raiz)){for(const b of raiz)anda(b.conteudo||b)}
+  else anda(raiz);
   return out;
 }
 
@@ -4057,9 +4059,13 @@ function ntEditor(c,blocos,aoMudar){
         dblclick:(v,e)=>{   // 1.80: duplo clique na imagem abre o visualizador com todas as imagens da página e legenda do toggle
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
           e.preventDefault();
-          const lista=ntImgsPagina(c),nome=img.closest('.nt-img-wrap')?.dataset?.img||'';
-          const idx=lista.findIndex(x=>(nome&&x.nome===nome)||x.src===(img.currentSrc||img.src));
-          zoom(img.currentSrc||img.src,lista.length?lista:null,idx>=0?idx:0);return true}},
+          const u=img.currentSrc||img.src;
+          let lista=[];let idx=0;
+          try{
+            lista=ntImgsPagina(c);const nome=img.closest('.nt-img-wrap')?.dataset?.img||'';
+            idx=lista.findIndex(x=>(nome&&x.nome===nome)||x.src===u);
+          }catch(x){lista=[]}
+          zoom(u,lista.length?lista:null,idx>=0?idx:0);return true}},
       handleDrop:(v,e,slice,moved)=>{
         const arq=!moved&&[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(!arq)return false;
         e.preventDefault();ntInsereImagem(arq,v.posAtCoords({left:e.clientX,top:e.clientY})?.pos,c);return true},

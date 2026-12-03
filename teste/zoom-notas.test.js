@@ -68,6 +68,42 @@ test('zoom(u, lista, idx) atualiza #zcap e navega com zStep', () => {
   assert.equal(els.get('#zinfo').textContent, '2/2');
 
   api.zStep(-1);
+  assert.equal(els.get('#zoom').hidden, false);
   assert.equal(els.get('#zimg').src, './img/a.jpg');
   assert.equal(els.get('#zcap').textContent, 'Descrição A');
+});
+
+test('ntImgsPagina percorre doc {type:"doc", content:[...]} sem erro e extrai descrição do toggle pai', () => {
+  const m = notasJs.match(/function ntImgsPagina\(c\)\{[\s\S]*?\r?\n\}\r?\n/);
+  assert.ok(m, 'ntImgsPagina não encontrada em build/notas.js');
+  const ctx = {
+    window: { BCBR: { imgPronta: () => '' } },
+    ntNomeImg: (s) => (s || '').split('/').pop(),
+    ntLazyJson: () => ({
+      type: 'doc',
+      content: [
+        {
+          type: 'details',
+          content: [
+            { type: 'detailsSummary', content: [{ type: 'text', text: 'Tuberculose' }] },
+            {
+              type: 'detailsContent',
+              content: [
+                {
+                  type: 'details',
+                  content: [
+                    { type: 'detailsSummary', content: [{ type: 'text', text: 'Caso 1 (5:44)' }] },
+                    { type: 'detailsContent', content: [{ type: 'image', attrs: { src: './img/nota-1.jpg' } }] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  };
+  const fn = new Function('ctx', `with (ctx) { ${m[0]} return ntImgsPagina; }`)(ctx);
+  const res = fn({});
+  assert.deepEqual(res, [{ src: './img/nota-1.jpg', nome: 'nota-1.jpg', desc: 'Caso 1 (5:44)' }]);
 });

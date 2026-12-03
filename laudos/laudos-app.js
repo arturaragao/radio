@@ -61,6 +61,7 @@ export function desmontarBancoLaudos() {
   if (acAtual) { acAtual.abort(); acAtual = null; }
   if (intervaloSync) { clearInterval(intervaloSync); intervaloSync = null; }
   if (observador) { observador.disconnect(); observador = null; }
+  if (typeof window !== "undefined") window._blIrPara = null;
   aoChegarNovos(null);
   for (const u of urlsAtivas.splice(0)) URL.revokeObjectURL(u);
   const barra = document.getElementById("nt_barra");
@@ -270,6 +271,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
       .sort((a, b) => b[1].em - a[1].em)
       .map(([t]) => `<option value="${esc(t)}">`)
       .join("");
+    try { window.bgBancoLaudosInvalida?.(); } catch {}
   }
 
   function dataMenos(dias) {
@@ -1196,6 +1198,19 @@ export async function montarBancoLaudos(raiz, host = {}) {
 
   estadoNuvem();
   await carregar();
+  try { window.bgBancoLaudosInvalida?.(); } catch {}
+  if (typeof window !== "undefined") {
+    window._blIrPara = (qStr) => {
+      F.q = String(qStr || "");
+      if ($("q")) $("q").value = F.q;
+      buscar();
+    };
+    if (window._blBuscaInicial) {
+      F.q = window._blBuscaInicial;
+      window._blBuscaInicial = "";
+      if ($("q")) $("q").value = F.q;
+    }
+  }
   await esvaziarVencidos();
   await buscar();
   setTimeout(() => { refazerResumos(false).catch(() => {}); }, 80);

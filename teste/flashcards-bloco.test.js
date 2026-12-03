@@ -748,3 +748,51 @@ test('1.75.2 barra superior de flashcards fica em uma fileira só (.fcbar)',()=>
   const html1=ctx.vFcStudy();
   assert.match(html1,/^<div class="fcbar"><div class="fcbar-esq"><button[^>]*>Sair \(Esc\)<\/button><span class="pill">Bloco 1<\/span><\/div><button[^>]*>Encerrar bloco<\/button><\/div>/);
 });
+
+test('Hoje: incidência CBR com Q preenchido preserva proporção real sem achatamento +100',()=>{
+  const Q=[];
+  for(let i=0;i<50;i++)Q.push({id:'qc'+i,_a:'dig',cl:['Fígado','Benignas'],gab:'A',pr_prova:{test:['Provas CBR']}});
+  for(let i=0;i<2;i++)Q.push({id:'qr'+i,_a:'fis',cl:['Física','Artefatos'],gab:'A',pr_prova:{test:['Provas CBR']}});
+  const cards=[
+    ...Array.from({length:5},(_,i)=>({id:'alta-'+i,f:'Falta '+i,v:'V',chave:'dig|Fígado|Benignas',fi:['a.jpg']})),
+    ...Array.from({length:5},(_,i)=>({id:'rara-'+i,f:'Frara '+i,v:'V',chave:'fis|Física|Artefatos',fi:['b.jpg']}))
+  ];
+  const ctx=criaCtx({cards,agora:AGORA_BLOCO});
+  ctx.ev('Q='+JSON.stringify(Q));
+  const incAlta=ctx.fcHojeIncidencia(cards[0]);
+  const incRara=ctx.fcHojeIncidencia(cards[5]);
+  assert.ok(incAlta/incRara>=10,'incidência CBR deve manter proporção real (>=10x), obtido '+(incAlta/incRara).toFixed(2));
+});
+
+test('Hoje: teto por bloco (5/25) e teto diário (20/100) permitem tema frequente nos blocos 2-4',()=>{
+  const cards=[
+    ...Array.from({length:25},(_,i)=>({id:'t0-'+i,f:'T0 '+i,v:'V',tema:'Tema 0',incid:100,fi:['a.jpg']})),
+    ...Array.from({length:25},(_,i)=>({id:'t1-'+i,f:'T1 '+i,v:'V',tema:'Tema 1',incid:10,fi:['a.jpg']})),
+    ...Array.from({length:25},(_,i)=>({id:'t2-'+i,f:'T2 '+i,v:'V',tema:'Tema 2',incid:10,fi:['a.jpg']})),
+    ...Array.from({length:25},(_,i)=>({id:'t3-'+i,f:'T3 '+i,v:'V',tema:'Tema 3',incid:10,fi:['a.jpg']})),
+    ...Array.from({length:25},(_,i)=>({id:'t4-'+i,f:'T4 '+i,v:'V',tema:'Tema 4',incid:10,fi:['a.jpg']}))
+  ];
+  const ctx=criaCtx({cards,agora:AGORA_BLOCO});
+  let totalT0=0;
+  for(let b=1;b<=4;b++){
+    ctx.fcHojeStart(false);
+    const ids=[...ctx.ev('fq.ids')];
+    const nT0=ids.filter(id=>id.startsWith('t0-')).length;
+    assert.ok(nT0<=5,`bloco ${b}/4 respeita teto de 5/25 (teve ${nT0})`);
+    totalT0+=nT0;
+    for(let k=0;k<25;k++){ctx.ev('fq.shown=true');ctx.fcGrade(3)}
+  }
+  assert.ok(totalT0>5,`tema de alta incidência aparece além do bloco 1 (total ${totalT0}/20)`);
+  assert.ok(totalT0<=20,`tema respeita teto diário de 20/100 (teve ${totalT0})`);
+});
+
+test('Hoje: card marcado como não gostei é depriorizado e seleção interna favorece maior prioridade',()=>{
+  const cards=[
+    {id:'bom-1',f:'Bom 1',v:'<b>Dx</b><br>• <b>Diferenciais cobrados:</b><br>• A',tema:'Tema 0',incid:50,fi:['a.jpg']},
+    {id:'ruim-1',f:'Ruim 1',v:'Simples',tema:'Tema 0',incid:50,fi:['a.jpg']}
+  ];
+  const ctx=criaCtx({cards,fcAv:{'ruim-1':{id:'ruim-1',voto:-1,motivo:'ruim'}},agora:AGORA_BLOCO});
+  const pBom=ctx.fcHojePrioridade(cards[0],new Map());
+  const pRuim=ctx.fcHojePrioridade(cards[1],new Map());
+  assert.ok(pBom>pRuim*10,'card com voto -1 tem prioridade muito menor');
+});

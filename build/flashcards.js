@@ -249,7 +249,8 @@ function fcHojeIncidencia(c){
       if(M.isCbr(q))incBanco*=1.25;
     }
   }
-  if(incBanco>0)return 100+incBanco*100+(Number(m.incid)||0)*1e-6;
+  if(incBanco>0)return incBanco*1000+(Number(m.incid)||0)*1e-4;
+  if(M.n>0)return Math.min(5,(Number(m.incid)||0)/50)||0.25;
   return Number(m.incid)||0;
 }
 function fcNovosDisponiveis(bloco='',prioridade=[]){
@@ -328,7 +329,9 @@ function fcHojePrioridade(c,errMapa){
   const m=fcMeta(c),k=fcHojeTema(c);
   const err=(errMapa&&errMapa.get(k))??0.35;
   const bonus=fcDiscursivaBonus(m.chave);
-  return base*(0.5+1.5*err)*bonus;
+  const avPen=(typeof fcAv!=='undefined'&&fcAv[c.id]?.voto===-1)?0.05:1;
+  const compBonus=(fcTemImagem(c)&&/Diferenciais cobrados/i.test(String(c.v||'')))?1.15:1;
+  return base*(0.5+1.5*err)*bonus*avPen*compBonus;
 }
 function fcHojeBlocosDia(h=fcHojeData()){
   return (cfg.fcBlocos||[]).filter(b=>b&&b.hoje===h);
@@ -338,22 +341,35 @@ function fcHojeFila(tam=FC_BLOCO_TAM,extra=false){
   const alvo=extra?tam:Math.min(tam,faltamMeta);
   if(!alvo)return [];
   const h=fcHojeData(),nConc=fcHojeBlocosDia(h).filter(b=>b.fim).length;
-  const rnd=fcHojeAleatorio(h+':b'+(nConc+1)+':selecao'),grupos=new Map(),conta=new Map(),teto=Math.max(3,Math.ceil(alvo*.2));
+  const rnd=fcHojeAleatorio(h+':b'+(nConc+1)+':selecao'),grupos=new Map(),contaBloco=new Map(),contaDia=new Map();
+  const tetoBloco=Math.max(3,Math.ceil(alvo*.2)),tetoDia=Math.max(tetoBloco,Math.ceil(FC_HOJE_META*.2));
   const errMapa=fcErroPorTema();
-  feitos.forEach(id=>{const c=cardBy(id);if(c){const k=fcHojeTema(c);conta.set(k,(conta.get(k)||0)+1)}});
+  feitos.forEach(id=>{const c=cardBy(id);if(c){const k=fcHojeTema(c);contaDia.set(k,(contaDia.get(k)||0)+1)}});
   fcHojeNovos().forEach(c=>{
-    const k=fcHojeTema(c);if(!grupos.has(k))grupos.set(k,{k,com:[],sem:[],peso:0});
-    const g=grupos.get(k),s=fcHojePrioridade(c,errMapa);g[fcTemImagem(c)?'com':'sem'].push(c.id);g.peso=Math.max(g.peso,s);
+    const k=fcHojeTema(c);if(!grupos.has(k))grupos.set(k,{k,com:[],sem:[]});
+    const g=grupos.get(k),prio=fcHojePrioridade(c,errMapa);
+    g[fcTemImagem(c)?'com':'sem'].push({id:c.id,prio});
   });
-  const gs=[...grupos.values()].sort((a,b)=>a.k.localeCompare(b.k)),ids=[];
+  const ordItem=(a,b)=>(b.prio-a.prio)||String(a.id).localeCompare(String(b.id));
+  const gs=[...grupos.values()].sort((a,b)=>a.k.localeCompare(b.k));
+  gs.forEach(g=>{g.com.sort(ordItem);g.sem.sort(ordItem)});
+  const pesoTipo=(g,tipo)=>{const arr=g[tipo].slice(0,3);return arr.length?arr.reduce((s,x)=>s+x.prio,0)/arr.length:0};
+  const ids=[];
   while(ids.length<alvo){
     const disponiveis=gs.filter(g=>g.com.length||g.sem.length);if(!disponiveis.length)break;
-    let op=disponiveis.filter(g=>(conta.get(g.k)||0)<teto);
+    let op=disponiveis.filter(g=>(contaBloco.get(g.k)||0)<tetoBloco&&(extra||(contaDia.get(g.k)||0)<tetoDia));
+    if(!op.length)op=disponiveis.filter(g=>(contaBloco.get(g.k)||0)<tetoBloco);
     if(!op.length)op=disponiveis; // Só ultrapassa o teto depois de esgotar os demais temas.
     const imagem=op.some(g=>g.com.length),tipo=imagem?'com':'sem';op=op.filter(g=>g[tipo].length);
-    const total=op.reduce((s,g)=>s+g.peso,0);let alvoPeso=rnd()*(total||op.length),g=op[op.length-1];
-    for(const x of op){alvoPeso-=total?x.peso:1;if(alvoPeso<0){g=x;break}}
-    const j=Math.floor(rnd()*g[tipo].length);ids.push(g[tipo].splice(j,1)[0]);conta.set(g.k,(conta.get(g.k)||0)+1);
+    const pesos=op.map(g=>pesoTipo(g,tipo)),total=pesos.reduce((s,w)=>s+w,0);
+    let alvoPeso=rnd()*(total||op.length),g=op[op.length-1];
+    for(let i=0;i<op.length;i++){alvoPeso-=total?pesos[i]:1;if(alvoPeso<0){g=op[i];break}}
+    const arr=g[tipo],totItem=arr.reduce((s,x)=>s+x.prio,0);
+    let alvoItem=rnd()*(totItem||arr.length),j=arr.length-1;
+    for(let i=0;i<arr.length;i++){alvoItem-=totItem?arr[i].prio:1;if(alvoItem<0){j=i;break}}
+    ids.push(arr.splice(j,1)[0].id);
+    contaBloco.set(g.k,(contaBloco.get(g.k)||0)+1);
+    contaDia.set(g.k,(contaDia.get(g.k)||0)+1);
   }
   return fcHojeOrdem(ids,h+':b'+(nConc+1));
 }

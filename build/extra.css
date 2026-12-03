@@ -149,6 +149,7 @@ body.emquiz:is(.lay-ajustada,.lay-otimizado) .gal .galm{min-height:0}
 .of-pct{font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .of-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.14);pointer-events:none}
 .of-bar>i{display:block;height:100%;background:#4ade80;transition:width .2s ease}
+.fcf{font-size:1.06rem;line-height:1.48}
 .fcf:has(ul,.fc-dx,.fc-peg,.fc-sec){text-align:left;font-size:1.02rem;line-height:1.5;width:100%;max-width:none;margin:0}
 .fc-leg{margin-top:8px;font-size:.78rem;line-height:1.35;color:var(--mut);font-style:italic}
 .fc-dx{font-size:1.08rem;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid color-mix(in srgb,var(--bd) 65%,transparent);line-height:1.45}

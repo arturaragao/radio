@@ -38,14 +38,15 @@ test('Notion 1.43 no Chrome: conversor e importação com imagem persistida',{ti
     const dom=await call('DOM.getDocument'),q=await call('DOM.querySelector',{nodeId:dom.root.nodeId,selector:'.nt-notion-arquivo'});assert.ok(q.nodeId);await call('DOM.setFileInputFiles',{nodeId:q.nodeId,files:[arquivo]});
     await ate("document.querySelector('.nt-importa-status')?.textContent.includes('2 páginas criadas')");
     assert.match(await ev("document.querySelector('.nt-importa-status').textContent"),/1 imagens enviadas, 0 falhas/);assert.equal(await C.confirmado(),true);
-    const pags=await ev('ntPaginas()'),f=await ev('ntPastas().at(-1)');assert.equal(f.titulo,'Raiz fictícia');assert.equal(pags.filter(p=>p.pasta===f.id).length,2);
-    const primeira=pags.find(p=>p.titulo==='Raiz fictícia');assert.ok(primeira);assert.equal(await ev('NT.pagina'),primeira.id);
+    const pags=await ev('ntPaginas()'),pastas=await ev('ntPastas()');assert.equal(pastas.length,0);
+    const primeira=pags.find(p=>p.titulo==='Raiz fictícia'),filha=pags.find(p=>p.titulo==='Filha fictícia');assert.ok(primeira);assert.ok(filha);assert.equal(primeira.pasta,'');assert.equal(Boolean(primeira.oculta),false);assert.equal(filha.oculta,true);assert.equal(await ev('NT.pagina'),primeira.id);
+    assert.equal(await ev(`(()=>{const t=document.getElementById('nt_lat').textContent;return t.includes('Raiz fictícia')&&!t.includes('Filha fictícia')})()`),true);
     assert.deepEqual(await ev("[...NT.el.querySelectorAll('[data-type=details]')].map(e=>e.classList.contains('is-open'))"),[false,false,false]);
     await ate("NT.el.querySelector('img.nt-img')?.complete&&NT.el.querySelector('img.nt-img').naturalWidth===3");
     await click('.nt-importa-acoes button');
     // Retira cache da imagem: reload precisa buscá-la do servidor simulado, provando o PUT.
     await ev("caches.delete('bcbr-img')");await C.abre('notas');await ev(`ntPainelAbre('${primeira.id}')`);
-    await ate("NT.el.querySelector('img.nt-img')?.complete&&NT.el.querySelector('img.nt-img').naturalWidth===3");assert.equal(await ev(`ntPastas().find(p=>p.id==='${f.id}').titulo`),'Raiz fictícia');
+    await ate("NT.el.querySelector('img.nt-img')?.complete&&NT.el.querySelector('img.nt-img').naturalWidth===3");assert.equal(await ev(`ntPastas().length`),0);assert.equal(await ev(`ntPaginas().find(p=>p.id==='${filha.id}')?.oculta`),true);
     assert.equal(await ev("NT.ed.getJSON().content.filter(n=>n.type==='details').length"),2);
   });
   await t.test('HTML solto, falha de imagem, offline só texto, cancelamento e ZIP inválido sem importação parcial',async()=>{

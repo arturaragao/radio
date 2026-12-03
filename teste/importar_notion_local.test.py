@@ -37,4 +37,39 @@ with tempfile.TemporaryDirectory() as t:
     # atualizar existente é recusado com mensagem clara
     r3 = roda('--pagina', 'Velha'); assert r3.returncode != 0 and 'Atualizar do Notion' in r3.stderr, r3.stderr
     r4 = roda('--nova', 'X', '--pasta', 'Inexistente'); assert r4.returncode != 0 and 'não existe' in r4.stderr
+
+    # 1.77.1: subpágina linkada fica oculta, subpágina vazia não linkada é ignorada, e --atualizar completa imagem faltante sem duplicar
+    zp2 = os.path.join(t, 'r3.zip')
+    html_raiz = """<html><head><title>R3 Teste</title></head><body><article id="11111111222233334444555555555555" class="page"><div class="page-body">
+<p><a href="Sub/Sub%20Linkada%2066666666777788889999000000000000.html">Sub Linkada</a></p>
+<figure><img src="R3%20Teste/foto1.png"/></figure><figure><img src="R3%20Teste/foto2.png"/></figure></div></article></body></html>"""
+    html_sub = """<html><head><title>Sub Linkada</title></head><body><article id="66666666777788889999000000000000" class="page"><div class="page-body"><p>Conteudo sub</p></div></article></body></html>"""
+    html_vazia = """<html><head><title>Linha Vazia</title></head><body><article id="99999999888877776666555555555555" class="page"><div class="page-body"><p></p></div></article></body></html>"""
+    with zipfile.ZipFile(zp2, 'w') as z:
+        z.writestr('R3 Teste 11111111222233334444555555555555.html', html_raiz)
+        z.writestr('Sub/Sub Linkada 66666666777788889999000000000000.html', html_sub)
+        z.writestr('Linha Vazia 99999999888877776666555555555555.html', html_vazia)
+        z.writestr('R3 Teste/foto1.png', png((0, 255, 0, 255)))
+        # foto2.png propositalmente ausente na 1a importacao para gerar placeholder
+    r5 = subprocess.run([sys.executable, script, zp2, '--repo', repo, '--nova', 'R3 Teste', '--pasta', 'Aulas'], capture_output=True, text=True)
+    assert r5.returncode == 0, r5.stderr
+    res5 = json.loads(r5.stdout)
+    assert len(res5['paginas']) == 2 and res5['vazias_ignoradas'] == 1, res5
+    assert not res5['paginas'][0].get('oculta') and res5['paginas'][1].get('oculta') is True, res5
+    r3_id = res5['paginas'][0]['id']; sub_id = res5['paginas'][1]['id']
+    assert '[imagem não importada:' in open(f'{repo}/notas/paginas/{r3_id}.json', encoding='utf-8').read()
+
+    # Reexporta com foto2.png presente e usa --atualizar
+    with zipfile.ZipFile(zp2, 'w') as z:
+        z.writestr('R3 Teste 11111111222233334444555555555555.html', html_raiz)
+        z.writestr('Sub/Sub Linkada 66666666777788889999000000000000.html', html_sub)
+        z.writestr('R3 Teste/foto1.png', png((0, 255, 0, 255)))
+        z.writestr('R3 Teste/foto2.png', png((0, 0, 255, 255)))
+    r6 = subprocess.run([sys.executable, script, zp2, '--repo', repo, '--atualizar', r3_id], capture_output=True, text=True)
+    assert r6.returncode == 0, r6.stderr
+    res6 = json.loads(r6.stdout)
+    assert res6['atualizado_id'] == r3_id and res6['pasta'] == 'fx', res6
+    assert res6['imagens_reutilizadas'] == 1 and res6['imagens_novas'] == 1 and res6['falhas'] == 0, res6
+    assert res6['placeholders_nao_importados'] == 0 and res6['subpaginas_ocultas'] == 1, res6
+    assert res6['paginas'][1]['id'] == sub_id and res6['paginas'][1].get('oculta') is True, res6
     print(json.dumps({'tipos': tipos, 'resumo': res}, ensure_ascii=False)); print('OK')

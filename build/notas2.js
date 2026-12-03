@@ -1030,6 +1030,17 @@ async function ntNotionImporta(arquivo,alvo=''){
       for(const [k,v] of htmls){const r=ntNotionConverte(new TextDecoder().decode(v),k),p=ntPaginas().filter(p=>p.origem?.tipo==='notion-zip'&&(r.notionId?p.origem.notionId===r.notionId:p.origem.titulo===r.titulo));if(p.length===1)ids.set(k,p[0].id)}
     }
     let pags=htmls.map(([k,v])=>({...ntNotionConverte(new TextDecoder().decode(v),k,ids),id:ids.get(k),caminho:k}));
+    if(!alvo&&pags.length>1){
+      const jsons=new Map(pags.map(p=>[p.id,JSON.stringify(p.doc)]));
+      const prof=p=>p.caminho.split('/').length,minProf=Math.min(...pags.map(prof));
+      const refsDe=p=>{const s=jsons.get(p.id)||'';let n=0;for(const o of pags)if(o.id!==p.id&&s.includes(o.id))n++;return n};
+      pags.sort((a,b)=>(prof(a)===minProf?0:1)-(prof(b)===minProf?0:1)||refsDe(b)-refsDe(a)||(jsons.get(b.id).length-jsons.get(a.id).length)||prof(a)-prof(b)||a.caminho.localeCompare(b.caminho));
+      const raizId=pags[0].id,refs=new Set();
+      for(const p of pags){const s=jsons.get(p.id)||'';for(const o of pags)if(o.id!==p.id&&s.includes(o.id))refs.add(o.id)}
+      const txtDoc=n=>n?.text||(n?.content||[]).map(txtDoc).join('');
+      const vazia=p=>!p.imagens.length&&(p.doc.content?.length||0)<=1&&!txtDoc(p.doc).trim();
+      pags=pags.filter(p=>p.id===raizId||refs.has(p.id)||!vazia(p));
+    }
     if(alvo){
       const atual=pgAchar(alvo),id=atual.origem?.notionId,candidatas=pags.filter(p=>id?p.notionId===id:ntNorma(p.titulo)===ntNorma(atual.origem?.titulo||atual.titulo));
       let escolhida=candidatas.length===1?candidatas[0]:null;
@@ -1081,13 +1092,13 @@ async function ntNotionImporta(arquivo,alvo=''){
       }
     }
     checa();
-    const agora=ntAgora(),pasta=pags.length>1?{id:ntNovoId().replace(/^b/,'f'),titulo:pags[0].titulo,ordem:Math.max(0,...ntPastas().map(f=>+f.ordem||0))+10,criado:agora,atualizado:agora}:null;
+    const agora=ntAgora();
     // Validar tudo antes de gravar: sem página parcialmente importada por HTML/ZIP inválido.
     const schema=ntSchema();if(!schema)throw Error('Abra as Notas antes de importar.');
     for(const p of pags){const no=schema.nodeFromJSON(p.doc);no.check();p.doc=no.toJSON();p.origem={tipo:'notion-zip',titulo:p.titulo,importadoEm:agora,...(p.notionId?{notionId:p.notionId}:{}),imagens:p.hashes}}
     if(alvo){try{localStorage.removeItem(chaveRet)}catch(e){}const r=ntNotionRevisa(alvo,pags[0],{enviadas,falhas,simplificados,reutilizadas});ov.aoFechar=null;ntModalFecha(ov);return r}
-    const novas=pags.map((p,i)=>({id:p.id,titulo:p.titulo,origem:p.origem,pasta:pasta?.id||'',fixada:false,ordem:Math.max(0,...ntPaginas().map(p=>+p.ordem||0))+(i+1)*10,criado:agora,atualizado:agora,doc:{v:1,blocos:ntBlocos(p.doc,[],agora)}}));
-    if(!pgGrava([...ntPaginas(),...novas],pasta?[...ntPastas(),pasta]:undefined))throw Error('Sem espaço para salvar a importação neste aparelho.');
+    const novas=pags.map((p,i)=>({id:p.id,titulo:p.titulo,origem:p.origem,pasta:'',...(i>0?{oculta:true}:{}),fixada:false,ordem:Math.max(0,...ntPaginas().map(p=>+p.ordem||0))+(i+1)*10,criado:agora,atualizado:agora,doc:{v:1,blocos:ntBlocos(p.doc,[],agora)}}));
+    if(!pgGrava([...ntPaginas(),...novas]))throw Error('Sem espaço para salvar a importação neste aparelho.');
     try{localStorage.removeItem(chaveRet)}catch(e){}
     status.textContent=`${novas.length} páginas criadas; ${enviadas} imagens enviadas, ${falhas} falhas; ${simplificados} itens simplificados.`;
     acoes.replaceChildren();const fim=document.createElement('button');fim.type='button';fim.className='b';fim.textContent='Concluir';fim.onclick=()=>ntModalFecha(ov);acoes.appendChild(fim);ov.aoFechar=null;await ntPainelAbre(novas[0].id);

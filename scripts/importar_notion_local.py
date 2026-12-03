@@ -261,7 +261,47 @@ def blocos_de(doc, ag):
         vistos.add(i); out.append({'id': i, 'atualizado': ag, 'conteudo': n})
     return out
 
-def monta(args, repo):
+def _texto_doc(n):
+    if not isinstance(n, dict): return ''
+    return n.get('text', '') + ''.join(_texto_doc(c) for c in n.get('content') or [])
+
+def _vazia(p):
+    return not p['imagens'] and len(p['doc'].get('content') or []) <= 1 and not _texto_doc(p['doc']).strip()
+
+def _seleciona_e_filtra(pags):
+    if len(pags) <= 1:
+        return pags, 0
+    jsons = {p['id']: json.dumps(p['doc'], ensure_ascii=False) for p in pags}
+    min_prof = min(p['caminho'].count('/') for p in pags)
+    def refs_de(p):
+        s = jsons[p['id']]
+        return sum(1 for o in pags if o['id'] != p['id'] and o['id'] in s)
+    pags.sort(key=lambda p: (0 if p['caminho'].count('/') == min_prof else 1, -refs_de(p), -len(jsons[p['id']]), p['caminho'].count('/'), p['caminho']))
+    raiz_id = pags[0]['id']
+    refs = set()
+    for p in pags:
+        s = jsons[p['id']]
+        for o in pags:
+            if o['id'] != p['id'] and o['id'] in s:
+                refs.add(o['id'])
+    filtradas = [p for p in pags if p['id'] == raiz_id or p['id'] in refs or not _vazia(p)]
+    return filtradas, len(pags) - len(filtradas)
+
+def encontra_alvo(repo, alvo):
+    ind_path = os.path.join(repo, 'notas', 'indice.json')
+    indice = json.load(open(ind_path, encoding='utf-8')) if os.path.exists(ind_path) else []
+    exatos = [x for x in indice if x.get('id') == alvo]
+    if len(exatos) == 1:
+        return exatos[0], indice
+    norm = alvo.strip().lower()
+    por_titulo = [x for x in indice if (x.get('titulo') or '').strip().lower() == norm]
+    if len(por_titulo) == 1:
+        return por_titulo[0], indice
+    if len(por_titulo) > 1:
+        raise SystemExit('Mais de uma página com título "%s" (%s). Passe o ID.' % (alvo, ', '.join(x['id'] for x in por_titulo)))
+    raise SystemExit('Página "%s" não encontrada em notas/indice.json.' % alvo)
+
+def monta(args, repo, alvo_info=None, indice=None):
     fonte = Fonte(args.entrada)
     htmls = sorted([k for k in fonte.e if re.search(r'\.html?$', k, re.I)], key=lambda k: (k.count('/'), k))
     if not htmls: raise SystemExit('Nenhuma página HTML encontrada no arquivo.')
@@ -269,6 +309,36 @@ def monta(args, repo):
     pags = []
     for k in htmls:
         r = converte(fonte.ler(k).decode('utf-8', 'replace'), k, ids); r['id'] = ids[k]; r['caminho'] = k; pags.append(r)
+    pags, vazias_ign = _seleciona_e_filtra(pags)
+    if alvo_info:
+        alvo_id = alvo_info['id']
+        alvo_pasta = alvo_info.get('pasta') or ''
+        novos_ids = {pags[0]['caminho']: alvo_id}
+        por_nid = {}
+        por_tit = {}
+        for x in (indice or []):
+            if x['id'] == alvo_id: continue
+            nid = (x.get('origem') or {}).get('notionId')
+            if nid: por_nid.setdefault(nid, []).append(x['id'])
+            if (x.get('pasta') or '') == alvo_pasta:
+                por_tit.setdefault((x.get('titulo') or '').strip().lower(), []).append(x['id'])
+        usados = {alvo_id}
+        for p in pags[1:]:
+            cand = None
+            if p['notionId'] and len(por_nid.get(p['notionId'], [])) == 1 and por_nid[p['notionId']][0] not in usados:
+                cand = por_nid[p['notionId']][0]
+            elif not p['notionId']:
+                t_cands = [i for i in por_tit.get(p['titulo'].strip().lower(), []) if i not in usados]
+                if len(t_cands) == 1: cand = t_cands[0]
+            novos_ids[p['caminho']] = cand or novo_id('p')
+            usados.add(novos_ids[p['caminho']])
+        ids_final = {k: novos_ids.get(k, ids[k]) for k in htmls}
+        pags_recon = []
+        for p in pags:
+            k = p['caminho']
+            r = converte(fonte.ler(k).decode('utf-8', 'replace'), k, ids_final)
+            r['id'] = ids_final[k]; r['caminho'] = k; pags_recon.append(r)
+        pags = pags_recon
     cache = hashes_existentes(repo); novas_imgs = {}; env = reu = fal = 0
     for p in pags:
         p['hashes'] = {}
@@ -282,7 +352,7 @@ def monta(args, repo):
                 nome = 'nota-' + novo_id('x') + '.jpg'; src = './img/' + nome; novas_imgs[nome] = jpg; cache[h] = src; env += 1
             else: reu += 1
             p['hashes'][h] = src; img['no'].clear(); img['no'].update({'type': 'image', 'attrs': {'src': src}})
-    return pags, novas_imgs, {'imagens_novas': env, 'reutilizadas': reu, 'falhas': fal, 'simplificados': sum(p['simplificados'] for p in pags)}
+    return pags, novas_imgs, {'imagens_novas': env, 'reutilizadas': reu, 'falhas': fal, 'simplificados': sum(p['simplificados'] for p in pags), 'vazias_ignoradas': vazias_ign}
 
 def pasta_id(repo, nome):
     f = os.path.join(repo, 'semana', 'plano.json')
@@ -292,42 +362,67 @@ def pasta_id(repo, nome):
         if p.get('titulo', '').strip().lower() == nome.strip().lower(): return p['id']
     raise SystemExit('Pasta "%s" não existe (existem: %s). Crie no app e rode de novo; aqui só uso pastas existentes.' % (nome, ', '.join(p['titulo'] for p in pastas)))
 
-def grava(repo, pags, imgs, pasta, titulo_forcado):
+def grava(repo, pags, imgs, pasta, titulo_forcado, atualizar_id=None):
     """Escreve imagens, páginas e mescla notas/indice.json relendo o arquivo (o app o altera a toda hora). Devolve resumo."""
     ag = agora(); os.makedirs(os.path.join(repo, 'imagens'), exist_ok=True); os.makedirs(os.path.join(repo, 'notas', 'paginas'), exist_ok=True)
     for nome, b in imgs.items():
         with open(os.path.join(repo, 'imagens', nome), 'wb') as f: f.write(b)
     ind_path = os.path.join(repo, 'notas', 'indice.json')
     indice = json.load(open(ind_path, encoding='utf-8')) if os.path.exists(ind_path) else []
+    por_id = {x['id']: x for x in indice}
     ordem = max([0] + [int(x.get('ordem') or 0) for x in indice])
     novos = []
+    blocos_antes = 0
     for i, p in enumerate(pags):
         origem = {'tipo': 'notion-zip', 'titulo': p['titulo'], 'importadoEm': ag, **({'notionId': p['notionId']} if p['notionId'] else {}), 'imagens': p['hashes']}
-        titulo = (titulo_forcado if titulo_forcado and i == 0 else p['titulo'])
-        pg = {'id': p['id'], 'titulo': titulo, 'origem': origem, 'pasta': pasta, 'fixada': False, 'ordem': ordem + (i + 1) * 10,
-              'criado': ag, 'atualizado': ag, 'doc': {'v': 1, 'blocos': blocos_de(p['doc'], ag)}, 'aparelhoId': 'importador-local'}
+        oculta = i > 0
+        arq_pg = os.path.join(repo, 'notas', 'paginas', p['id'] + '.json')
+        antiga = None
+        if atualizar_id and os.path.exists(arq_pg):
+            try: antiga = json.load(open(arq_pg, encoding='utf-8'))
+            except Exception: antiga = None
+        if i == 0 and atualizar_id:
+            blocos_antes = len((antiga or {}).get('doc', {}).get('blocos') or [])
+            titulo = (antiga or {}).get('titulo') or por_id.get(p['id'], {}).get('titulo') or p['titulo']
+        else:
+            titulo = (titulo_forcado if titulo_forcado and i == 0 else p['titulo'])
+        pg_pasta = ((antiga or {}).get('pasta') if atualizar_id else None)
+        if pg_pasta is None:
+            pg_pasta = por_id.get(p['id'], {}).get('pasta', pasta) if atualizar_id else pasta
+        pg_ordem = ((antiga or {}).get('ordem') if antiga else por_id.get(p['id'], {}).get('ordem')) if atualizar_id else None
+        if pg_ordem is None:
+            ordem += 10; pg_ordem = ordem
+        pg_fixada = bool((antiga or {}).get('fixada') or por_id.get(p['id'], {}).get('fixada')) if atualizar_id else False
+        pg_criado = (antiga or {}).get('criado') or ag
+        pg = {'id': p['id'], 'titulo': titulo, 'origem': origem, 'pasta': pg_pasta, 'fixada': pg_fixada, 'ordem': pg_ordem,
+              'criado': pg_criado, 'atualizado': ag, 'doc': {'v': 1, 'blocos': blocos_de(p['doc'], ag)}, 'aparelhoId': 'importador-local'}
+        if oculta: pg['oculta'] = True
         b = dump(pg)
-        with open(os.path.join(repo, 'notas', 'paginas', p['id'] + '.json'), 'wb') as f: f.write(b)
-        novos.append({'id': pg['id'], 'titulo': titulo, 'pasta': pasta, 'ordem': pg['ordem'], 'atualizado': ag, 'sha': blob_sha(b), 'origem': origem})
+        with open(arq_pg, 'wb') as f: f.write(b)
+        ent = {'id': pg['id'], 'titulo': titulo, 'pasta': pg_pasta, 'ordem': pg_ordem, 'atualizado': ag, 'sha': blob_sha(b), 'origem': origem}
+        if pg_fixada: ent['fixada'] = True
+        if oculta: ent['oculta'] = True
+        novos.append(ent)
     ids = {n['id'] for n in novos}
     with open(ind_path, 'wb') as f: f.write(dump([x for x in indice if x['id'] not in ids] + novos))
-    return novos
+    return novos, blocos_antes
 
 def git(repo, *a, ok=False):
     r = subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True)
     if r.returncode and not ok: raise RuntimeError('git %s: %s' % (' '.join(a), (r.stderr or r.stdout).strip()))
     return r
 
-def publica(repo, args, pags, imgs, pasta):
+def publica(repo, args, pags, imgs, pasta, atualizar_id=None):
     """Laço pull --rebase / push (o app commita no mesmo repo a cada poucos segundos): refaz o índice a cada tentativa."""
     git(repo, 'pull', '--rebase', '--autostash')
-    msg = 'notas: importar do Notion (local) — ' + ', '.join(p['titulo'] for p in pags)[:120]
+    acao = 'atualizar' if atualizar_id else 'importar'
+    msg = f'notas: {acao} do Notion (local) — ' + ', '.join(p['titulo'] for p in pags)[:120]
     ult = ''
     for t in range(25):
-        novos = grava(repo, pags, imgs, pasta, args.nova)
+        novos, blocos_antes = grava(repo, pags, imgs, pasta, args.nova, atualizar_id=atualizar_id)
         git(repo, 'add', 'notas', 'imagens'); git(repo, 'commit', '-m', msg)
         r = git(repo, 'push', 'origin', 'HEAD:main', ok=True)
-        if r.returncode == 0: return novos, t + 1
+        if r.returncode == 0: return novos, blocos_antes, t + 1
         ult = r.stderr.strip()
         git(repo, 'reset', '--mixed', 'HEAD~1'); git(repo, 'checkout', '--', 'notas/indice.json')   # solta só o nosso commit e o índice velho
         if git(repo, 'pull', '--rebase', '--autostash', ok=True).returncode: git(repo, 'rebase', '--abort', ok=True)
@@ -340,6 +435,7 @@ def main():
     g = ap.add_mutually_exclusive_group()
     g.add_argument('--pagina', metavar='TITULO', help='(recusado) atualizar página existente: use o app')
     g.add_argument('--nova', metavar='TITULO', help='cria página(s) nova(s); o título dado vale para a primeira página do export')
+    g.add_argument('--atualizar', metavar='ID_OU_TITULO', help='atualiza página existente in-place sem duplicar e preservando pasta/ordem')
     ap.add_argument('--pasta', help='nome de uma pasta que já existe nas Notas')
     ap.add_argument('--repo', default=REPO_PADRAO, help='clone do repo privado de dados (padrão: ~/banco-cbr-app)')
     ap.add_argument('--publicar', action='store_true', help='commit + push (sem isto só grava os arquivos)')
@@ -349,11 +445,29 @@ def main():
                          'Use no app: Notas > página > Atualizar do Notion (ou importe como --nova).')
     repo = os.path.abspath(args.repo)
     if not os.path.isdir(os.path.join(repo, 'notas')): raise SystemExit('Repo de dados não encontrado em ' + repo)
+    alvo_info = indice = None
     pasta = pasta_id(repo, args.pasta) if args.pasta else ''
-    pags, imgs, res = monta(args, repo)
-    if args.publicar: novos, tent = publica(repo, args, pags, imgs, pasta); res['push_tentativas'] = tent
-    else: novos = grava(repo, pags, imgs, pasta, args.nova)
-    res.update(paginas=[{'id': n['id'], 'titulo': n['titulo'], 'sha': n['sha']} for n in novos], publicado=args.publicar)
+    if args.atualizar:
+        alvo_info, indice = encontra_alvo(repo, args.atualizar)
+        pasta = alvo_info.get('pasta') or ''
+    pags, imgs, res = monta(args, repo, alvo_info=alvo_info, indice=indice)
+    atualizar_id = alvo_info['id'] if alvo_info else None
+    if args.publicar: novos, blocos_antes, tent = publica(repo, args, pags, imgs, pasta, atualizar_id=atualizar_id); res['push_tentativas'] = tent
+    else: novos, blocos_antes = grava(repo, pags, imgs, pasta, args.nova, atualizar_id=atualizar_id)
+    alvo_raw = open(os.path.join(repo, 'notas', 'paginas', novos[0]['id'] + '.json'), encoding='utf-8').read()
+    placeholders = alvo_raw.count('imagem não importada')
+    res.update(paginas=[{'id': n['id'], 'titulo': n['titulo'], 'sha': n['sha'], **({'oculta': True} if n.get('oculta') else {})} for n in novos], publicado=args.publicar)
+    if atualizar_id:
+        res.update(
+            atualizado_id=atualizar_id,
+            titulo=novos[0]['titulo'],
+            pasta=novos[0]['pasta'],
+            imagens_reutilizadas=res['reutilizadas'],
+            placeholders_nao_importados=placeholders,
+            blocos_antes=blocos_antes,
+            blocos_depois=len(json.loads(alvo_raw)['doc']['blocos']),
+            subpaginas_ocultas=max(0, len(novos) - 1),
+        )
     print(json.dumps(res, ensure_ascii=False, indent=1))
 
 if __name__ == '__main__':

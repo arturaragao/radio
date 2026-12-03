@@ -942,12 +942,21 @@ function zoom(u,lista,idx){const q=sess&&tela==='quiz'?cur():null,fc=tela==='fcs
     if(!zl.includes(u))zl=[u];zi=zl.indexOf(u);
   }
   $('#zimg').src=zl[zi];$('#zoom').hidden=false;zUi();zFit()}
+function zCapPos(){
+  const el=$('#zcap'),img=$('#zimg'),st=$('#zst');
+  if(!el||el.hidden||!img||!st)return;
+  const ir=img.getBoundingClientRect(),sr=st.getBoundingClientRect();
+  if(!ir.height||!sr.height)return;
+  const imgBot=ir.bottom??(ir.top+ir.height),capH=el.offsetHeight||44;
+  const topIdeal=imgBot-sr.top+10,topMax=Math.max(8,sr.height-capH-8);
+  el.style.top=Math.max(8,Math.min(topIdeal,topMax))+'px';
+}
 function zUi(){
   $('#zinfo').textContent=zl.length>1?`${zi+1}/${zl.length}`:'';
   document.querySelectorAll('#zoom .znav').forEach(b=>b.hidden=zl.length<2);
-  const cap=zc[zi]||'',el=$('#zcap');if(el){el.textContent=cap;el.hidden=!cap}
+  const cap=zc[zi]||'',el=$('#zcap');if(el){el.textContent=cap;el.hidden=!cap;if(cap){zCapPos();if(typeof requestAnimationFrame==='function')requestAnimationFrame(zCapPos)}}
 }
-function zApply(){$('#zimg').style.transform=`translate(${zx}px,${zy}px) scale(${zs})`}
+function zApply(){$('#zimg').style.transform=`translate(${zx}px,${zy}px) scale(${zs})`;zCapPos()}
 function zFit(){zs=1;zx=0;zy=0;zApply()}
 function zClose(){$('#zoom').hidden=true}
 function zStep(d){if(zl.length<2)return;zi=(zi+d+zl.length)%zl.length;$('#zimg').src=zl[zi];zUi();zFit()}
@@ -955,12 +964,14 @@ function zScale(f,px,py){const r=$('#zst').getBoundingClientRect();px??=0;py??=0
 (function(){const st=$('#zst');
   const rel=e=>{const r=st.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]};
   st.addEventListener('wheel',e=>{e.preventDefault();const [x,y]=rel(e);zScale(e.deltaY<0?1.18:1/1.18,x,y)},{passive:false});
-  st.addEventListener('pointerdown',e=>{if(e.target.closest('.znav'))return;st.setPointerCapture(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);zmoved=false;zdist=0});
+  st.addEventListener('pointerdown',e=>{if(e.target.closest('.znav,#zcap'))return;st.setPointerCapture(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);zmoved=false;zdist=0});
   st.addEventListener('pointermove',e=>{if(!zp.has(e.pointerId))return;const o=zp.get(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);
     if(zp.size===1){const dx=e.clientX-o[0],dy=e.clientY-o[1];if(Math.abs(dx)+Math.abs(dy)>1)zmoved=true;zx+=dx;zy+=dy;zApply()}
     else if(zp.size===2){const [a,b]=[...zp.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);zmoved=true;if(zdist){const [x,y]=rel({clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2});zScale(d/zdist,x,y)}zdist=d}});
   const up=e=>{zp.delete(e.pointerId);zdist=0};st.addEventListener('pointerup',e=>{if(!zmoved&&e.target===st)zClose();up(e)});st.addEventListener('pointercancel',up);
   st.addEventListener('dblclick',e=>{const [x,y]=rel(e);if(zs>1.05)zFit();else zScale(2.6,x,y)});
+  $('#zimg').addEventListener('load',zCapPos);
+  window.addEventListener('resize',zCapPos);
 })();
 document.addEventListener('keydown',e=>{
   if(capKey){capturaTecla(e);return}

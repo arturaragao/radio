@@ -48,8 +48,13 @@ test('zoom(u, lista, idx) atualiza #zcap e navega com zStep', () => {
     fq: null,
     imgSrc: (x) => x,
   };
-  const runner = new Function('ctx', `with (ctx) { ${fnMatch[0]} return { zoom, zStep, zClose }; }`);
+  const runner = new Function('ctx', `with (ctx) { ${fnMatch[0]} return { zoom, zStep, zClose, zCapPos }; }`);
   const api = runner(ctx);
+
+  // Simula imagem centralizada em #zst (height 600, img bottom=400)
+  els.get('#zst').getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600, bottom: 600 });
+  els.get('#zimg').getBoundingClientRect = () => ({ left: 100, top: 100, width: 600, height: 300, bottom: 400 });
+  els.get('#zcap').offsetHeight = 40;
 
   api.zoom('./img/a.jpg', [
     { src: './img/a.jpg', desc: 'Descrição A' },
@@ -60,7 +65,13 @@ test('zoom(u, lista, idx) atualiza #zcap e navega com zStep', () => {
   assert.equal(els.get('#zimg').src, './img/a.jpg');
   assert.equal(els.get('#zcap').textContent, 'Descrição A');
   assert.equal(els.get('#zcap').hidden, false);
+  assert.equal(els.get('#zcap').style.top, '410px');
   assert.equal(navBtns[0].hidden, false);
+
+  // Simula zoom maior que o stage (img bottom=750 -> limita a sr.height - capH - 8 = 552)
+  els.get('#zimg').getBoundingClientRect = () => ({ left: 0, top: -50, width: 800, height: 800, bottom: 750 });
+  api.zCapPos();
+  assert.equal(els.get('#zcap').style.top, '552px');
 
   api.zStep(1);
   assert.equal(els.get('#zimg').src, './img/b.jpg');

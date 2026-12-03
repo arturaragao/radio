@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.81.2 — 03/12/2026
+
+- zoom 1.81.2: legenda posicionada logo abaixo da imagem e adaptada ao zoom
+
 ### 1.81.1 — 03/12/2026
 
 - notas 1.81.1: titulo em varias linhas sem sobrepor Aparece em e scroll extra no fim da pagina

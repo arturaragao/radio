@@ -1,4 +1,4 @@
-// Banco CBR app 1.77.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.78.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3854,7 +3854,7 @@ function ntExtensoes(c){
     E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(),ntPaginaLink(),
     E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode,
     E.Placeholder.configure({placeholder:({node})=>node.type.name==='detailsSummary'?'Toggle':node.type.name==='heading'?'Título':"Digite '/' para ver os comandos"}),
-    ntIds(),ntRecuoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),
+    ntIds(),ntRecuoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),
     TT.Extension.create({name:'envioImagem',addProseMirrorPlugins(){return [ntPluginEnvio()]}}),ntColaCursorExt()];
 }
 // Separa os blocos que o editor aceita dos inválidos (plano corrompido): um bloco ruim não derruba a aba nem apaga as outras notas.
@@ -3889,7 +3889,8 @@ function ntEditor(c,blocos,aoMudar){
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
       handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
-      handleDOMEvents:{copy:(v,e)=>ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false),cut:(v,e)=>ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true),
+      handleDOMEvents:{click:(v,e)=>{const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else if(c===NP)ntPeekAbre(b.p,[...NP.pilha,NP.pagina]);else ntPeekAbre(b.p);return true},   // 1.78: link para bloco (?pagina=…&bloco=…) abre dentro do app; Ctrl/Shift/meio = nova aba
+        copy:(v,e)=>ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false),cut:(v,e)=>ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true),
         dblclick:(v,e)=>{   // 1.56: duplo clique na imagem abre o visualizador das questões (zoom, arrastar, Esc)
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
           e.preventDefault();zoom(img.currentSrc||img.src);return true}},
@@ -3991,7 +3992,7 @@ async function ntMonta(){
   if(NT.prel)return;
   if(NT.laudos){ntLaudosMonta();return}
   if(!window.TT)return;
-  if(!NT.pagina){let id=NTA;try{id||=localStorage.getItem('bcbr_ultima_pagina')}catch(e){}await ntPainelAbre(id||'notas');return}
+  if(!NT.pagina){let id=NTA;try{id||=localStorage.getItem('bcbr_ultima_pagina')}catch(e){}await ntPainelAbre(id||'notas',id===NTA?NTB:'');return}
   const raiz=document.getElementById('nt_raiz');if(!raiz)return;
   if(NT.carregando){raiz.textContent='Carregando página…';return}
   if(NT.erro){raiz.textContent=NT.erro;return}
@@ -4030,7 +4031,7 @@ function vNotas(){
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====
 // Bloco-link para uma página (comando "/Página"): clicar abre o painel. Apagar o bloco NÃO apaga a página.
-function ntPlinkTexto(el){const p=pgAchar(el.dataset.pagina);el.classList.toggle('sem',!p);el.textContent='📄 '+(p?(p.titulo||'Sem título'):'Página excluída')}
+function ntPlinkTexto(el){const p=pgAchar(el.dataset.pagina);el.classList.toggle('sem',!p);el.textContent=(p?(p.titulo||'Sem título'):'Página excluída')}
 const ntPaginaLinks=()=>{for(const c of [NT,NP])c?.el?.querySelectorAll('.nt-plink').forEach(ntPlinkTexto)};   // (pelo editor, não pelo document: a aba é redesenhada e o editor fica solto por instantes)
 function ntPaginaLink(){
   return TT.Node.create({name:'paginaLink',group:'block',atom:true,selectable:true,
@@ -4210,7 +4211,7 @@ function ntPeekPinta(c){
   const prog=v.bons.length>NT_PROG_LIM,ini=prog?v.bons.slice(0,NT_PROG_LOTE):v.bons;
   c.shown=ini.slice();ntEditor(c,ini,()=>ntSalvaDoc(c));ntBarra(c);ntBarraPinta(c);
   if(prog)ntProgramaResto(c,v.bons.slice(NT_PROG_LOTE),ini.at(-1)?.id);
-  c.edEl.replaceChildren(c.el);c.slot.replaceChildren(c.barra);ntPaginaLinks();
+  c.edEl.replaceChildren(c.el);c.slot.replaceChildren(c.barra);ntPaginaLinks();ntPreCarrega(c);
 }
 function ntPeekTitulo(c){
   clearTimeout(c.tTimer);const el=c.tituloEl,p=c.paginaDados;if(!el||!p||p.titulo===el.value)return;
@@ -4238,7 +4239,7 @@ function ntPeekDesmonta(semHist){
 function ntPeekFecha(){ntPeekDesmonta(false)}
 window.addEventListener('popstate',()=>{if(ntPeekVoltou){ntPeekVoltou=false;return}if(NP&&NP.hist&&!history.state?.ntPeek)ntPeekDesmonta(true)});   // Voltar do celular fecha o painel
 // Toda página usa o mesmo editor e a área principal.
-async function ntPainelAbre(id){
+async function ntPainelAbre(id,bloco){
   if(id===NT_PREL){ntPrelAbre();return}
   if(id===NT_LAUDOS){ntLaudosAbre();return}
   if(!SM.d)return;ntLaudosDesmonta();NT.laudos=false;NT.prel=false;ntAntes();const visita=(NT.visita||0)+1;NT.visita=visita;
@@ -4258,7 +4259,7 @@ async function ntPainelAbre(id){
       NT.paginaDados=doCache;NT.carregando=false;document.title=doCache.titulo||'Sem título';
       try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
       if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(id));
-      render();await ntMonta();
+      render();await ntMonta();if(bloco)ntVaiBloco(NT,bloco);ntPreCarrega(NT);
       (async()=>{try{await smCarga;await SyncNotas.listarPaginas();if(NT.visita!==visita||NT.pagina!==id)return;await ntSincroniza()}catch(e){}})();
       return;
     }
@@ -4279,10 +4280,42 @@ async function ntPainelAbre(id){
     try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
     if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(id));
   }catch(e){if(NT.visita===visita)NT.erro=e.message}
-  finally{if(NT.visita===visita&&NT.carregando){NT.carregando=false;render();await ntMonta()}}
+  finally{if(NT.visita===visita&&NT.carregando){NT.carregando=false;render();await ntMonta();if(bloco)ntVaiBloco(NT,bloco);ntPreCarrega(NT)}}
 }
 const NTA=(()=>{try{const q=new URLSearchParams(location.search);return q.get('pagina')||(q.get('aba')==='notas'?'notas':'')}catch(e){return ''}})();
+const NTB=(()=>{try{return new URLSearchParams(location.search).get('bloco')||''}catch(e){return ''}})();
 const ntAbaUrl=id=>new URL('./?pagina='+encodeURIComponent(id),location.href).href;
+// 1.78: link interno de texto: ?pagina=<id> abre no painel flutuante; com &bloco=<id do bloco>: ?pagina=<id>&bloco=<id do bloco>. Abre a página (se preciso), abre os toggles ancestrais, rola e destaca ~1,5 s.
+function ntBlocoHref(h){try{const u=new URL(h,location.href);if(u.origin!==location.origin||u.pathname!==location.pathname)return null;const p=u.searchParams.get('pagina'),b=u.searchParams.get('bloco');return p?{p,b:b||''}:null}catch(e){return null}}
+function ntVaiBloco(c,bloco){
+  if(!c?.el||!bloco)return false;
+  c._progFlush?.();
+  const el=[...c.el.querySelectorAll('[data-id]')].find(e=>e.dataset.id===bloco);
+  if(!el)return false;
+  for(let d=el.closest('[data-type="details"]');d;d=d.parentElement?.closest('[data-type="details"]')){ntPoeAberto(d,true);if(d.dataset.id)ntAbertoSalva(d.dataset.id,true)}
+  el.scrollIntoView({block:'center'});
+  c.alvoId=bloco;const marca=()=>{try{c.ed?.view.dispatch(c.ed.state.tr.setMeta('ntAlvo',1))}catch(e){}};marca();   // (destaque por decoração: o ProseMirror apaga classe posta à mão)
+  clearTimeout(c._alvoT);c._alvoT=setTimeout(()=>{c.alvoId=null;marca()},1500);return true;
+}
+function ntAlvoExt(c){
+  const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view;
+  return TT.Extension.create({name:'alvoBloco',addProseMirrorPlugins(){return [new Plugin({props:{decorations(st){
+    if(!c.alvoId)return null;const ds=[];st.doc.descendants((n,pos)=>{if(n.attrs?.id===c.alvoId){ds.push(Decoration.node(pos,pos+n.nodeSize,{class:'nt-alvo'}));return false}});
+    return ds.length?DecorationSet.create(st.doc,ds):null}}})]}});
+}
+async function ntIrBloco(p,b){
+  if(NT.pagina===p&&!NT.carregando&&NT.ed&&!NT.prel&&!NT.laudos){if(NP)ntPeekFecha();if(!ntVaiBloco(NT,b))toast('Bloco não encontrado.');return}
+  if(NP)ntPeekDesmonta(true);
+  await ntPainelAbre(p,b);
+}
+// 1.78: em ociosidade, traz para a memória as páginas linkadas da página aberta (o clique no link monta o painel sem ler o disco).
+function ntPreCarrega(c){
+  if(!c?.el||!SyncNotas.abrirPaginaCache)return;
+  const roda=()=>{if(!c.el)return;const ids=new Set();c.el.querySelectorAll('.nt-plink[data-pagina]').forEach(e=>ids.add(e.dataset.pagina));
+    c.el.querySelectorAll('a[href]').forEach(a=>{const b=ntBlocoHref(a.getAttribute('href'));if(b)ids.add(b.p)});
+    ids.forEach(id=>{if(id&&id!==c.pagina)SyncNotas.abrirPaginaCache(id).catch(()=>{})})};
+  if(typeof requestIdleCallback==='function')requestIdleCallback(roda,{timeout:2000});else setTimeout(roda,300);
+}
 function ntAbaAbre(id){ntAntes();window.open(ntAbaUrl(id),'_blank','noopener')}
 function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntPainelAbre(id);return false}
 function ntAbaIni(){if(NTA)go('notas')}

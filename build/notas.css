@@ -192,9 +192,10 @@ main:has(.nt){max-width:min(1560px,100%)}
 .nt-pan-titulo::placeholder{color:var(--mut);opacity:.7}
 .nt-pan-ed .nt-pm{min-height:50vh}
 @media(max-width:700px){.nt-pan-c{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0}.nt-pan-corpo{padding:14px 12px 80px}.nt-pan-titulo{font-size:1.5rem;padding-left:26px}}
-.nt-plink{display:flex;align-items:center;gap:6px;margin:3px 0;padding:6px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);cursor:pointer;font-weight:600;user-select:none}
-.nt-plink:hover{background:var(--card2)}.nt-plink.sem{color:var(--mut);font-weight:400;font-style:italic}
-.nt-plink.ProseMirror-selectednode{outline:2px solid var(--pri);outline-offset:1px}
+.nt-plink{display:block;margin:0;padding:1px 2px;border:0;border-radius:3px;background:none;cursor:pointer;font-weight:400;line-height:1.6;color:var(--pri);user-select:none}
+.nt-plink:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}.nt-plink.sem{color:var(--mut);font-style:italic;cursor:default}.nt-plink.sem:hover{text-decoration:none}
+.nt-alvo{animation:nt-alvo 1.5s ease-out}@keyframes nt-alvo{0%,60%{background:color-mix(in srgb,var(--pri) 25%,transparent)}100%{background:transparent}}
+.nt-plink.ProseMirror-selectednode{outline:1px solid var(--pri);outline-offset:1px}
 body:has(.nt-pan,.nt-atalhos) #toast{z-index:1000}   /* o aviso aparece por cima dos painéis */
 /* painel de atalhos (Ctrl+/) */
 .nt-atalhos{position:fixed;inset:0;z-index:980;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.5)}

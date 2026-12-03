@@ -1,4 +1,4 @@
-// Banco CBR app 1.79.10 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.80.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3465,7 +3465,10 @@ async function ntInsereImagem(arquivo,pos,c=NT){
   await ntImgSalvaCache(nome,blob);
   if(!c.ed)return;
   ntImgMarcaEnvio(nome,true);
-  const st=c.ed.state,p=ntPontoImagem(st,posAlvo),tr=st.tr,no=st.schema.nodes.image.create({src:'./img/'+nome}),antes=tr.doc.resolve(p).nodeBefore;
+  const st=c.ed.state,p=ntPontoImagem(st,posAlvo),tr=st.tr;
+  const $p=st.doc.resolve(p);let emToggle=false;
+  for(let d=$p.depth;d>0;d--)if($p.node(d).type.name==='details'){emToggle=true;break}
+  const no=st.schema.nodes.image.create({src:'./img/'+nome,...(emToggle?{largura:100}:{})}),antes=tr.doc.resolve(p).nodeBefore;
   let posNo=p;
   if(antes?.type.name==='paragraph'&&!antes.content.size){posNo=p-antes.nodeSize;tr.replaceWith(posNo,p,no)}else tr.insert(p,no);
   try{tr.setSelection(TT.pm.state.NodeSelection.create(tr.doc,posNo))}catch(x){}   // 1.67: a imagem recém-anexada fica selecionada
@@ -3494,6 +3497,28 @@ function ntEscolheImagem(c=NT){
     i.addEventListener('change',ok);i.addEventListener('input',()=>{if(i.files[0])ok()})}
   i._c=c;i.click();
 }
+function ntImgsPagina(c){
+  const out=[],pilha=[],txt=n=>!n?'':n.type==='text'?(n.text||''):(n.content||[]).map(txt).join('');
+  const anda=n=>{
+    if(!n||typeof n!=='object')return;
+    if(n.type==='details'){
+      const sm=(n.content||[]).find(x=>x.type==='detailsSummary'),ct=(n.content||[]).find(x=>x.type==='detailsContent');
+      pilha.push(txt(sm).trim());
+      if(ct)anda(ct);
+      pilha.pop();
+      return;
+    }
+    if(n.type==='image'){
+      const nome=ntNomeImg(n.attrs?.src),src=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs?.src||'';
+      out.push({src,nome,desc:pilha.length?pilha[pilha.length-1]:''});
+      return;
+    }
+    for(const f of n.content||[])anda(f);
+  };
+  for(const b of ntLazyJson(c))anda(b.conteudo||b);
+  return out;
+}
+
 // Imagem: nó próprio (largura em %, arquivo vem do repositório privado via ./img/…, com o plano B do shim se o service worker falhar).
 function ntImagem(){
   return TT.ext.Image.extend({
@@ -4029,9 +4054,12 @@ function ntEditor(c,blocos,aoMudar){
       handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
       handleDOMEvents:{click:(v,e)=>{const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(b.p)}return true},   // 1.79.1: link para página abre como página normal (com Voltar/Avançar); Ctrl/Shift/meio = nova aba
         copy:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false)},cut:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true)},dragstart:()=>{ntLazySel(c);return false},
-        dblclick:(v,e)=>{   // 1.56: duplo clique na imagem abre o visualizador das questões (zoom, arrastar, Esc)
+        dblclick:(v,e)=>{   // 1.80: duplo clique na imagem abre o visualizador com todas as imagens da página e legenda do toggle
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
-          e.preventDefault();zoom(img.currentSrc||img.src);return true}},
+          e.preventDefault();
+          const lista=ntImgsPagina(c),nome=img.closest('.nt-img-wrap')?.dataset?.img||'';
+          const idx=lista.findIndex(x=>(nome&&x.nome===nome)||x.src===(img.currentSrc||img.src));
+          zoom(img.currentSrc||img.src,lista.length?lista:null,idx>=0?idx:0);return true}},
       handleDrop:(v,e,slice,moved)=>{
         const arq=!moved&&[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(!arq)return false;
         e.preventDefault();ntInsereImagem(arq,v.posAtCoords({left:e.clientX,top:e.clientY})?.pos,c);return true},
@@ -8273,14 +8301,25 @@ function vQuiz(){
   <button class="b s" onclick="qEdita('${q.id}')">✎ Editar questão</button></div></div>${painelNav()}</div>`;
 }
 function reclass(id,a){if(!a)return;over[id]=a;QID[id]._a=a;persist('_est');render()}
-let zl=[],zi=0,zs=1,zx=0,zy=0;const zp=new Map();let zmoved=false,zdist=0;
-function zoom(u){const q=sess&&tela==='quiz'?cur():null,fc=tela==='fcstudy'&&fq&&!fq.fim?cardBy(fq.ids[fq.i]):null;
+let zl=[],zc=[],zi=0,zs=1,zx=0,zy=0;const zp=new Map();let zmoved=false,zdist=0;
+function zoom(u,lista,idx){const q=sess&&tela==='quiz'?cur():null,fc=tela==='fcstudy'&&fq&&!fq.fim?cardBy(fq.ids[fq.i]):null;
   u=imgSrc(u);
-  zl=q?[...(q.imgs||[]),...(q.imgsCom||[])].map(imgSrc).filter(Boolean)
-    :fc?[...(fc.fi||[]),...(fq.shown?(fc.vi||[]):[])].map(x=>imgSrc(fcImgRef(x))).filter(Boolean)
-    :[u];
-  if(!zl.includes(u))zl=[u];zi=zl.indexOf(u);$('#zimg').src=zl[zi];$('#zoom').hidden=false;zUi();zFit()}
-function zUi(){$('#zinfo').textContent=zl.length>1?`${zi+1}/${zl.length}`:''}
+  if(Array.isArray(lista)&&lista.length){
+    zl=lista.map(x=>imgSrc(x.src));zc=lista.map(x=>x.desc||'');
+    zi=typeof idx==='number'&&idx>=0&&idx<zl.length?idx:Math.max(0,zl.indexOf(u));
+  }else{
+    zc=[];
+    zl=q?[...(q.imgs||[]),...(q.imgsCom||[])].map(imgSrc).filter(Boolean)
+      :fc?[...(fc.fi||[]),...(fq.shown?(fc.vi||[]):[])].map(x=>imgSrc(fcImgRef(x))).filter(Boolean)
+      :[u];
+    if(!zl.includes(u))zl=[u];zi=zl.indexOf(u);
+  }
+  $('#zimg').src=zl[zi];$('#zoom').hidden=false;zUi();zFit()}
+function zUi(){
+  $('#zinfo').textContent=zl.length>1?`${zi+1}/${zl.length}`:'';
+  document.querySelectorAll('#zoom .znav').forEach(b=>b.hidden=zl.length<2);
+  const cap=zc[zi]||'',el=$('#zcap');if(el){el.textContent=cap;el.hidden=!cap}
+}
 function zApply(){$('#zimg').style.transform=`translate(${zx}px,${zy}px) scale(${zs})`}
 function zFit(){zs=1;zx=0;zy=0;zApply()}
 function zClose(){$('#zoom').hidden=true}
@@ -8289,7 +8328,7 @@ function zScale(f,px,py){const r=$('#zst').getBoundingClientRect();px??=0;py??=0
 (function(){const st=$('#zst');
   const rel=e=>{const r=st.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]};
   st.addEventListener('wheel',e=>{e.preventDefault();const [x,y]=rel(e);zScale(e.deltaY<0?1.18:1/1.18,x,y)},{passive:false});
-  st.addEventListener('pointerdown',e=>{st.setPointerCapture(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);zmoved=false;zdist=0});
+  st.addEventListener('pointerdown',e=>{if(e.target.closest('.znav'))return;st.setPointerCapture(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);zmoved=false;zdist=0});
   st.addEventListener('pointermove',e=>{if(!zp.has(e.pointerId))return;const o=zp.get(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);
     if(zp.size===1){const dx=e.clientX-o[0],dy=e.clientY-o[1];if(Math.abs(dx)+Math.abs(dy)>1)zmoved=true;zx+=dx;zy+=dy;zApply()}
     else if(zp.size===2){const [a,b]=[...zp.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);zmoved=true;if(zdist){const [x,y]=rel({clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2});zScale(d/zdist,x,y)}zdist=d}});

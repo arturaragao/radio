@@ -928,14 +928,25 @@ function vQuiz(){
   <button class="b s" onclick="qEdita('${q.id}')">✎ Editar questão</button></div></div>${painelNav()}</div>`;
 }
 function reclass(id,a){if(!a)return;over[id]=a;QID[id]._a=a;persist('_est');render()}
-let zl=[],zi=0,zs=1,zx=0,zy=0;const zp=new Map();let zmoved=false,zdist=0;
-function zoom(u){const q=sess&&tela==='quiz'?cur():null,fc=tela==='fcstudy'&&fq&&!fq.fim?cardBy(fq.ids[fq.i]):null;
+let zl=[],zc=[],zi=0,zs=1,zx=0,zy=0;const zp=new Map();let zmoved=false,zdist=0;
+function zoom(u,lista,idx){const q=sess&&tela==='quiz'?cur():null,fc=tela==='fcstudy'&&fq&&!fq.fim?cardBy(fq.ids[fq.i]):null;
   u=imgSrc(u);
-  zl=q?[...(q.imgs||[]),...(q.imgsCom||[])].map(imgSrc).filter(Boolean)
-    :fc?[...(fc.fi||[]),...(fq.shown?(fc.vi||[]):[])].map(x=>imgSrc(fcImgRef(x))).filter(Boolean)
-    :[u];
-  if(!zl.includes(u))zl=[u];zi=zl.indexOf(u);$('#zimg').src=zl[zi];$('#zoom').hidden=false;zUi();zFit()}
-function zUi(){$('#zinfo').textContent=zl.length>1?`${zi+1}/${zl.length}`:''}
+  if(Array.isArray(lista)&&lista.length){
+    zl=lista.map(x=>imgSrc(x.src));zc=lista.map(x=>x.desc||'');
+    zi=typeof idx==='number'&&idx>=0&&idx<zl.length?idx:Math.max(0,zl.indexOf(u));
+  }else{
+    zc=[];
+    zl=q?[...(q.imgs||[]),...(q.imgsCom||[])].map(imgSrc).filter(Boolean)
+      :fc?[...(fc.fi||[]),...(fq.shown?(fc.vi||[]):[])].map(x=>imgSrc(fcImgRef(x))).filter(Boolean)
+      :[u];
+    if(!zl.includes(u))zl=[u];zi=zl.indexOf(u);
+  }
+  $('#zimg').src=zl[zi];$('#zoom').hidden=false;zUi();zFit()}
+function zUi(){
+  $('#zinfo').textContent=zl.length>1?`${zi+1}/${zl.length}`:'';
+  document.querySelectorAll('#zoom .znav').forEach(b=>b.hidden=zl.length<2);
+  const cap=zc[zi]||'',el=$('#zcap');if(el){el.textContent=cap;el.hidden=!cap}
+}
 function zApply(){$('#zimg').style.transform=`translate(${zx}px,${zy}px) scale(${zs})`}
 function zFit(){zs=1;zx=0;zy=0;zApply()}
 function zClose(){$('#zoom').hidden=true}
@@ -944,7 +955,7 @@ function zScale(f,px,py){const r=$('#zst').getBoundingClientRect();px??=0;py??=0
 (function(){const st=$('#zst');
   const rel=e=>{const r=st.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]};
   st.addEventListener('wheel',e=>{e.preventDefault();const [x,y]=rel(e);zScale(e.deltaY<0?1.18:1/1.18,x,y)},{passive:false});
-  st.addEventListener('pointerdown',e=>{st.setPointerCapture(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);zmoved=false;zdist=0});
+  st.addEventListener('pointerdown',e=>{if(e.target.closest('.znav'))return;st.setPointerCapture(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);zmoved=false;zdist=0});
   st.addEventListener('pointermove',e=>{if(!zp.has(e.pointerId))return;const o=zp.get(e.pointerId);zp.set(e.pointerId,[e.clientX,e.clientY]);
     if(zp.size===1){const dx=e.clientX-o[0],dy=e.clientY-o[1];if(Math.abs(dx)+Math.abs(dy)>1)zmoved=true;zx+=dx;zy+=dy;zApply()}
     else if(zp.size===2){const [a,b]=[...zp.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);zmoved=true;if(zdist){const [x,y]=rel({clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2});zScale(d/zdist,x,y)}zdist=d}});

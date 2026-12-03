@@ -707,7 +707,10 @@ async function ntInsereImagem(arquivo,pos,c=NT){
   await ntImgSalvaCache(nome,blob);
   if(!c.ed)return;
   ntImgMarcaEnvio(nome,true);
-  const st=c.ed.state,p=ntPontoImagem(st,posAlvo),tr=st.tr,no=st.schema.nodes.image.create({src:'./img/'+nome}),antes=tr.doc.resolve(p).nodeBefore;
+  const st=c.ed.state,p=ntPontoImagem(st,posAlvo),tr=st.tr;
+  const $p=st.doc.resolve(p);let emToggle=false;
+  for(let d=$p.depth;d>0;d--)if($p.node(d).type.name==='details'){emToggle=true;break}
+  const no=st.schema.nodes.image.create({src:'./img/'+nome,...(emToggle?{largura:100}:{})}),antes=tr.doc.resolve(p).nodeBefore;
   let posNo=p;
   if(antes?.type.name==='paragraph'&&!antes.content.size){posNo=p-antes.nodeSize;tr.replaceWith(posNo,p,no)}else tr.insert(p,no);
   try{tr.setSelection(TT.pm.state.NodeSelection.create(tr.doc,posNo))}catch(x){}   // 1.67: a imagem recém-anexada fica selecionada
@@ -736,6 +739,28 @@ function ntEscolheImagem(c=NT){
     i.addEventListener('change',ok);i.addEventListener('input',()=>{if(i.files[0])ok()})}
   i._c=c;i.click();
 }
+function ntImgsPagina(c){
+  const out=[],pilha=[],txt=n=>!n?'':n.type==='text'?(n.text||''):(n.content||[]).map(txt).join('');
+  const anda=n=>{
+    if(!n||typeof n!=='object')return;
+    if(n.type==='details'){
+      const sm=(n.content||[]).find(x=>x.type==='detailsSummary'),ct=(n.content||[]).find(x=>x.type==='detailsContent');
+      pilha.push(txt(sm).trim());
+      if(ct)anda(ct);
+      pilha.pop();
+      return;
+    }
+    if(n.type==='image'){
+      const nome=ntNomeImg(n.attrs?.src),src=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs?.src||'';
+      out.push({src,nome,desc:pilha.length?pilha[pilha.length-1]:''});
+      return;
+    }
+    for(const f of n.content||[])anda(f);
+  };
+  for(const b of ntLazyJson(c))anda(b.conteudo||b);
+  return out;
+}
+
 // Imagem: nó próprio (largura em %, arquivo vem do repositório privado via ./img/…, com o plano B do shim se o service worker falhar).
 function ntImagem(){
   return TT.ext.Image.extend({
@@ -1271,9 +1296,12 @@ function ntEditor(c,blocos,aoMudar){
       handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
       handleDOMEvents:{click:(v,e)=>{const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(b.p)}return true},   // 1.79.1: link para página abre como página normal (com Voltar/Avançar); Ctrl/Shift/meio = nova aba
         copy:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false)},cut:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true)},dragstart:()=>{ntLazySel(c);return false},
-        dblclick:(v,e)=>{   // 1.56: duplo clique na imagem abre o visualizador das questões (zoom, arrastar, Esc)
+        dblclick:(v,e)=>{   // 1.80: duplo clique na imagem abre o visualizador com todas as imagens da página e legenda do toggle
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
-          e.preventDefault();zoom(img.currentSrc||img.src);return true}},
+          e.preventDefault();
+          const lista=ntImgsPagina(c),nome=img.closest('.nt-img-wrap')?.dataset?.img||'';
+          const idx=lista.findIndex(x=>(nome&&x.nome===nome)||x.src===(img.currentSrc||img.src));
+          zoom(img.currentSrc||img.src,lista.length?lista:null,idx>=0?idx:0);return true}},
       handleDrop:(v,e,slice,moved)=>{
         const arq=!moved&&[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(!arq)return false;
         e.preventDefault();ntInsereImagem(arq,v.posAtCoords({left:e.clientX,top:e.clientY})?.pos,c);return true},

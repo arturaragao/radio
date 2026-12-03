@@ -1,0 +1,73 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const raiz = path.resolve(__dirname, '..');
+const appJs = fs.readFileSync(path.join(raiz, 'app.js'), 'utf8');
+const indexHtml = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+const notasJs = fs.readFileSync(path.join(raiz, 'build', 'notas.js'), 'utf8');
+
+test('index.html e app.js têm legenda (#zcap) e setas laterais (.znav) no #zoom', () => {
+  assert.match(indexHtml, /id="zcap"/);
+  assert.match(indexHtml, /class="znav zprev"/);
+  assert.match(indexHtml, /class="znav znext"/);
+  assert.match(notasJs, /function ntImgsPagina/);
+  assert.match(notasJs, /emToggle\?\{largura:100\}:\{\}/);
+});
+
+test('zoom(u, lista, idx) atualiza #zcap e navega com zStep', () => {
+  const els = new Map();
+  const makeEl = (id) => ({
+    id,
+    hidden: true,
+    src: '',
+    textContent: '',
+    style: {},
+    addEventListener() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+    setPointerCapture() {},
+    closest: () => null,
+  });
+  for (const id of ['#zoom', '#zimg', '#zinfo', '#zcap', '#zst']) els.set(id, makeEl(id));
+  const navBtns = [{ hidden: true }, { hidden: true }];
+
+  const doc = {
+    querySelector: (s) => els.get(s) || null,
+    querySelectorAll: (s) => (s === '#zoom .znav' ? navBtns : []),
+    addEventListener() {},
+  };
+  const fnMatch = appJs.match(/let zl=\[\],zc=\[\][\s\S]*?function zScale[^\n]*\r?\n/);
+  assert.ok(fnMatch, 'bloco de funções zoom não encontrado em app.js');
+
+  const ctx = {
+    $: (s) => doc.querySelector(s),
+    document: doc,
+    sess: null,
+    tela: 'notas',
+    fq: null,
+    imgSrc: (x) => x,
+  };
+  const runner = new Function('ctx', `with (ctx) { ${fnMatch[0]} return { zoom, zStep, zClose }; }`);
+  const api = runner(ctx);
+
+  api.zoom('./img/a.jpg', [
+    { src: './img/a.jpg', desc: 'Descrição A' },
+    { src: './img/b.jpg', desc: 'Descrição B' },
+  ], 0);
+
+  assert.equal(els.get('#zoom').hidden, false);
+  assert.equal(els.get('#zimg').src, './img/a.jpg');
+  assert.equal(els.get('#zcap').textContent, 'Descrição A');
+  assert.equal(els.get('#zcap').hidden, false);
+  assert.equal(navBtns[0].hidden, false);
+
+  api.zStep(1);
+  assert.equal(els.get('#zimg').src, './img/b.jpg');
+  assert.equal(els.get('#zcap').textContent, 'Descrição B');
+  assert.equal(els.get('#zinfo').textContent, '2/2');
+
+  api.zStep(-1);
+  assert.equal(els.get('#zimg').src, './img/a.jpg');
+  assert.equal(els.get('#zcap').textContent, 'Descrição A');
+});

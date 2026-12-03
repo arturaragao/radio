@@ -127,9 +127,11 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   assert.ok(await ev("document.querySelector('.nt-trilha').getBoundingClientRect().right <= document.getElementById('nt_titulo').getBoundingClientRect().left + 2"), 'trilha na lateral esquerda do título');
   assert.ok(await ev("document.querySelector('.nt-trilha-bt[data-pg=\"pg_r3\"]').getBoundingClientRect().left < document.querySelector('.nt-trilha-bt[data-pg=\"pg_sub1\"]').getBoundingClientRect().left"), 'escadinha diagonal alinhada pela esquerda');
   assert.ok(await ev("Math.abs(document.querySelector('.nt-titulo-wrap').getBoundingClientRect().left - document.getElementById('nt_raiz').getBoundingClientRect().left) <= 1 && Math.abs(document.getElementById('nt_titulo').getBoundingClientRect().left - document.querySelector('#nt_raiz .nt-pm > *').getBoundingClientRect().left) <= 1"), 'título alinhado mesmo com escadinha');
-  await ev("window.__lat0 = document.getElementById('nt_lat'); document.querySelector('.nt-trilha-bt[data-pg=\"pg_r3\"]').click()");
+  await ev("window.__lat0 = document.getElementById('nt_lat'); window.__voltaX0 = document.getElementById('nt_volta').getBoundingClientRect().left; document.querySelector('.nt-trilha-bt[data-pg=\"pg_r3\"]').click()");
   await ate("NT.pagina==='pg_r3'&&!!NT.ed&&!NT.carregando");
   assert.equal(await ev("window.__lat0 === document.getElementById('nt_lat')"), true, 'troca de página in-place sem recriar barra lateral (sem piscar)');
+  assert.equal(await ev("document.querySelectorAll('#nt_barra .nt-barra').length"), 1, 'barra de formatação não duplica ao trocar de página');
+  assert.ok(await ev("Math.abs(document.getElementById('nt_volta').getBoundingClientRect().left - window.__voltaX0) <= 1"), 'seta ← mantém posição fixa com ou sem seta →');
 
   assert.deepEqual(C.erros.filter(e => !/Failed to load resource|ERR_/.test(String(e))), []);
 });

@@ -1378,7 +1378,7 @@ async function ntMonta(){
   if(NT.erro){raiz.textContent=NT.erro;return}
   if(!NT.ed&&!ntCria())return;
   if(NT.el.parentNode!==raiz){raiz.replaceChildren();raiz.appendChild(NT.el)}
-  const slot=document.getElementById('nt_barra');if(slot&&NT.barra&&NT.barra.parentNode!==slot)slot.appendChild(NT.barra);
+  const slot=document.getElementById('nt_barra');if(slot&&NT.barra)slot.replaceChildren(NT.barra);
   const h=document.querySelector('header');if(h)raiz.closest('.nt')?.style.setProperty('--nt-top',Math.round(h.getBoundingClientRect().height)+'px');
   if(NT.focoTitulo){NT.focoTitulo=false;document.getElementById('nt_titulo')?.focus()}
   else if(NT.eraFoco){NT.eraFoco=false;NT.ed.commands.focus(null,{scrollIntoView:false})}
@@ -1440,7 +1440,9 @@ function ntTrilhaHtml(){
 }
 function ntNavLatHtml(){
   if(NT.prel||NT.laudos||(!NTN.pilha.length&&!NTN.fut.length))return '';
-  return `<div class="nt-nav-lat">${NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:''}${NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}</div>`;
+  const volta=NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:'<span class="nt-volta-sp" aria-hidden="true"></span>';
+  const avanca=NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':'<span class="nt-volta-sp" aria-hidden="true"></span>';
+  return `<div class="nt-nav-lat">${volta}${avanca}</div>`;
 }
 function ntAtualizaCabecalho(){
   const wrap=document.querySelector('.nt-titulo-wrap'),tit=document.getElementById('nt_titulo'),conteudo=document.querySelector('.nt-conteudo');

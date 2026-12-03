@@ -129,20 +129,38 @@ function criarSyncNotas(o){
   async function listarPaginas(){
     await hidratarFila();
     if(leitura)return leitura;
-    leitura=(async()=>{try{const f=await ler(indicePath,{etag:etag||undefined});if(!f.naoMudou){if(f.d!==null&&!Array.isArray(f.d))throw Error('Índice de páginas inválido');indice=f.d||[];indiceSha=f.sha;etag=f.etag||'';cache('notas:indice',indice)}indiceConhecido=true;erro='';mudou();return clone(lista())}
-      catch(e){if(!indice.length){const c=await cacheLer('notas:indice');if(Array.isArray(c)){indice=c;indiceConhecido=true}}erro=msgErro(e);mudou();return clone(lista())}
+    leitura=(async()=>{try{const f=await ler(indicePath,{etag:etag||undefined});if(!f.naoMudou){if(f.d!==null&&!Array.isArray(f.d))throw Error('Índice de páginas inválido');indice=f.d||[];indiceSha=f.sha;etag=f.etag||'';cache('notas:indice',indice)}indiceConhecido=true;erro='';mudou();try{typeof window!=='undefined'&&window.bgSyncNotifica?.(null,null)}catch(e){}return clone(lista())}
+      catch(e){if(!indice.length){const c=await cacheLer('notas:indice');if(Array.isArray(c)){indice=c;indiceConhecido=true}}erro=msgErro(e);mudou();try{typeof window!=='undefined'&&window.bgSyncNotifica?.(null,null)}catch(x){}return clone(lista())}
       finally{leitura=null}})();return leitura;
   }
   function pendente(id){return [...pend.values()].filter(e=>e.p.id===id).sort((a,b)=>a.em-b.em||a.rev.localeCompare(b.rev)).at(-1)}
+  async function lerCachePagina(id){
+    chaveId(id);
+    const c=await cacheLer('notas:pagina:'+id);
+    return c?.p?c:null;
+  }
+  async function baixarPaginaParaIndice(id){
+    chaveId(id);await hidratarFila();
+    const e=pendente(id);if(e?.p?.doc)return {p:clone(e.p),sha:shas.get(id)||e.p.sha||null};
+    const atual=abertas.get(id);if(atual?.doc)return {p:clone(atual),sha:shas.get(id)||atual.sha||null};
+    const meta=lista().find(p=>p.id===id);
+    const c0=await cacheLer('notas:pagina:'+id);
+    if(c0?.p?.doc&&(!meta?.sha||c0.sha===meta.sha)&&!c0.p.excluida)return {p:c0.p,sha:c0.sha};
+    if(o.cotaBaixa?.())return null;
+    const f=meta?.sha?{d:await lerRaw(caminho(id)),sha:meta.sha}:await ler(caminho(id));
+    if(!f?.d||f.d.excluida)return null;
+    cache('notas:pagina:'+id,{sha:f.sha,p:f.d});
+    return {p:f.d,sha:f.sha};
+  }
   async function abrirPaginaCache(id){
-    chaveId(id);await hidratarFila();const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));return clone(e.p)}
+    chaveId(id);await hidratarFila();const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));try{typeof window!=='undefined'&&window.bgSyncNotifica?.(id,e.p)}catch(x){}return clone(e.p)}
     const atual=abertas.get(id);if(atual)return clone(atual);
     const c=await cacheLer('notas:pagina:'+id);if(!c?.p)return null;
     const p=e?{...c.p,...e.p}:c.p;if(p.origem===null)delete p.origem;
-    if(c.sha)shas.set(id,c.sha);tamanhos.set(id,textoDe(p.doc));abertas.set(id,clone(p));return clone(p);
+    if(c.sha)shas.set(id,c.sha);tamanhos.set(id,textoDe(p.doc));abertas.set(id,clone(p));try{typeof window!=='undefined'&&window.bgSyncNotifica?.(id,p)}catch(x){}return clone(p);
   }
   async function abrirPagina(id){
-    chaveId(id);await hidratarFila();descarregarGrandes(id);const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));return clone(e.p)}
+    chaveId(id);await hidratarFila();descarregarGrandes(id);const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));try{typeof window!=='undefined'&&window.bgSyncNotifica?.(id,e.p)}catch(x){}return clone(e.p)}
     const meta=lista().find(p=>p.id===id),atual=abertas.get(id),rev=revisoes.get(id)||0;
     if(atual&&meta?.sha&&shas.get(id)===meta.sha&&!e)return clone(atual);
     let p,f=null;
@@ -156,7 +174,7 @@ function criarSyncNotas(o){
     }
     const novo=pendente(id);if((revisoes.get(id)||0)!==rev&&novo?.p.doc)p=novo.p;else if(e)p={...p,...e.p};
     if(p.origem===null)delete p.origem;
-    abertas.set(id,clone(p));return clone(p);
+    abertas.set(id,clone(p));try{typeof window!=='undefined'&&window.bgSyncNotifica?.(id,p)}catch(x){}return clone(p);
   }
   // Abrir outra página (ou ocultar a aba) envia já o que estava esperando ociosidade.
   function descarregarGrandes(id){if([...pend.values()].some(x=>x.grande&&x.p.id!==id))enviar().catch(()=>{})}
@@ -168,7 +186,7 @@ function criarSyncNotas(o){
     if(p.doc&&anterior.doc&&textoDe(p.doc)<textoDe(anterior.doc))apagou.add(p.id);
     pend.set(k,e);revisoes.set(p.id,(revisoes.get(p.id)||0)+1);
     if(novo.excluida)abertas.delete(p.id);else if(abertas.has(p.id)||novo.doc)abertas.set(p.id,clone(novo));
-    const duravel=persistir(e),ms=duravel?(e.grande?Math.max(o.atraso??1500,o.atrasoGrande??10000):(o.atraso??1500)):0;clearTimeout(timer);timer=setTimeout(()=>enviar(),ms);if(ms>=10000&&typeof timer?.unref==='function')timer.unref();mudou();return true;
+    const duravel=persistir(e),ms=duravel?(e.grande?Math.max(o.atraso??1500,o.atrasoGrande??10000):(o.atraso??1500)):0;clearTimeout(timer);timer=setTimeout(()=>enviar(),ms);if(ms>=10000&&typeof timer?.unref==='function')timer.unref();mudou();try{typeof window!=='undefined'&&window.bgSyncNotifica?.(p.id,novo)}catch(x){}return true;
   }
   // Índice sem GET: parte do índice em memória (indice+indiceSha, sempre um par coerente) e só relê após 409.
   // `pag` = página já gravada (ou lida) com o `sha` dela; null/excluida retira a entrada. Ao gravar, remove `origem` pesada (migração automática).
@@ -370,7 +388,7 @@ function criarSyncNotas(o){
     criadoEm:e.criadoEm||e.em,atualizadoEm:e.em,rev:e.rev,erro:erro||'',
     ...(comPayload?{payload:clone(e.p)}:{})
   }));
-  return {listarPaginas,listarPaginasCache,abrirPagina,abrirPaginaCache,baixarTodas,salvarPagina,versoes,restaurar,enviar,integrarPlano,receberLegado,pendentesDetalhe,pronto:hidratarFila(),
+  return {listarPaginas,listarPaginasCache,abrirPagina,abrirPaginaCache,lerCachePagina,baixarPaginaParaIndice,cacheLer:k=>cacheLer(k),cacheGravar:(k,v)=>cache(k,v),baixarTodas,salvarPagina,versoes,restaurar,enviar,integrarPlano,receberLegado,pendentesDetalhe,pronto:hidratarFila(),
     resumo:()=>({pendentes:pend.size,volatil:[...pend.values()].some(e=>e.volatil),erro,ultima,enviando:!!voo,indiceConhecido,criadoEmMin:pend.size?criadoEmMin():0}),
     descarregar:()=>enviar(),
     paginasMeta:()=>clone(lista()),

@@ -1,8 +1,8 @@
 // Busca global (1.42): Ctrl+P (e Ctrl+K fora do texto das Notas) em qualquer aba. Procura em blocos das Notas, páginas, tarefas, eventos do calendário,
 // questões, laudos dos Preliminares (1.54.0, só em memória: ver prelBuscaLaudos) e, se o app tiver, Resumos (função global resumosBusca() -> [{id,titulo,texto,abre}]). Busca própria: sem acento, minúsculas, por palavras.
 // Ranking = relevância x frecência. A frecência vem de contadores LOCAIS (localStorage bcbr_busca_freq): só quantas vezes e quando, nunca o conteúdo.
-const BG_FREQ='bcbr_busca_freq',BG_POR_TIPO=8,BG_LAUDOS=20;
-const BG_TIPOS=[['nota','Notas'],['pagina','Páginas'],['tarefa','Tarefas'],['evento','Calendário'],['questao','Questões'],['resumo','Resumos'],['laudo','Laudos']];
+const BG_FREQ='bcbr_busca_freq',BG_POR_TIPO=8,BG_LAUDOS=20,BG_PG_CACHE='notas:busca:v1';
+const BG_TIPOS=[['pagina','Páginas'],['questao','Questões'],['flashcard','Flashcards'],['tarefa','Tarefas'],['evento','Calendário'],['resumo','Resumos'],['laudo','Laudos'],['nota','Notas']];
 function bgFreqLer(){try{const o=JSON.parse(localStorage.getItem(BG_FREQ)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}}
 function bgFreqConta(chave){
   const f=bgFreqLer(),x=f[chave]||{n:0,t:0};f[chave]={n:x.n+1,t:Date.now()};
@@ -43,15 +43,102 @@ function bgLaudos(q){
   return b.lista.map(r=>({s:0,d:{tipo:'laudo',id:r.ac,chave:'laudo:'+r.ac,titulo:r.ac+' · '+(r.i.exame||'Sem nome')+' · '+prelData(r.i.data),sub:rot[r.onde],corpo:r.x.t,tn:'',cn:r.x.n,abre:()=>prelIrLaudo(r.ac,b.tk,r.onde)}}));
 }
 const bgArea=q=>typeof AREA_BY!=='undefined'?AREA_BY[q._a]?.nome:'';
+let bgPgIdx={},bgPgCarregado=false,bgPgHidratando=null,bgPgStatus='',bgPgTimer=null;
+const bgPgTexto=doc=>(doc?.blocos||[]).map(b=>bgTextoNo(b.conteudo)).join(' ').replace(/\s+/g,' ').trim();
+function bgPgSalvaCache(){
+  if(typeof SyncNotas==='undefined'||!SyncNotas?.cacheGravar)return;
+  if(bgPgTimer)clearTimeout(bgPgTimer);
+  bgPgTimer=setTimeout(()=>{bgPgTimer=null;try{SyncNotas.cacheGravar(BG_PG_CACHE,bgPgIdx)}catch(e){}},800);
+}
+function bgPgAtualiza(p,sha){
+  if(!p||!p.id)return;
+  if(p.excluida){if(bgPgIdx[p.id]){delete bgPgIdx[p.id];bgPgSalvaCache()}return}
+  if(!p.doc)return;
+  bgPgIdx[p.id]={sha:sha||p.sha||bgPgIdx[p.id]?.sha||'',atualizado:p.atualizado||bgPgIdx[p.id]?.atualizado||'',titulo:p.titulo||'Sem título',pasta:p.pasta||'',oculta:!!p.oculta,txt:bgPgTexto(p.doc)};
+  bgPgSalvaCache();
+}
+function bgPgSincronizaMeta(){
+  const metas=typeof SyncNotas!=='undefined'&&SyncNotas?.paginasMeta?SyncNotas.paginasMeta():(typeof ntPaginas==='function'?ntPaginas():[]);
+  const abertas=typeof ntPaginas==='function'?ntPaginas():[];
+  const abMap=new Map(abertas.map(p=>[p.id,p]));
+  const ids=new Set(metas.map(m=>m.id));
+  if(metas.length&&(typeof SyncNotas==='undefined'||SyncNotas?.estado?.().indiceConhecido!==false)){
+    let apagou=false;
+    for(const id of Object.keys(bgPgIdx))if(!ids.has(id)){delete bgPgIdx[id];apagou=true}
+    if(apagou)bgPgSalvaCache();
+  }
+  const faltam=[];
+  for(const m of metas){
+    const ab=abMap.get(m.id);
+    if(ab?.doc){bgPgAtualiza(ab,m.sha);continue}
+    const cur=bgPgIdx[m.id];
+    if(cur){cur.titulo=m.titulo||cur.titulo;cur.pasta=m.pasta??cur.pasta;cur.oculta=!!m.oculta}
+    const desatualizado=!cur||(m.sha&&cur.sha!==m.sha)||(!m.sha&&m.atualizado&&cur.atualizado!==m.atualizado);
+    if(desatualizado)faltam.push(m);
+  }
+  return faltam;
+}
+async function bgPgHidrata(){
+  if(bgPgHidratando)return bgPgHidratando;
+  bgPgHidratando=(async()=>{
+    try{
+      if(!bgPgCarregado){
+        bgPgCarregado=true;
+        const c=typeof SyncNotas!=='undefined'&&SyncNotas?.cacheLer?await SyncNotas.cacheLer(BG_PG_CACHE):null;
+        if(c&&typeof c==='object')bgPgIdx={...c,...bgPgIdx};
+      }
+      const faltam=bgPgSincronizaMeta();
+      if(!faltam.length){bgPgStatus='';return}
+      const rede=[];
+      for(const m of faltam){
+        const c=typeof SyncNotas!=='undefined'&&SyncNotas?.lerCachePagina?await SyncNotas.lerCachePagina(m.id):null;
+        if(c?.p?.doc&&(!m.sha||c.sha===m.sha)){bgPgAtualiza(c.p,c.sha||m.sha)}
+        else rede.push(m);
+      }
+      if(rede.length)bgViva?.();
+      let feito=0,idx=0;
+      const worker=async()=>{
+        while(idx<rede.length){
+          if(typeof BCBR!=='undefined'&&BCBR?.cotaBaixa?.())break;
+          const m=rede[idx++];
+          bgPgStatus=`indexando páginas ${feito}/${rede.length}`;bgViva?.();
+          try{
+            const r=typeof SyncNotas!=='undefined'&&SyncNotas?.baixarPaginaParaIndice?await SyncNotas.baixarPaginaParaIndice(m.id):null;
+            if(r?.p?.doc)bgPgAtualiza(r.p,r.sha||m.sha);
+          }catch(e){if(e?.limite||e?.status===403||e?.status===429)break}
+          feito++;bgPgStatus=`indexando páginas ${feito}/${rede.length}`;bgViva?.();
+        }
+      };
+      if(rede.length)await Promise.all([worker(),worker()]);
+    }finally{bgPgStatus='';bgPgHidratando=null;bgViva?.()}
+  })();
+  return bgPgHidratando;
+}
+if(typeof window!=='undefined')window.bgSyncNotifica=(id,p)=>{if(id&&p)bgPgAtualiza(p,p.sha);else bgPgHidrata().catch(()=>{})};
 function bgDocs(){
   const docs=[],add=(tipo,id,titulo,corpo,abre,sub)=>{titulo=String(titulo||'').trim();corpo=String(corpo||'');docs.push({tipo,id,chave:tipo+':'+id,titulo,sub:sub||'',corpo,tn:ntNorma(titulo),cn:ntNorma(corpo),abre})};
-  const d=SM.d;
+  const d=typeof SM!=='undefined'?SM.d:null;
   for(const b of []){
     const txt=bgTextoNo(b.conteudo).trim();if(!txt)continue;
     const sum=b.conteudo?.type==='details'?bgTextoNo(b.conteudo.content?.find(x=>x.type==='detailsSummary')).trim():'';
     add('nota',b.id,sum||txt.slice(0,70),txt,()=>bgIrNota(b.id));
   }
-  for(const p of (typeof ntPaginas==='function'?ntPaginas():[]))add('pagina',p.id,p.titulo||'Sem título',(p.doc?.blocos||[]).map(b=>bgTextoNo(b.conteudo)).join(' '),()=>bgIrPagina(p.id),d.notasPaginas.pastas?.find(f=>f.id===p.pasta)?.titulo);
+  const metas=typeof SyncNotas!=='undefined'&&SyncNotas?.paginasMeta?SyncNotas.paginasMeta():[];
+  const abertas=typeof ntPaginas==='function'?ntPaginas():[];
+  const pgMap=new Map();
+  for(const m of metas)pgMap.set(m.id,m);
+  for(const p of abertas)pgMap.set(p.id,{...pgMap.get(p.id),...p});
+  for(const [id,idx] of Object.entries(bgPgIdx))if(!pgMap.has(id)&&!metas.length)pgMap.set(id,{id,...idx});
+  for(const p of pgMap.values()){
+    const idx=bgPgIdx[p.id];
+    const titulo=p.titulo||idx?.titulo||'Sem título';
+    const corpo=p.doc?bgPgTexto(p.doc):(idx?.txt||'');
+    const pastaId=p.pasta??idx?.pasta??'';
+    const pastaNome=d?.notasPaginas?.pastas?.find(f=>f.id===pastaId)?.titulo||'';
+    const oculta=!!(p.oculta??idx?.oculta);
+    const sub=[pastaNome,oculta?'oculta':''].filter(Boolean).join(' · ');
+    add('pagina',p.id,titulo,corpo,qStr=>bgIrPagina(p.id,qStr),sub);
+  }
   for(const t of d?.tarefas||[])add('tarefa',t.id,t.texto,[t.det,...(t.subtarefas||[]).map(s=>s.texto)].filter(Boolean).join(' '),()=>bgIrTarefa(t.id),(t.dia&&t.dia.length===10?t.dia.slice(8)+'/'+t.dia.slice(5,7):'')+(t.feito?' · feita':''));
   for(const [iso,x] of Object.entries(d?.dias||{})){
     const rot=iso.slice(8)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
@@ -60,14 +147,41 @@ function bgDocs(){
   }
   for(const e of (typeof SM!=='undefined'&&SM.agenda)||[]){const iso=String(e.inicio||'').slice(0,10);if(iso.length===10)add('evento','g'+iso+(e.titulo||''),e.titulo,e.local||'',()=>bgIrDia(iso),iso.slice(8)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4))}
   if(typeof Q!=='undefined'){
-    if(bgQ.n!==Q.length||bgQ.ref!==Q[0]){bgQ.n=Q.length;bgQ.ref=Q[0];bgQ.docs=Q.map(q=>({tipo:'questao',id:q.id,chave:'questao:'+q.id,titulo:'Questão '+(q.n??'—'),sub:[bgArea(q),...(q.cl||[]).slice(0,2)].filter(Boolean).join(' › '),corpo:String(q.enunciado||''),tn:ntNorma('Questão '+(q.n??'')),
-      cn:ntNorma(String(q.enunciado||'')+' '+[bgArea(q),...(q.cl||[]),...(q.tags||[])].filter(Boolean).join(' ')),abre:()=>bgIrQuestao(q.id)}))}
+    const ponLen=typeof pon!=='undefined'&&pon?Object.keys(pon).length:0;
+    if(bgQ.n!==Q.length||bgQ.ref!==Q[0]||bgQ.ult!==Q[Q.length-1]||bgQ.pon!==ponLen){
+      bgQ.n=Q.length;bgQ.ref=Q[0];bgQ.ult=Q[Q.length-1];bgQ.pon=ponLen;
+      bgQ.docs=Q.map(q=>{
+        const alts=q.alts?Object.values(q.alts).join(' '):'';
+        const com=typeof q.coment==='string'?q.coment:(q.coment&&typeof q.coment==='object'?Object.values(q.coment).join(' '):'');
+        const nota=typeof pon!=='undefined'&&pon?.['n:'+q.id]?String(pon['n:'+q.id]):'';
+        const corpo=[q.enunciado,alts,com,q.claudeMd,nota].filter(Boolean).join(' ');
+        const meta=[bgArea(q),...(q.cl||[]),...(q.tags||[]),...(q.pr_tags||[])].filter(Boolean).join(' ');
+        return {tipo:'questao',id:q.id,chave:'questao:'+q.id,titulo:'Questão '+(q.n??'—'),sub:[bgArea(q),...(q.cl||[]).slice(0,2)].filter(Boolean).join(' › '),corpo,tn:ntNorma('Questão '+(q.n??'')),cn:ntNorma(corpo+' '+meta),abre:()=>bgIrQuestao(q.id)};
+      });
+    }
     docs.push(...bgQ.docs);
+  }
+  if(typeof cards!=='undefined'&&Array.isArray(cards)){
+    const ult=cards[cards.length-1];
+    if(bgFc.n!==cards.length||bgFc.ref!==cards[0]||bgFc.ult!==ult){
+      bgFc.n=cards.length;bgFc.ref=cards[0];bgFc.ult=ult;
+      bgFc.docs=cards.filter(c=>!c.x).map(c=>{
+        const f=typeof fcTxt==='function'?fcTxt(c.f):String(c.f||'');
+        const v=typeof fcTxt==='function'?fcTxt(c.v):String(c.v||'');
+        const tema=typeof fcMeta==='function'?fcMeta(c).tema:'';
+        const titulo=f.slice(0,120)||'(sem frente)';
+        const corpo=[f,v].filter(Boolean).join(' — ');
+        const sub=[tema,c.tg].filter(Boolean).join(' · ');
+        return {tipo:'flashcard',id:c.id,chave:'flashcard:'+c.id,titulo,sub,corpo,tn:ntNorma(titulo),cn:ntNorma(corpo+' '+(c.tg||'')+' '+tema),abre:()=>bgIrFlashcard(c.id)};
+      });
+    }
+    docs.push(...bgFc.docs);
   }
   if(typeof resumosBusca==='function'){try{for(const r of resumosBusca()||[])add('resumo',r.id,r.titulo,r.texto,r.abre)}catch(e){}}
   return docs;
 }
-const bgQ={n:-1,ref:null,docs:[]};   // índice das questões: montado uma vez por sessão (5.700 questões) e reaproveitado
+const bgQ={n:-1,ref:null,ult:null,pon:-1,docs:[]};   // índice das questões: montado uma vez por sessão e reaproveitado
+const bgFc={n:-1,ref:null,ult:null,docs:[]};
 
 // ----- navegação -----
 function bgEspera(fn,t=40){if(typeof NT!=='undefined'&&tela==='notas'&&NT.ed&&NT.el?.isConnected)fn();else if(t>0)setTimeout(()=>bgEspera(fn,t-1),50)}
@@ -83,7 +197,37 @@ function bgIrNota(id){
     ed.view.focus();
   });
 }
-function bgIrPagina(id){go('notas');bgEspera(()=>ntPainelAbre(id))}
+async function bgIrPagina(id,qStr=''){
+  go('notas');
+  await new Promise(ok=>bgEspera(ok,60));
+  await ntPainelAbre(id);
+  const tokens=bgTokens(qStr||'');if(!tokens.length)return;
+  const p=typeof pgAchar==='function'?pgAchar(id):null;
+  const tn=ntNorma(p?.titulo||'');
+  if(tokens.every(t=>tn.includes(t)))return;
+  const abreBusca=(n=40)=>{
+    if(typeof NT!=='undefined'&&NT.pagina===id&&NT.ed&&NT.el?.isConnected&&typeof ntBuscaAbre==='function'){
+      ntBuscaAbre(NT);
+      const inp=NT.buscaEl?.querySelector('input');
+      if(inp){inp.value=qStr.trim();ntBuscaSet(NT,qStr.trim(),0);ntBuscaPinta(NT);ntBuscaMostra(NT)}
+    }else if(n>0)setTimeout(()=>abreBusca(n-1),50);
+  };
+  abreBusca();
+}
+function bgIrFlashcard(id){
+  const c=typeof cardBy==='function'?cardBy(id):(typeof cards!=='undefined'?cards.find(x=>x.id===id):null);
+  if(!c)return;
+  if(typeof fcTags!=='undefined')fcTags.clear();
+  if(typeof fcTema!=='undefined')fcTema='';
+  if(typeof fcImg!=='undefined')fcImg='todos';
+  if(typeof fcSec!=='undefined')fcSec.nav=true;
+  if(typeof fcBusca!=='undefined'){
+    const txt=typeof fcTxt==='function'?fcTxt(c.f):String(c.f||'');
+    fcBusca=txt.slice(0,40);
+  }
+  go('fc');
+  if(typeof fcEditAbre==='function')setTimeout(()=>fcEditAbre(id),60);
+}
 function bgIrTarefa(id){
   go('tarefas');
   setTimeout(()=>{const r=document.querySelector(`.sm-row[data-tid="${id}"]`);if(r){r.scrollIntoView({block:'center'});r.classList.add('nt-flash');setTimeout(()=>r.classList.remove('nt-flash'),1500)}else if(smTar(id))smEdita(id)},60);
@@ -104,9 +248,10 @@ function bgSnippet(d,tokens){
 }
 function bgAbre(){
   const aberta=document.querySelector('.bg-m');if(aberta){ntModalFecha(aberta.closest('.nt-modal'));return}
-  const ov=ntModal('bg-modal',`<input type="text" class="bg-in" placeholder="Buscar em notas, páginas, tarefas, calendário e questões" aria-label="Busca global" autocomplete="off" spellcheck="false"><div class="bg-st mut" aria-live="polite"></div><div class="bg-l" role="listbox"></div>`);
+  if(typeof NT!=='undefined'&&NT.sujo&&NT.ed&&typeof ntSalvaDoc==='function')try{ntSalvaDoc(NT)}catch(e){}
+  const ov=ntModal('bg-modal',`<input type="text" class="bg-in" placeholder="Buscar em páginas, questões, flashcards, tarefas, calendário e laudos" aria-label="Busca global" autocomplete="off" spellcheck="false"><div class="bg-st mut" aria-live="polite"></div><div class="bg-l" role="listbox"></div>`);
   ov.firstElementChild.classList.add('bg-m');
-  const q=ov.querySelector('.bg-in'),l=ov.querySelector('.bg-l'),st=ov.querySelector('.bg-st'),docs=bgDocs(),freq=bgFreqLer();let res=[],sel=0,visto=-1,tm=0;
+  const q=ov.querySelector('.bg-in'),l=ov.querySelector('.bg-l'),st=ov.querySelector('.bg-st'),freq=bgFreqLer();let docs=bgDocs(),res=[],sel=0,visto=-1,tm=0;
   const pinta=()=>{
     const t0=performance.now();res=bgBusca(q.value,docs,freq);visto=PRL.idxv;if(bgTokens(q.value).length)res=res.concat(bgLaudos(q.value));sel=Math.min(sel,Math.max(0,res.length-1));
     const tokens=bgTokens(q.value);let h='',ult='';
@@ -118,14 +263,17 @@ function bgAbre(){
     if(!res.length)h=`<p class="bg-v">${tokens.length?'Nada encontrado.':'Digite para buscar. O que você abrir aparece aqui como recente.'}</p>`;
     l.innerHTML=h;l.querySelector('.sel')?.scrollIntoView({block:'nearest'});ov.dataset.ms=String(Math.round(performance.now()-t0));
   };
-  const vai=r=>{if(!r)return;ntModalFecha(ov);if(r.d.tipo!=='laudo')bgFreqConta(r.d.chave);r.d.abre()};
-  // laudos baixando em segundo plano: status discreto e, no máximo a cada 0,6 s, refaz a lista com o que já foi indexado
+  const vai=r=>{if(!r)return;ntModalFecha(ov);if(r.d.tipo!=='laudo')bgFreqConta(r.d.chave);r.d.abre(q.value)};
+  // laudos e páginas indexando em segundo plano: status discreto e, no máximo a cada 0,6 s, refaz a lista com o que já foi indexado
   bgViva=()=>{
     if(!ov.isConnected){bgViva=null;return}
-    st.textContent=PRL.lote.rodando&&PRL.itens?`carregando laudos ${PRL.nIdx}/${PRL.itens.length}`:'';
-    if(PRL.idxv!==visto&&!tm&&bgTokens(q.value).length)tm=setTimeout(()=>{tm=0;if(ov.isConnected)pinta()},600);
+    const ps=[];
+    if(bgPgStatus)ps.push(bgPgStatus);
+    if(PRL.lote.rodando&&PRL.itens)ps.push(`carregando laudos ${PRL.nIdx}/${PRL.itens.length}`);
+    st.textContent=ps.join(' · ');
+    if(!tm){tm=setTimeout(()=>{tm=0;if(ov.isConnected){docs=bgDocs();pinta()}},600)}
   };
-  prelLaudosInicia().catch(()=>{});bgViva();
+  prelLaudosInicia().catch(()=>{});bgPgHidrata().catch(()=>{});bgViva();
   q.addEventListener('input',()=>{sel=0;pinta()});
   q.addEventListener('keydown',e=>{
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(res.length){sel=(sel+(e.key==='ArrowDown'?1:-1)+res.length)%res.length;pinta()}}

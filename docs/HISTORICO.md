@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.10 — 03/12/2026
+
+- notas 1.79.10: remove alca de arrastar da sidebar, melhora hierarquia pastas/paginas e titulo Paginas
+
 ### 1.79.9 — 03/12/2026
 
 - notas 1.79.9: reduz fonte da frente dos flashcards para equilibrar com o verso

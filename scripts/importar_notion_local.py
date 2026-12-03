@@ -393,15 +393,18 @@ def grava(repo, pags, imgs, pasta, titulo_forcado, atualizar_id=None):
         if pg_ordem is None:
             ordem += 10; pg_ordem = ordem
         pg_fixada = bool((antiga or {}).get('fixada') or por_id.get(p['id'], {}).get('fixada')) if atualizar_id else False
+        pg_larga = bool((antiga or {}).get('larga') or por_id.get(p['id'], {}).get('larga')) if atualizar_id else False
         pg_criado = (antiga or {}).get('criado') or ag
         pg = {'id': p['id'], 'titulo': titulo, 'origem': origem, 'pasta': pg_pasta, 'fixada': pg_fixada, 'ordem': pg_ordem,
               'criado': pg_criado, 'atualizado': ag, 'doc': {'v': 1, 'blocos': blocos_de(p['doc'], ag)}, 'aparelhoId': 'importador-local'}
         if oculta: pg['oculta'] = True
+        if pg_larga: pg['larga'] = True
         b = dump(pg)
         with open(arq_pg, 'wb') as f: f.write(b)
         ent = {'id': pg['id'], 'titulo': titulo, 'pasta': pg_pasta, 'ordem': pg_ordem, 'atualizado': ag, 'sha': blob_sha(b), 'origem': origem}
         if pg_fixada: ent['fixada'] = True
         if oculta: ent['oculta'] = True
+        if pg_larga: ent['larga'] = True
         novos.append(ent)
     ids = {n['id'] for n in novos}
     with open(ind_path, 'wb') as f: f.write(dump([x for x in indice if x['id'] not in ids] + novos))

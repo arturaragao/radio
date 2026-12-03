@@ -32,12 +32,14 @@ function ntDocumento(blocos){return {type:'doc',content:(blocos||[]).length?bloc
 
 const ntLsLista=k=>{try{const b=JSON.parse(localStorage.getItem(k)||'null');return Array.isArray(b)?b:null}catch(e){return null}};
 const ntPaginas=()=>{const est=SyncNotas.estado(),ab=est.abertas||{};return est.paginas.map(p=>({...ab[p.id],...p,...(NT.pagina===p.id&&NT.paginaDados?NT.paginaDados:{}),...(NP?.pagina===p.id&&NP.paginaDados?NP.paginaDados:{})}))};
-const ntPaginasMeta=()=>(SyncNotas.paginasMeta?SyncNotas.paginasMeta():ntPaginas()).map(p=>NT.pagina===p.id&&NT.paginaDados?{...p,titulo:NT.paginaDados.titulo,pasta:NT.paginaDados.pasta,ordem:NT.paginaDados.ordem,fixada:NT.paginaDados.fixada}:p);
+const ntPaginasMeta=()=>(SyncNotas.paginasMeta?SyncNotas.paginasMeta():ntPaginas()).map(p=>NT.pagina===p.id&&NT.paginaDados?{...p,titulo:NT.paginaDados.titulo,pasta:NT.paginaDados.pasta,ordem:NT.paginaDados.ordem,fixada:NT.paginaDados.fixada,larga:NT.paginaDados.larga}:p);
 const ntPastas=()=>Array.isArray(SM.d?.notasPaginas?.pastas)?SM.d.notasPaginas.pastas:[];
 const ntPastaDa=p=>ntPastas().some(f=>f.id===p.pasta)?p.pasta:'';
 const pgAchar=id=>ntPaginas().find(p=>p.id===id);
 const pgAcharMeta=id=>ntPaginasMeta().find(p=>p.id===id);
 const ntPgOrdem=(a,b)=>(Number(a.ordem)||0)-(Number(b.ordem)||0)||String(a.id).localeCompare(String(b.id));
+const ntPaginaLarga=()=>!!(NT.pagina&&!NT.prel&&!NT.laudos&&(NT.paginaDados?.larga??pgAcharMeta(NT.pagina)?.larga));
+const ntAplicaLargura=()=>{const el=document.querySelector('.nt');if(el)el.classList.toggle('larga',ntPaginaLarga())};
 
 // Texto antigo (1.37/1.38) -> blocos do editor: "- "/"• " listas, "> " toggles (recuo = dentro), "[img:arquivo]" imagem, resto parágrafos.
 const ntRecuo=l=>/^[ \t]*/.exec(l)[0].replace(/\t/g,'  ').length;
@@ -1252,7 +1254,7 @@ async function ntSincroniza(){
   ntLateralPinta();ntPeekSincroniza();if(!NT.pagina||NT.carregando)return;
   const id=NT.pagina;
   try{const p=await SyncNotas.abrirPagina(id);if(NT.pagina!==id||NT.sujo)return;
-    NT.paginaDados=p;
+    NT.paginaDados=p;ntAplicaLargura();
     if(NT._progFlush)NT._progFlush();
     if(NT.ed&&!ntIgual(p.doc.blocos,NT.shown)){const v=ntValidos(p.doc.blocos);if(v.ruins.length||v.corrompido)return;ntAplicaNoEditor(NT,p.doc.blocos);NT.shown=p.doc.blocos}
     const titulo=document.getElementById('nt_titulo');if(titulo&&document.activeElement!==titulo)titulo.value=p.titulo||'';
@@ -1297,7 +1299,7 @@ function vNotas(){
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
   const lat=ntLateralAberta();
-  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
+  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====
@@ -1329,7 +1331,7 @@ function pgGrava(l,pastas){
   }}
   for(const p of antes)if(!ids.has(p.id))SyncNotas.salvarPagina({id:p.id,excluida:true,atualizado:ntAgora()});
   if(pastas)ntPastasMuda(a=>a.splice(0,a.length,...pastas));
-  ntLateralPinta();ntPaginaLinks();return true;
+  ntLateralPinta();ntPaginaLinks();ntAplicaLargura();return true;
 }
 function pgMuda(fn){const l=JSON.parse(JSON.stringify(ntPaginas()));fn(l);return pgGrava(l)}
 function ntPastasMuda(fn){
@@ -1547,7 +1549,7 @@ async function ntPainelAbre(id,bloco){
       p=await SyncNotas.abrirPagina(id);
     }
     if(NT.visita!==visita)return;
-    NT.paginaDados=p;document.title=p.titulo||'Sem título';
+    NT.paginaDados=p;ntAplicaLargura();document.title=p.titulo||'Sem título';
     try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
     if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(id));
   }catch(e){if(NT.visita===visita)NT.erro=e.message}
@@ -1643,7 +1645,7 @@ function ntPaginaMenu(id,x,y){
   if(!pgAchar(id))return;
   ntPgMenuFecha?.();
   const m=document.createElement('div');m.id='nt_pg_menu';m.className='nt-menu-bloco nt-pg-menu';m.setAttribute('role','menu');m.setAttribute('aria-label','Página');
-  m.innerHTML='<button type="button" role="menuitem" data-versoes>Versões</button><button type="button" role="menuitem" data-hist>Histórico</button><button type="button" role="menuitem" data-atalhos>Atalhos</button><button type="button" role="menuitem" data-notion>Atualizar do Notion (.zip)</button><button type="button" role="menuitem" data-padroniza title="Frases do achado viram lista e a conclusão fica dentro do item">Padronizar achado + conclusão</button><button type="button" role="menuitem" data-oculta title="Página oculta some da barra lateral, mas abre por link e aparece na busca">'+(pgAchar(id).oculta?'Mostrar na lateral':'Ocultar da lateral')+'</button><button type="button" role="menuitem" data-excluir>Excluir</button>';
+  m.innerHTML='<button type="button" role="menuitem" data-versoes>Versões</button><button type="button" role="menuitem" data-hist>Histórico</button><button type="button" role="menuitem" data-atalhos>Atalhos</button><button type="button" role="menuitem" data-notion>Atualizar do Notion (.zip)</button><button type="button" role="menuitem" data-padroniza title="Frases do achado viram lista e a conclusão fica dentro do item">Padronizar achado + conclusão</button><button type="button" role="menuitem" data-larga aria-checked="'+(!!pgAchar(id).larga)+'" title="Usa toda a largura da tela nesta página">'+(pgAchar(id).larga?'✓ Largura completa':'Largura completa')+'</button><button type="button" role="menuitem" data-oculta title="Página oculta some da barra lateral, mas abre por link e aparece na busca">'+(pgAchar(id).oculta?'Mostrar na lateral':'Ocultar da lateral')+'</button><button type="button" role="menuitem" data-excluir>Excluir</button>';
   document.body.appendChild(m);
   const fecha=()=>{m.remove();document.removeEventListener('pointerdown',fora,true);document.removeEventListener('keydown',tecla,true);ntPgMenuFecha=null};ntPgMenuFecha=fecha;
   const fora=e=>{if(!m.contains(e.target))fecha()},tecla=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fecha()}};
@@ -1654,6 +1656,7 @@ function ntPaginaMenu(id,x,y){
     if(e.target.closest('[data-hist]')){fecha();ntHistAbre(NT);return}
     if(e.target.closest('[data-atalhos]')){fecha();ntAtalhosAbre();return}
     if(e.target.closest('[data-notion]')){fecha();ntNotionEscolhe(id);ntPainelAbre(id);return}
+    if(e.target.closest('[data-larga]')){fecha();pgMuda(l=>{const x=l.find(y=>y.id===id);if(x){x.larga=!x.larga;x.atualizado=ntAgora()}});ntAplicaLargura();return}
     if(e.target.closest('[data-oculta]')){fecha();pgMuda(l=>{const x=l.find(y=>y.id===id);if(x){x.oculta=!x.oculta;x.atualizado=ntAgora()}});ntLateralPinta();return}
     if(e.target.closest('[data-padroniza]')){fecha();ntPadroniza(id);return}
     if(e.target.closest('[data-excluir]')){m.innerHTML='<span>Excluir esta página?</span><button type="button" data-sim>Excluir</button><button type="button" data-nao>Cancelar</button>';posiciona();m.querySelector('[data-nao]').focus()}

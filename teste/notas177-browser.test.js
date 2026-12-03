@@ -76,5 +76,29 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   await ate("NT.pagina==='pgo177'&&!!NT.ed&&!NT.carregando");
   assert.equal(await ev("document.querySelector('#nt_pan')"), null);
   assert.equal(await ev("(location.search.match(/pagina=([^&]+)/)||[])[1]"), 'pgo177');
+
+  // (e) 1.77.2: Largura completa por página no menu ⋯
+  await ev("ntPainelAbre('pga177')");
+  await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("document.querySelector('.nt').classList.contains('larga')"), false);
+  await ev("document.querySelector('.nt-pg-opcoes').click()");
+  await ate("!!document.querySelector('#nt_pg_menu [data-larga]')");
+  await ev("document.querySelector('#nt_pg_menu [data-larga]').click()");
+  assert.equal(await ev("document.querySelector('.nt').classList.contains('larga')"), true);
+  assert.equal(await ev("getComputedStyle(document.getElementById('nt_raiz')).maxWidth"), 'none');
+  assert.equal(await ev("ntPaginasMeta().find(p=>p.id==='pga177')?.larga"), true);
+  // Troca para página B: não deve herdar largura completa
+  await ev("ntPainelAbre('pgb177')");
+  await ate("NT.pagina==='pgb177'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("document.querySelector('.nt').classList.contains('larga')"), false);
+  // Volta para página A: mantém largura completa e desliga pelo menu
+  await ev("ntPainelAbre('pga177')");
+  await ate("NT.pagina==='pga177'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("document.querySelector('.nt').classList.contains('larga')"), true);
+  await ev("document.querySelector('.nt-pg-opcoes').click()");
+  await ate("!!document.querySelector('#nt_pg_menu [data-larga]')");
+  await ev("document.querySelector('#nt_pg_menu [data-larga]').click()");
+  assert.equal(await ev("document.querySelector('.nt').classList.contains('larga')"), false);
+  assert.equal(await ev("getComputedStyle(document.getElementById('nt_raiz')).maxWidth"), '708px');
   assert.deepEqual(C.erros.filter(e => !/Failed to load resource|ERR_/.test(String(e))), []);
 });

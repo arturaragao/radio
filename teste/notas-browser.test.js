@@ -427,7 +427,8 @@ test('Notas 1.39: página única estilo Notion no Chrome', {timeout:180000},asyn
     await aguarda("document.activeElement?.id==='nt_titulo'");await digita('Filha');await ev('ntTituloSalva()');assert.ok(await confirmado());
     await abrePg('notas');assert.equal((await tipos()).includes('paginaLink'),true,'bloco-link nas Notas');
     await aguarda("document.querySelector('.nt-plink')?.textContent==='📄 Filha'");
-    await click('.nt-plink');await aguarda(`NT.pagina===${JSON.stringify(id)}`);await pronta();
+    await click('.nt-plink');await aguarda(`NP?.pagina===${JSON.stringify(id)}`);assert.equal(await ev("NT.pagina"),'notas','1.77: o link abre o painel flutuante sem trocar a página de baixo');
+    await click('#nt_pan [data-a="aba"]');await aguarda(`NT.pagina===${JSON.stringify(id)}`);await pronta();assert.equal(await ev("!!document.getElementById('nt_pan')"),false,'↗ abre em página inteira e fecha o painel');
     await ev("NT.ed.commands.focus('end')");await aguarda('NT.ed.isFocused');await digita('/pag');await espera(150);
     assert.equal(await ev("!!document.querySelector('.nt-slash-vazio')"),true,'sem "Página" dentro de uma página');
     await esc();

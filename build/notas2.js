@@ -1171,7 +1171,7 @@ function ntQuickSwitcher(){
     sel=Math.min(sel,Math.max(0,it.length-1));
     l.innerHTML=it.length?it.map((x,i)=>{
       if(x.tipo==='cria')return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>＋ Criar página "${esc(x.titulo)}"</b><small>Nova página nas Notas</small></button>`;
-      const p=x.p,sub=[p.pastaNome?`📁 ${p.pastaNome}`:'',p.fixada?'📌 Fixada':'',NT.pagina===p.id?'● Aberta':''].filter(Boolean).join(' · ');
+      const p=x.p,sub=[p.pastaNome?`📁 ${p.pastaNome}`:'',p.fixada?'📌 Fixada':'',p.oculta?'Atlas':'',NT.pagina===p.id?'● Aberta':''].filter(Boolean).join(' · ');
       return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>📄 ${esc(p.titulo||'Sem título')}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
     }).join(''):'<p class="mut">Nenhuma página encontrada.</p>';
   };

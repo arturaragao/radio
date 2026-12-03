@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.3 — 03/12/2026
+
+- flashcards 1.79.3: algoritmo Hoje com incidência CBR real, teto por bloco/dia e prioridade interna
+
 ### 1.79.2 — 03/12/2026
 
 - notas 1.79.2: links com cor normal/sublinhado (negrito no Atlas) e setas sutis ←/→ ao lado do título

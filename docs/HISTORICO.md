@@ -3,6 +3,7 @@
 
 ### 1.79.4 — 03/12/2026
 
+- notas 1.79.4: setas ←/→ na lateral esquerda do título alinhado, escadinha só da hierarquia real e ícones SVG sutis na lateral
 - flashcards 1.79.4: bloco Hoje no topo, células retráteis e remoção de Importar cartões
 
 ### 1.79.3 — 03/12/2026

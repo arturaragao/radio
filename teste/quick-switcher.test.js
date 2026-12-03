@@ -22,3 +22,12 @@ test('Barra das Notas centralizada, menu ⋯ na direita com Historico/Atalhos e 
   assert.doesNotMatch(notas, />📄 \$\{esc\(p\.titulo/);
   assert.doesNotMatch(notas, /▼'\} 📁 \$\{esc\(p\.titulo/);
 });
+
+test('Título multi-linha sem sobreposição de Aparece em e scroll extra no fim da página', () => {
+  const css = fs.readFileSync(path.join(raiz, 'build/notas.css'), 'utf8');
+  assert.match(notas, /<textarea id="nt_titulo" class="nt-pagina-titulo"/);
+  assert.match(notas, /function ntTituloAuto\(/);
+  assert.match(css, /\.nt-titulo-wrap\{[^}]*display:flex/);
+  assert.match(css, /\.nt-aparece-wrap\{position:relative;flex:none/);
+  assert.match(css, /\.nt-conteudo #nt_raiz\{[^}]*padding-bottom:50vh/);
+});

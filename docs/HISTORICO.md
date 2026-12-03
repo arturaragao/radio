@@ -1,6 +1,11 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.6 — 03/12/2026
+
+- notas 1.79.6: escadinha alinhada pela esquerda, scrollbar estável e troca de página sem piscar
+- flashcards 1.79.6: corrige MIME image/svg+xml em sw.js e shim.js (esquemas nos flashcards)
+
 ### 1.79.5 — 03/12/2026
 
 - notas 1.79.5: escadinha diagonal na lateral esquerda do título alinhado e cadeia completa via origem.mae

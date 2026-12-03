@@ -1430,19 +1430,42 @@ function ntTrilhaHtml(){
   const ancs=ntTrilhaAncestrais();
   if(!ancs.length)return '';
   const linhas=ancs.map((m,i)=>{
-    const t=m.titulo||'Sem título',dist=ancs.length-i;
+    const t=m.titulo||'Sem título';
     let idx=-1;for(let j=NTN.pilha.length-1;j>=0;j--)if(NTN.pilha[j].pagina===m.id){idx=j;break}
     const acao=idx>=0?`ntVoltarPara(${idx})`:`ntPainelAbre('${esc(m.id)}')`;
     const bt=`<button type="button" class="nt-trilha-bt" data-pg="${esc(m.id)}" onclick="${acao}" title="Ir para ${esc(t)}">${i>0?'<span class="nt-trilha-sep" aria-hidden="true">↳</span>':''}<span>${esc(t)}</span></button>`;
-    return `<div class="nt-trilha-lin" data-lv="${i}" style="--lv:${i};--dist:${dist}">${bt}</div>`;
+    return `<div class="nt-trilha-lin" data-lv="${i}" style="--lv:${i}">${bt}</div>`;
   });
   return `<nav class="nt-trilha" aria-label="Caminho de páginas">${linhas.join('')}</nav>`;
+}
+function ntNavLatHtml(){
+  if(NT.prel||NT.laudos||(!NTN.pilha.length&&!NTN.fut.length))return '';
+  return `<div class="nt-nav-lat">${NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:''}${NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}</div>`;
+}
+function ntAtualizaCabecalho(){
+  const wrap=document.querySelector('.nt-titulo-wrap'),tit=document.getElementById('nt_titulo'),conteudo=document.querySelector('.nt-conteudo');
+  if(!wrap||!tit||!conteudo)return false;
+  const trilha=ntTrilhaHtml(),nav=ntNavLatHtml();
+  let lat=wrap.querySelector('.nt-lat-trilha');
+  if(trilha||nav){
+    if(!lat){lat=document.createElement('div');lat.className='nt-lat-trilha';wrap.prepend(lat)}
+    lat.innerHTML=trilha+nav;
+  }else lat?.remove();
+  tit.value=NT.paginaDados?.titulo||'';
+  conteudo.querySelector('.nt-rs')?.remove();
+  const rs=ntResumoBtn();if(rs)conteudo.insertAdjacentHTML('beforeend',rs);
+  ntAplicaLargura();
+  document.getElementById('nt_inicio')?.classList.toggle('on',NT.pagina==='notas');
+  document.getElementById('nt_inicio')?.setAttribute('aria-pressed',String(NT.pagina==='notas'));
+  document.querySelectorAll('#nt_lat .nt-pg-it').forEach(el=>el.classList.toggle('on',el.dataset.pg===NT.pagina));
+  conteudo.classList.remove('nt-troca');void conteudo.offsetWidth;conteudo.classList.add('nt-troca');
+  return true;
 }
 function vNotas(){
   if(!SM.d)return '<div class="card"><p class="mut">As notas ainda não estão disponíveis neste aparelho. Tente novamente com conexão.</p></div>';
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
-  const lat=ntLateralAberta(),trilha=ntTrilhaHtml(),navHtml=(!NT.prel&&!NT.laudos&&(NTN.pilha.length||NTN.fut.length))?`<div class="nt-nav-lat">${NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:''}${NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}</div>`:'',latTrilha=(trilha||navHtml)?`<div class="nt-lat-trilha">${trilha}${navHtml}</div>`:'';
+  const lat=ntLateralAberta(),trilha=ntTrilhaHtml(),navHtml=ntNavLatHtml(),latTrilha=(trilha||navHtml)?`<div class="nt-lat-trilha">${trilha}${navHtml}</div>`:'';
   return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"></div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
@@ -1667,6 +1690,7 @@ function ntPosMonta(op,bloco){
   const r=op?.restaura;
   if(r){
     window.scrollTo(0,r.scroll||0);
+    if(r.scroll){const p=NT.pagina;requestAnimationFrame(()=>{if(NT.pagina===p)window.scrollTo(0,r.scroll)})}
     if(r.foco&&NT.ed)try{const st=NT.ed.state;let pos=null;st.doc.forEach((n,o)=>{if(pos==null&&n.attrs?.id===r.foco)pos=o});if(pos!=null)NT.ed.view.dispatch(st.tr.setSelection(TT.pm.state.Selection.near(st.doc.resolve(pos+1))).setMeta('addToHistory',false))}catch(e){}
     return;
   }
@@ -1707,26 +1731,28 @@ async function ntPainelAbre(id,bloco,op={}){
     try{if(history.state?.ntPeek)history.replaceState({ntSeq:NTN.seq},'',ntAbaUrl(id));else history.pushState({ntSeq:NTN.seq},'',ntAbaUrl(id))}catch(e){}
   }
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
-  NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;
-  NT.pagina=id;NT.paginaDados=null;NT.erro='';NT.carregando=true;NT.sujo=false;NT.latMov=false;
-  ntAbertosCache=null;
-  const conhecido=pgAcharMeta(id);if(conhecido)document.title=conhecido.titulo||'Sem título';
-  try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
-  if(typeof history!=='undefined')ntNavHist(id,op);
-  if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
+  const jaNotas=typeof tela!=='undefined'&&tela==='notas'&&!NT.prel&&!NT.laudos&&!!document.querySelector('.nt-conteudo #nt_titulo');
   try{
-    const mem=ntMemPega(id);
-    if(!mem)await SyncNotas.listarPaginasCache?.();
-    const doCache=mem||await SyncNotas.abrirPaginaCache?.(id);
+    let doCache=ntMemPega(id);
+    if(!doCache){await SyncNotas.listarPaginasCache?.();doCache=await SyncNotas.abrirPaginaCache?.(id)}
     if(NT.visita!==visita)return;
     if(doCache){
-      NT.paginaDados=doCache;NT.carregando=false;document.title=doCache.titulo||'Sem título';
+      NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;
+      NT.pagina=id;NT.paginaDados=doCache;NT.erro='';NT.carregando=false;NT.sujo=false;NT.latMov=false;ntAbertosCache=null;
+      document.title=doCache.titulo||'Sem título';
       try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
       if(typeof history!=='undefined')ntNavHist(id,op);
-      render();await ntMonta();ntPosMonta(op,bloco);ntPreCarrega(NT);
+      if(!(jaNotas&&ntAtualizaCabecalho())){if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render()}
+      await ntMonta();ntPosMonta(op,bloco);if(!op.restaura&&!bloco)window.scrollTo(0,0);ntPreCarrega(NT);
       (async()=>{try{await smCarga;await SyncNotas.listarPaginas();if(NT.visita!==visita||NT.pagina!==id)return;await ntSincroniza()}catch(e){}})();
       return;
     }
+    NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;
+    NT.pagina=id;NT.paginaDados=null;NT.erro='';NT.carregando=true;NT.sujo=false;NT.latMov=false;ntAbertosCache=null;
+    const conhecido=pgAcharMeta(id);if(conhecido)document.title=conhecido.titulo||'Sem título';
+    try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
+    if(typeof history!=='undefined')ntNavHist(id,op);
+    if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
     await smCarga;
     await SyncNotas.listarPaginas();
     let p;

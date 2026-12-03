@@ -104,3 +104,48 @@ test('1.64.0: app.js gerado tem syncErroTxt, fcFormataCard e versão 1.64.0',()=
   assert.match(css,/\.qnav \.qgrid\{[^}]*max-height:58px/);
   assert.match(css,/\.of-btn\.on\{[^}]*color:#4ade80/);
 });
+
+test('1.79.6: shim.js e sw.js servem SVG como image/svg+xml e reparam cache com MIME errado',async()=>{
+  const cacheMap=new Map(),blobs=[];
+  const ls={bcbr_gh_token:'tok_teste'};
+  class FakeBlob{constructor(parts,opt={}){this.parts=parts;this.type=opt.type||'';this.size=10}slice(){return this}}
+  class FakeResp{constructor(b,opt={}){this._b=b;this.ok=true;this.status=200;const ct=(opt.headers&&opt.headers['Content-Type'])||'';this.headers=new Map([['content-type',ct]])}async blob(){return this._b}}
+  const fetchMock=async(url)=>{
+    const u=String(url);
+    if(u.includes('127.0.0.1:8765'))return {ok:false,status:404};
+    if(u.includes('raw.githubusercontent.com'))return {ok:true,status:200,blob:async()=>new FakeBlob(['<svg/>'],{type:'text/plain'})};
+    return {ok:true,status:200,headers:new Map(),json:async()=>[],text:async()=>'[]'};
+  };
+  const ctx=vm.createContext({
+    window:{BCBR_VERSAO:'1.79.6',addEventListener(){}},
+    document:{body:{appendChild(){}},getElementById:()=>null,createElement:()=>({id:'',style:{}}),addEventListener(){},visibilityState:'visible'},
+    localStorage:{getItem:k=>ls[k]??null,setItem:(k,v)=>{ls[k]=v},removeItem:k=>{delete ls[k]}},
+    sessionStorage:{getItem:()=>null,setItem(){}},
+    navigator:{onLine:true},
+    indexedDB:{open(){return {set onupgradeneeded(_){},set onsuccess(_){},set onerror(_){}}}},
+    caches:{open:async()=>({match:async(k)=>cacheMap.get(k)||null,put:async(k,v)=>{cacheMap.set(k,v)},delete:async(k)=>cacheMap.delete(k)}),keys:async()=>[]},
+    location:{reload(){},search:''},
+    fetch:fetchMock,AbortSignal:{timeout:()=>undefined},
+    Blob:FakeBlob,Response:FakeResp,URL:{createObjectURL:(b)=>{blobs.push(b);return 'blob:svg-'+blobs.length}},
+    setTimeout,clearTimeout,setInterval:()=>0,
+    URLSearchParams,Date,Math,Map,Set,Array,Object,String,Number,Error,Promise,JSON,encodeURIComponent,decodeURIComponent
+  });
+  ctx.window.window=ctx.window;ctx.window.document=ctx.document;
+  vm.runInContext(ler('shim.js').replace('iniciar();',''),ctx);
+
+  const u1=await ctx.window.BCBR.imgDireto('esquema_lirads_2018.svg');
+  assert.equal(u1,'blob:svg-1');
+  assert.equal(blobs[0].type,'image/svg+xml');
+  assert.equal(cacheMap.get('./img/esquema_lirads_2018.svg').headers.get('content-type'),'image/svg+xml');
+
+  // Cache envenenado com text/plain para outro .svg é reparado ao ler do cache
+  cacheMap.set('./img/esquema_avc_isquemico.svg',new FakeResp(new FakeBlob(['<svg/>'],{type:'text/plain'})));
+  const u2=await ctx.window.BCBR.imgDireto('esquema_avc_isquemico.svg');
+  assert.equal(u2,'blob:svg-2');
+  assert.equal(blobs[1].type,'image/svg+xml');
+  assert.equal(cacheMap.get('./img/esquema_avc_isquemico.svg').headers.get('content-type'),'image/svg+xml');
+
+  const sw=ler('sw.js');
+  assert.match(sw,/svg:\s*"image\/svg\+xml"/);
+  assert.match(sw,/!ct\.startsWith\(esperado\)/);
+});

@@ -609,6 +609,7 @@
     try { return await fetch(`https://raw.githubusercontent.com/${REPO}/main/imagens/${encPath(nm)}`, { headers: { Authorization: "token " + tok() } }); }
     catch (e) { imgRawAte = Date.now() + 600000; return null; }
   }
+  const imgMime = (nm, tp) => ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml", avif: "image/avif" }[String(nm || "").split(".").pop().toLowerCase()]) || tp || "image/jpeg";
   async function imgDireto(nomeOrig) {
     const nome = normImgNome(nomeOrig) || String(nomeOrig || "");
     if (!nome) throw new Error("img vazia");
@@ -620,7 +621,11 @@
         const h = (await c.match(chave)) || (await c.match("./img/" + encPath(nome)));
         if (h && h.ok) {
           const b = await h.blob();
-          if (b.size > 0 && !/text\/html|application\/json/i.test(b.type || "")) return URL.createObjectURL(b);
+          if (b.size > 0 && !/text\/html|application\/json/i.test(b.type || "")) {
+            const tp = imgMime(nome, b.type), blob = b.type === tp ? b : new Blob([b], { type: tp });
+            if (b.type !== tp) await c.put(chave, new Response(blob.slice(0), { headers: { "Content-Type": tp } })).catch(() => {});
+            return URL.createObjectURL(blob);
+          }
           await c.delete(chave).catch(() => {});
         }
       } catch (e) {}
@@ -646,8 +651,9 @@
       if (!r || !r.ok) throw errUlt || new Error("img " + (r?.status || 404));
       const b = await r.blob();
       if (!b.size || /text\/html|application\/json/i.test(b.type || "")) throw new Error("img invalida");
-      try { const c = await caches.open("bcbr-img"); await c.put("./img/" + encPath(nome.normalize("NFC")), new Response(b.slice(0), { headers: { "Content-Type": b.type || "image/jpeg" } })); } catch (e) {}   // 1.79: sempre guarda (não só com offline ligado)
-      return URL.createObjectURL(b);
+      const tp = imgMime(nome, b.type), blob = b.type === tp ? b : new Blob([b], { type: tp });
+      try { const c = await caches.open("bcbr-img"); await c.put("./img/" + encPath(nome.normalize("NFC")), new Response(blob.slice(0), { headers: { "Content-Type": tp } })); } catch (e) {}   // 1.79: sempre guarda (não só com offline ligado)
+      return URL.createObjectURL(blob);
     })();
     imgCache.set(nome, p);
     p.then((u) => { imgOk.set(nome, u); imgOk.set(nome.normalize("NFC"), u); if (nomeOrig !== nome) imgOk.set(nomeOrig, u); }).catch(() => imgCache.delete(nome));

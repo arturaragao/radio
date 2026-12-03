@@ -1,6 +1,6 @@
 // Service worker do Banco CBR: guarda o app para abrir sem internet e serve as imagens (./img/<arquivo>)
 // lendo do repositório privado com a chave do aparelho. Imagem vista uma vez fica no aparelho.
-const VERSAO = "bcbr-1.79.5";
+const VERSAO = "bcbr-1.79.6";
 const APP = ["./", "./index.html", "./shim.js", "./app.js", "./vendor/tiptap.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-mask.png", "./apple-touch-icon.png",
   "./laudos/config.js", "./laudos/laudos-app.js", "./laudos/ui/visor.js",
   "./laudos/lib/aprendizado.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
@@ -68,9 +68,23 @@ async function buscaImagem(nome, tk) {
 }
 async function imagem(req, nome) {
   const cache = await caches.open("bcbr-img"), chave = chaveImg(nome);
+  const ext = nome.split(".").pop().toLowerCase();
+  const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml", avif: "image/avif" };
   let hit = await cache.match(chave);
   if (!hit) { hit = await cache.match(req); if (hit && hit.ok) cache.put(chave, hit.clone()).catch(() => {}); }   // cópia antiga com outra chave: migra uma vez
-  if (hit && hit.ok) return hit;
+  if (hit && hit.ok) {
+    const esperado = MIME[ext], ct = (hit.headers?.get?.("content-type") || "").toLowerCase();
+    if (esperado && !ct.startsWith(esperado)) {
+      const b0 = await hit.blob();
+      if (b0.size && !/text\/html|application\/json/i.test(b0.type || "")) {
+        const resp = new Response(b0, { headers: { "Content-Type": esperado } });
+        cache.put(chave, resp.clone()).catch(() => {});
+        return resp;
+      }
+    } else {
+      return hit;
+    }
+  }
   if (pausaAte > Date.now()) return new Response("", { status: 429 });
   const tk = await token();
   const r = await buscaImagem(nome, tk);
@@ -78,8 +92,7 @@ async function imagem(req, nome) {
   pausaAte = 0;
   const b = await r.blob();
   if (!b.size || /text\/html|application\/json/i.test(b.type || "")) return new Response("", { status: 404 });
-  const ext = nome.split(".").pop().toLowerCase();
-  const tipo = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" }[ext] || b.type || "image/jpeg";
+  const tipo = MIME[ext] || b.type || "image/jpeg";
   const resp = new Response(b, { headers: { "Content-Type": tipo } });
   cache.put(chave, resp.clone()); return resp;
 }

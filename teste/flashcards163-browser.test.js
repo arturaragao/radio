@@ -60,6 +60,7 @@ test('Radio 1.63.0: Flashcards atalhos, filtros tema/imagem, questoes.json e blo
   await ate("!!window.FC_QUESTOES&&cards.some(c=>c.id==='fq_tor_img')&&cards.some(c=>c.id==='rz_pan_01')",10000);
 
   await t.test('carregamento de flashcards/questoes.json ("Questões do banco") + filtros tema/imagem com contagens',async()=>{
+    assert.equal(await ev("Boolean(document.querySelector('.fc-grp-det')?.open)"),false,'Grupos por tema inicia fechado');
     // Contagens no filtro de imagem (Todos=4, Com imagem=2, Sem imagem=2) e tag Questões do banco
     const txt=await ev("document.querySelector('#app').textContent");
     assert.match(txt,/Questões do banco · 3/);

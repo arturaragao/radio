@@ -1268,7 +1268,7 @@ function ntEditor(c,blocos,aoMudar){
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
       handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
-      handleDOMEvents:{click:(v,e)=>{const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else if(c===NP)ntPeekAbre(b.p,[...NP.pilha,NP.pagina]);else ntPeekAbre(b.p);return true},   // 1.78: link para bloco (?pagina=…&bloco=…) abre dentro do app; Ctrl/Shift/meio = nova aba
+      handleDOMEvents:{click:(v,e)=>{const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(b.p)}return true},   // 1.79.1: link para página abre como página normal (com Voltar/Avançar); Ctrl/Shift/meio = nova aba
         copy:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false)},cut:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true)},dragstart:()=>{ntLazySel(c);return false},
         dblclick:(v,e)=>{   // 1.56: duplo clique na imagem abre o visualizador das questões (zoom, arrastar, Esc)
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
@@ -1420,7 +1420,7 @@ function ntPaginaLink(){
     addNodeView(){return ({node})=>{
       const dom=document.createElement('div');dom.className='nt-plink';dom.contentEditable='false';dom.setAttribute('role','button');dom.title='Abrir a página';
       let atual=node;const pinta=()=>{dom.dataset.pagina=atual.attrs.pagina||'';ntPlinkTexto(dom)};pinta();
-      const abre=(e,aba)=>{e.preventDefault();const p=pgAchar(atual.attrs.pagina);if(!p){toast('Esta página foi excluída.');return}if(aba)ntAbaAbre(p.id);else ntPeekAbre(p.id)};   // 1.77: clique abre o painel flutuante; Ctrl/Cmd/Shift/meio abrem em aba
+      const abre=(e,aba)=>{e.preventDefault();const p=pgAchar(atual.attrs.pagina);if(!p){toast('Esta página foi excluída.');return}if(aba)ntAbaAbre(p.id);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(p.id)}};   // 1.79.1: clique abre como página normal (com Voltar/Avançar); Ctrl/Cmd/Shift/meio abrem em aba
       dom.addEventListener('click',e=>abre(e,e.ctrlKey||e.metaKey||e.shiftKey));
       dom.addEventListener('auxclick',e=>{if(e.button===1)abre(e,true)});
       return {dom,ignoreMutation:()=>true,update(n){if(n.type!==atual.type)return false;atual=n;pinta();return true}};

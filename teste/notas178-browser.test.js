@@ -61,16 +61,20 @@ test('Radio 1.78.0: link de página discreto, painel instantâneo, link para blo
   assert.equal(await ev("(()=>{const r=document.querySelector('.nt-pm [data-id=alvoX]').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()"), true, 'alvo visível');
   assert.ok(await ev("ntBlocoHref('?pagina=a&bloco=b')?.b==='b'&&ntBlocoHref('./?pagina=a').b===''"));
 
-  // (d) link de texto ?pagina=B sem bloco: painel flutuante; dentro dele, ?pagina=C troca o conteúdo com ←
+  // (d) link de texto ?pagina=B sem bloco: abre como página normal e empilha Voltar (D -> B -> C -> Voltar -> B -> Voltar -> D)
   await mk('pgd178', 'Pagina D fict', [bl('pd', { type: 'paragraph', content: [{ type: 'text', text: 'abre B', marks: [{ type: 'link', attrs: { href: './?pagina=pgb178' } }] }] })]);
   await mk('pge178', 'Pagina E fict', [bl('pe', { type: 'paragraph', content: [{ type: 'text', text: 'abre C', marks: [{ type: 'link', attrs: { href: './?pagina=pgc178' } }] }] })]);
   await ev("ntPainelAbre('pgd178')");
   await ate("NT.pagina==='pgd178'&&!!NT.ed&&!NT.carregando");
   await ev("document.querySelector('.nt-pm a[href*=pagina]').click()");
-  await ate("NP?.pagina==='pgb178'&&!!NP.ed");
-  assert.equal(await ev("NT.pagina"), 'pgd178', 'a página de baixo não mudou');
-  await ev("NP.ed.commands.setContent('<p><a href=\"./?pagina=pgc178\">abre C</a></p>')");
-  await ev("document.querySelector('#nt_pan .nt-pm a[href*=pagina]').click()");
-  await ate("NP?.pagina==='pgc178'&&!!NP.ed&&NP.pilha.includes('pgb178')");
-  assert.equal(await ev("document.querySelector('#nt_pan [data-a=volta]').hidden"), false);
+  await ate("NT.pagina==='pgb178'&&!!NT.ed&&!NT.carregando");
+  assert.equal(await ev("document.getElementById('nt_pan')"), null);
+  assert.equal(await ev("!!document.getElementById('nt_volta')"), true);
+  await ev("NT.ed.commands.setContent('<p><a href=\"./?pagina=pgc178\">abre C</a></p>')");
+  await ev("document.querySelector('.nt-pm a[href*=pagina]').click()");
+  await ate("NT.pagina==='pgc178'&&!!NT.ed&&!NT.carregando");
+  await ev("document.getElementById('nt_volta').click()");
+  await ate("NT.pagina==='pgb178'&&!!NT.ed&&!NT.carregando");
+  await ev("document.getElementById('nt_volta').click()");
+  await ate("NT.pagina==='pgd178'&&!!NT.ed&&!NT.carregando");
 });

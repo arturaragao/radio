@@ -561,12 +561,17 @@
     const fs = [...new Set([...(window.QUESTOES || []).flatMap((q) => [...q.imgs, ...q.imgsCom]), ...fcImgs, ...extras].map(normImgNome).filter(Boolean))];
     let cacheImg = null; try { cacheImg = await caches.open("bcbr-img"); } catch (e) {}
     let n = 0, parar = false;
+    // 1.79: orçamento de cota: no máximo 300 imagens novas por hora e para se o GitHub avisar que sobra pouco (retoma na próxima chamada)
+    let orc = { t: Date.now(), n: 0 }; try { const o0 = JSON.parse(localStorage.getItem("bcbr_img_orc") || "null"); if (o0 && Date.now() - o0.t < 3600000) orc = o0; } catch (e) {}
+    const gastaOrc = () => { orc.n++; try { localStorage.setItem("bcbr_img_orc", JSON.stringify(orc)); } catch (e) {} };
     for (let i = 0; i < fs.length && !parar; i += 3) {
       await Promise.all(fs.slice(i, i + 3).map(async (f) => {
         if (parar || (window.BCBR.pausaAte || 0) > Date.now()) { parar = true; return; }
         const urlImg = "./img/" + encPath(f);
         try {
-          if (cacheImg && ((await cacheImg.match(urlImg)) || (await cacheImg.match("./img/" + f)))) return;
+          if (cacheImg && ((await cacheImg.match("./img/" + encPath(f.normalize("NFC")))) || (await cacheImg.match(urlImg)))) return;
+          if (orc.n >= 300 || (window.BCBR.cota && window.BCBR.cota.rest < 1500)) { parar = true; return; }
+          gastaOrc();
           const r = await fetch(urlImg);
           if (r.status === 403 || r.status === 429) { parar = true; return; }
           if (!r.ok) await imgDireto(f);
@@ -593,6 +598,17 @@
     imgCache.set(nome, Promise.resolve(u));
     return u;
   };
+  let imgLocalAte = 0, imgLocalOk = false, imgRawAte = 0;
+  async function imgLocalOuRaw(nm) {
+    if (Date.now() >= imgLocalAte) {
+      try { imgLocalOk = (await fetch("http://127.0.0.1:8765/saude", { cache: "no-store", signal: AbortSignal.timeout(300) })).ok; } catch (e) { imgLocalOk = false; }
+      imgLocalAte = Date.now() + (imgLocalOk ? 600000 : 120000);
+    }
+    if (imgLocalOk) { try { const r = await fetch("http://127.0.0.1:8765/imagens/" + encPath(nm), { cache: "no-store" }); if (r.ok) return r; } catch (e) {} }
+    if (Date.now() < imgRawAte) return null;
+    try { return await fetch(`https://raw.githubusercontent.com/${REPO}/main/imagens/${encPath(nm)}`, { headers: { Authorization: "token " + tok() } }); }
+    catch (e) { imgRawAte = Date.now() + 600000; return null; }
+  }
   async function imgDireto(nomeOrig) {
     const nome = normImgNome(nomeOrig) || String(nomeOrig || "");
     if (!nome) throw new Error("img vazia");
@@ -600,30 +616,37 @@
     const p = (async () => {
       try {
         const c = await caches.open("bcbr-img");
-        const h = (await c.match("./img/" + encPath(nome))) || (await c.match("./img/" + nome));
+        const chave = "./img/" + encPath(nome.normalize("NFC"));   // 1.79: mesma chave canônica do sw.js (1 só match)
+        const h = (await c.match(chave)) || (await c.match("./img/" + encPath(nome)));
         if (h && h.ok) {
           const b = await h.blob();
           if (b.size > 0 && !/text\/html|application\/json/i.test(b.type || "")) return URL.createObjectURL(b);
-          await c.delete("./img/" + encPath(nome)).catch(() => {});
+          await c.delete(chave).catch(() => {});
         }
       } catch (e) {}
-      const tentativas = [...new Set([nome, nome.normalize("NFC"), nome.normalize("NFD")])];
+      const tentativas = [...new Set([nome.normalize("NFC"), nome, nome.normalize("NFD")])];
       let r = null, errUlt = null;
+      // 1.79: fora da API REST (cota): (a) servidor local do PC, (b) raw.githubusercontent.com com a chave, (c) API só como último recurso
       for (const nm of tentativas) {
-        try {
-          r = await api(`/repos/${REPO}/contents/imagens/${encPath(nm)}`, { accept: "raw" });
-          if (r && r.ok) break;
-        } catch (e) {
-          errUlt = e;
-          if (e?.status !== 404) throw e;
+        r = await imgLocalOuRaw(nm);
+        if (r && r.ok) break;
+        if (r && (r.status === 429 || r.status === 403)) throw Object.assign(new Error("img " + r.status), { status: r.status });
+      }
+      if (!r || !r.ok) {
+        for (const nm of tentativas) {
+          try {
+            r = await api(`/repos/${REPO}/contents/imagens/${encPath(nm)}`, { accept: "raw" });
+            if (r && r.ok) break;
+          } catch (e) {
+            errUlt = e;
+            if (e?.status !== 404) throw e;
+          }
         }
       }
       if (!r || !r.ok) throw errUlt || new Error("img " + (r?.status || 404));
       const b = await r.blob();
       if (!b.size || /text\/html|application\/json/i.test(b.type || "")) throw new Error("img invalida");
-      if (offlineAtivo()) {
-        try { const c = await caches.open("bcbr-img"); await c.put("./img/" + encPath(nome), new Response(b.slice(0), { headers: { "Content-Type": b.type || "image/jpeg" } })); } catch (e) {}
-      }
+      try { const c = await caches.open("bcbr-img"); await c.put("./img/" + encPath(nome.normalize("NFC")), new Response(b.slice(0), { headers: { "Content-Type": b.type || "image/jpeg" } })); } catch (e) {}   // 1.79: sempre guarda (não só com offline ligado)
       return URL.createObjectURL(b);
     })();
     imgCache.set(nome, p);
@@ -642,14 +665,7 @@
     let nome = m[1]; try { nome = decodeURIComponent(nome); } catch (e) {}
     imgDireto(nome).then((u) => { el.hidden = false; el.src = u; }).catch(() => { if (el.classList.contains("fc-img")) el.hidden = true; });
   }, true);
-  document.addEventListener("load", (ev) => {
-    const el = ev.target; if (!el || el.tagName !== "IMG") return;
-    const m = String(el.getAttribute("src") || "").match(/(?:^|\/)(?:img|imagens)\/([^?#]+)$/);
-    if (m) {
-      let nome = m[1]; try { nome = decodeURIComponent(nome); } catch (e) {}
-      if (!imgOk.has(nome)) imgDireto(nome).catch(() => {});
-    }
-  }, true);
+  // 1.79: sem listener "load" que relia toda <img> pela API; só a falha (listener "error" acima) aciona imgDireto.
   Object.assign(window.BCBR, { imgDireto, passarChaveSW, carregarDados, kvGet });
 
   // ---------- aviso "versão nova / questões novas" (o app abre na hora com a cópia do aparelho e se atualiza por trás) ----------

@@ -152,7 +152,7 @@ async function ofDesligar(){
 function ofAlterna(){return ofAtivo()?ofDesligar():ofLigar()}
 async function ofAtualizaFundo(){
   if(!ofAtivo()||OF.baixando||navigator.onLine===false)return;
-  const ag=Date.now();if(ag-OF.ultFundo<120000)return;OF.ultFundo=ag;
+  const ag=Date.now();if(ag-OF.ultFundo<600000)return;   // 1.79: a cada 10 min (era 2) — cota do GitHubOF.ultFundo=ag;
   try{
     if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration();await reg?.update?.().catch(()=>{})}
     await ofBaixaTudo(true);

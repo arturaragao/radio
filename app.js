@@ -1,4 +1,4 @@
-// Banco CBR app 1.78.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.79.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -732,6 +732,10 @@
  * com CAS e devolve {d,sha}; receberLegado(storage) importa pendências antigas.
  * Cache é opcional, assíncrono, nunca bloqueia a fila ou emite avisos de quota.
  * Confirmação = PUT da página + PUT do índice. Falha deixa a entrada pendente.
+ * 1.79.0 (cota do GitHub): salvar = 2 chamadas (PUT página com o sha conhecido + PUT índice a partir do índice em memória, sem GET de conferência;
+ *   409 → aí relê e funde). Abrir = cache por sha (0 chamadas) ou 1 GET `raw` (sem base64 nem git/blobs); quem só lê nunca regrava o índice.
+ *   Índice leve: `origem` do Notion fica só na página (no índice só tipo/notionId/titulo, usados no vínculo de links da importação).
+ *   Página grande (>300 KB) salva após ~10 s ocioso, ao ocultar a aba ou ao abrir outra página; fila grande só no IndexedDB (marcador no localStorage).
  * 1.49.1 (perda real 12/11): nunca descartar texto. Com base desconhecida/≠ remoto, após 409, na migração e na fila
  *   antiga, os blocos são UNIDOS por id (mesmo id → o mais novo; bloco só do remoto fica). Página vazia não apaga remoto
  *   com conteúdo. Migração só limpa o plano após reler cada arquivo e achar todos os ids. PUT que reduziria >50% do texto
@@ -751,7 +755,9 @@ function criarSyncNotas(o){
   const pend=new Map(),abertas=new Map(),shas=new Map(),revisoes=new Map(),legadoPreservado=[];
   const mudou=()=>{o.alterou?.()};
   const msgErro=e=>o.descreveErro?o.descreveErro(e):(e?.message||'Erro de sincronização');
-  const metadados=p=>({id:p.id,titulo:p.titulo||'',pasta:p.pasta||'',ordem:p.ordem||0,atualizado:p.atualizado||'',sha:p.sha,...(p.fixada?{fixada:true}:{}),...(p.oculta?{oculta:true}:{}),...(p.larga?{larga:true}:{}),...(p.copiaDe?{copiaDe:p.copiaDe}:{}),...(p.origem?{origem:clone(p.origem)}:{})});
+  const slimOrigem=x=>{if(!x||typeof x!=='object')return undefined;const r={};for(const k of ['tipo','notionId','titulo'])if(x[k]!=null)r[k]=x[k];return Object.keys(r).length?r:undefined};
+  const metadados=p=>({id:p.id,titulo:p.titulo||'',pasta:p.pasta||'',ordem:p.ordem||0,atualizado:p.atualizado||'',sha:p.sha,...(p.fixada?{fixada:true}:{}),...(p.oculta?{oculta:true}:{}),...(p.larga?{larga:true}:{}),...(p.copiaDe?{copiaDe:p.copiaDe}:{}),...(slimOrigem(p.origem)?{origem:slimOrigem(p.origem)}:{})});
+  const semOrigemPesada=m=>{if(!m||!m.origem)return m;const r=slimOrigem(m.origem),{origem,...resto}=m;return r?{...resto,origem:r}:resto};
   const lista=()=>{const m=new Map(indice.map(p=>[p.id,p]));for(const {p} of pend.values()){if(p.excluida)m.delete(p.id);else m.set(p.id,metadados({...m.get(p.id),...p}))}return [...m.values()]};
   function cache(k,v){try{Promise.resolve(o.cache?.set(k,clone(v))).catch(()=>{})}catch(e){}}
   async function cacheLer(k){try{return await o.cache?.get(k)}catch(e){return null}}
@@ -763,7 +769,9 @@ function criarSyncNotas(o){
       const p2=Promise.resolve(o.cache.set('notas:fila:idx',[...pend.keys()]));
       const ambos=Promise.all([p1,p2]);
       ambos.catch(()=>{});
-      filaWrites=filaWrites.then(()=>ambos).catch(()=>{e.idb=false;if(localFalhou){e.volatil=true;clearTimeout(timer);timer=setTimeout(()=>enviar(),0);mudou()}});
+      filaWrites=filaWrites.then(()=>ambos).catch(()=>{e.idb=false;let ok=!localFalhou&&!e.marcador;
+        if(e.marcador){try{o.storage.setItem(e.k,JSON.stringify(e));e.marcador=false;ok=true}catch(x){}}   // IndexedDB falhou: volta a guardar inteira no localStorage
+        if(!ok){e.volatil=true;clearTimeout(timer);timer=setTimeout(()=>enviar(),0);mudou()}});
       return true;
     }catch(err){
       return false;
@@ -776,19 +784,21 @@ function criarSyncNotas(o){
       await o.cache.set('notas:fila:idx',[...pend.keys()]);
     }).catch(()=>{});
   }
+  const LIM_LOCAL=1500000,LIM_GRANDE=300000;   // acima de LIM_LOCAL a página inteira vai só ao IndexedDB; acima de LIM_GRANDE o envio espera ociosidade
   function persistir(e){
-    let localOk=false;
-    try{o.storage.setItem(e.k,JSON.stringify(e));localOk=true}catch(x){localOk=false}
+    let localOk=false,json='';try{json=JSON.stringify(e)}catch(x){}
+    e.grande=json.length>LIM_GRANDE;e.marcador=!!(o.cache?.set&&json.length>LIM_LOCAL);
+    try{o.storage.setItem(e.k,e.marcador?JSON.stringify({k:e.k,p:{id:e.p.id},em:e.em,criadoEm:e.criadoEm,rev:e.rev,marcador:true}):json);localOk=true}catch(x){localOk=false}
     const idbOk=gravaFilaIdb(e,!localOk);
     if(!localOk&&idbOk){try{o.storage?.removeItem(e.k)}catch(x){}}
-    e.idb=idbOk;
+    e.idb=idbOk;if(e.marcador&&!idbOk){try{o.storage.setItem(e.k,json);e.marcador=false;localOk=true}catch(x){}}
     e.volatil=!(localOk||idbOk);
     return !e.volatil;
   }
   function carregarFila(){
     try{for(const [k,e] of pend)if(!e.volatil&&!e.idb&&!o.storage?.getItem(k))pend.delete(k);
       for(let i=0;i<(o.storage?.length||0);i++){const k=o.storage.key(i);if(!k?.startsWith(prefixo))continue;
-      try{const e=JSON.parse(o.storage.getItem(k));if(e?.p?.id&&e.rev){const cur=pend.get(k);if(!cur||(!cur.volatil&&((e.em||0)>(cur.em||0)||((e.em||0)===(cur.em||0)&&String(e.rev)>String(cur.rev))))){chaveId(e.p.id);e.k=k;e.criadoEm=cur?.criadoEm||e.criadoEm||e.em;pend.set(k,e)}}}catch(e){erro='Uma página pendente não pôde ser lida; a cópia local foi preservada.'}
+      try{const e=JSON.parse(o.storage.getItem(k));if(e?.p?.id&&e.rev&&!e.marcador){const cur=pend.get(k);if(!cur||(!cur.volatil&&((e.em||0)>(cur.em||0)||((e.em||0)===(cur.em||0)&&String(e.rev)>String(cur.rev))))){chaveId(e.p.id);e.k=k;e.criadoEm=cur?.criadoEm||e.criadoEm||e.em;pend.set(k,e)}}}catch(e){erro='Uma página pendente não pôde ser lida; a cópia local foi preservada.'}
     }}catch(e){}
   }
   function hidratarFila(){
@@ -826,6 +836,8 @@ function criarSyncNotas(o){
       return {...f,d:dec(f.content)};
     }catch(e){if(e.status===404)return {d:null,sha:null};throw e}
   }
+  // 1.79: leitura `raw` (1 chamada, sem base64 nem git/blobs; vale até 100 MB). Não traz sha: quem chama usa o do índice.
+  async function lerRaw(path){const r=await api('contents/'+path,{accept:'raw'});return JSON.parse(typeof r?.text==='function'?await r.text():JSON.stringify(r))}
   async function put(path,d,sha){const body={message:'notas: '+path,branch:'main',content:b64(JSON.stringify(d))};if(sha)body.sha=sha;const r=await api('contents/'+path,{method:'PUT',body:JSON.stringify(body)});if(!r?.content?.sha)throw Error('GitHub não confirmou sha');return r.content.sha}
   const conflito=e=>e.status===409||e.status===422;
   async function listarPaginasCache(){
@@ -851,23 +863,24 @@ function criarSyncNotas(o){
     if(c.sha)shas.set(id,c.sha);tamanhos.set(id,textoDe(p.doc));abertas.set(id,clone(p));return clone(p);
   }
   async function abrirPagina(id){
-    chaveId(id);await hidratarFila();const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));return clone(e.p)}
+    chaveId(id);await hidratarFila();descarregarGrandes(id);const e=pendente(id);if(e?.p.doc){abertas.set(id,clone(e.p));return clone(e.p)}
     const meta=lista().find(p=>p.id===id),atual=abertas.get(id),rev=revisoes.get(id)||0;
     if(atual&&meta?.sha&&shas.get(id)===meta.sha&&!e)return clone(atual);
     let p,f=null;
-    try{f=await ler(caminho(id));if(!f.d||f.d.excluida)throw Object.assign(Error('Página não encontrada'),{status:404});p=f.d;shas.set(id,f.sha);tamanhos.set(id,textoDe(f.d.doc));cache('notas:pagina:'+id,{sha:f.sha,p})}
-    catch(x){const c=await cacheLer('notas:pagina:'+id);if(!c?.p)throw x;p=c.p}
-    if(f?.d){
-      const noIndice=indice.find(x=>x.id===id);
-      if(!noIndice||(noIndice.sha!==f.sha&&String(f.d.atualizado||'')>=String(noIndice.atualizado||''))){
-        indice=[...indice.filter(x=>x.id!==id),metadados({...f.d,sha:f.sha})];mudou();
-        await atualizarIndice(id).catch(()=>{});
-      }
+    const c0=meta?.sha?await cacheLer('notas:pagina:'+id):null;   // cache por sha: igual ao do índice = nenhuma chamada
+    if(c0?.p&&c0.sha===meta.sha&&!c0.p.excluida){p=c0.p;shas.set(id,c0.sha);tamanhos.set(id,textoDe(p.doc))}
+    else{
+      try{f=meta?.sha?{d:await lerRaw(caminho(id)),sha:meta.sha}:await ler(caminho(id));if(!f.d||f.d.excluida)throw Object.assign(Error('Página não encontrada'),{status:404});p=f.d;shas.set(id,f.sha);tamanhos.set(id,textoDe(f.d.doc));cache('notas:pagina:'+id,{sha:f.sha,p})}
+      catch(x){const c=await cacheLer('notas:pagina:'+id);if(!c?.p)throw x;p=c.p}
+      // Só repara índice sem entrada (página órfã); divergência de sha NÃO regrava o índice (quem só lê não gasta PUT nem causa ping-pong entre aparelhos).
+      if(f?.d&&!meta){indice=[...indice.filter(x=>x.id!==id),metadados({...f.d,sha:f.sha})];mudou();await atualizarIndice(id,f.d,f.sha).catch(()=>{})}
     }
     const novo=pendente(id);if((revisoes.get(id)||0)!==rev&&novo?.p.doc)p=novo.p;else if(e)p={...p,...e.p};
     if(p.origem===null)delete p.origem;
     abertas.set(id,clone(p));return clone(p);
   }
+  // Abrir outra página (ou ocultar a aba) envia já o que estava esperando ociosidade.
+  function descarregarGrandes(id){if([...pend.values()].some(x=>x.grande&&x.p.id!==id))enviar().catch(()=>{})}
   function salvarPagina(p){
     chaveId(p.id);const antPend=pendente(p.id),anterior=antPend?.p||abertas.get(p.id)||{},em=Date.now(),
       novo={...clone(anterior),...clone(p),atualizado:p.atualizado||new Date().toISOString(),aparelhoId:aparelho};
@@ -876,17 +889,26 @@ function criarSyncNotas(o){
     if(p.doc&&anterior.doc&&textoDe(p.doc)<textoDe(anterior.doc))apagou.add(p.id);
     pend.set(k,e);revisoes.set(p.id,(revisoes.get(p.id)||0)+1);
     if(novo.excluida)abertas.delete(p.id);else if(abertas.has(p.id)||novo.doc)abertas.set(p.id,clone(novo));
-    const duravel=persistir(e),ms=duravel?(o.atraso??1500):0;clearTimeout(timer);timer=setTimeout(()=>enviar(),ms);if(ms>=10000&&typeof timer?.unref==='function')timer.unref();mudou();return true;
+    const duravel=persistir(e),ms=duravel?(e.grande?Math.max(o.atraso??1500,o.atrasoGrande??10000):(o.atraso??1500)):0;clearTimeout(timer);timer=setTimeout(()=>enviar(),ms);if(ms>=10000&&typeof timer?.unref==='function')timer.unref();mudou();return true;
   }
-  async function atualizarIndice(id){
+  // Índice sem GET: parte do índice em memória (indice+indiceSha, sempre um par coerente) e só relê após 409.
+  // `pag` = página já gravada (ou lida) com o `sha` dela; null/excluida retira a entrada. Ao gravar, remove `origem` pesada (migração automática).
+  async function putIndice(l,sha){
+    const body={message:'notas: '+indicePath,branch:'main',content:b64(JSON.stringify(l))};if(sha)body.sha=sha;
+    const r=await api('contents/'+indicePath,{method:'PUT',body:JSON.stringify(body),etag:''});   // etag:'' só pede o ETag na resposta (sem If-None-Match)
+    if(!r?.content?.sha)throw Error('GitHub não confirmou sha');return {sha:r.content.sha,etag:r.etag||''};
+  }
+  async function atualizarIndice(id,pag,sha){
+    const entrada=pag&&!pag.excluida?metadados({...pag,sha}):null;let f=null;
     for(let t=0;t<8;t++){
-      const pagina=await ler(caminho(id)),f=await ler(indicePath);if(!pagina.d)throw Error('Página ainda não confirmada');
-      if(f.d!==null&&!Array.isArray(f.d))throw Error('Índice de páginas inválido');
-      const l=(f.d||[]).filter(p=>p.id!==id);if(!pagina.d.excluida)l.push(metadados({...pagina.d,sha:pagina.sha}));
-      try{const sha=await put(indicePath,l,f.sha);indice=l;indiceSha=sha;etag='';cache('notas:indice',l);
-        // Um PUT concorrente pode ter ocorrido entre o GET da página e o PUT do índice.
-        const conf=await ler(caminho(id));if(conf.sha!==pagina.sha)continue;return pagina;
-      }catch(e){if(!conflito(e))throw e}
+      let base,bsha;
+      if(f){base=f.d||[];bsha=f.sha}
+      else if(indiceSha){base=indice;bsha=indiceSha}
+      else{f=await ler(indicePath);base=f.d||[];bsha=f.sha}
+      if(!Array.isArray(base))throw Error('Índice de páginas inválido');
+      const l=base.filter(p=>p.id!==id).map(semOrigemPesada);if(entrada)l.push(entrada);
+      try{const r=await putIndice(l,bsha);indice=l;indiceSha=r.sha;etag=r.etag;indiceConhecido=true;cache('notas:indice',l);return {d:pag,sha}}
+      catch(e){if(!conflito(e))throw e;f=await ler(indicePath)}
     }throw Error('Índice ocupado; a página permanece na fila.');
   }
   // 1.49.1: nunca descartar texto. União por id: bloco só do remoto fica; mesmo id → o de `atualizado` mais novo.
@@ -918,22 +940,23 @@ function criarSyncNotas(o){
   }
   async function gravar(p,uniao=false){
     let f=null,sha=shas.get(p.id),teveConflito=false;if(uniao||!p.doc||!sha){f=await ler(caminho(p.id));sha=f.sha}
-    if(f&&!f.d&&p.excluida){await atualizarIndice(p.id).catch(()=>{});return {d:{...p,excluida:true},sha:null}}
+    if(f&&!f.d&&p.excluida){await atualizarIndice(p.id,null).catch(()=>{});return {d:{...p,excluida:true},sha:null}}
     let unir=uniao||(!!f&&shas.get(p.id)!==f.sha);   // base desconhecida/diferente do remoto
     for(let t=0;t<8;t++){
       let completo={...(f?.d||{}),...p};
       if(f?.d&&uniao&&String(f.d.atualizado||'')>=String(p.atualizado||''))completo={...p,...f.d};   // metadados: o mais novo
+      if(!p.doc&&f?.d?.origem&&p.origem&&typeof p.origem==='object')completo.origem={...f.d.origem,...p.origem};   // 1.79: patch de metadados traz origem enxuta do índice; não apaga imagens/importadoEm da página
       delete completo.sha;if(completo.origem===null||(p.doc&&!('origem' in p)&&!(uniao&&completo===f?.d)))delete completo.origem;
       if(p.doc&&f?.d?.doc&&unir)completo.doc={...p.doc,blocos:unirBlocos(blocosDe(p.doc),blocosDe(f.d.doc))};
       if(!completo.doc)throw Error('Conteúdo da página indisponível; alteração preservada.');
-      if(f?.d&&!f.d.excluida&&(uniao||docVazio(completo.doc))&&JSON.stringify(completo.doc)===JSON.stringify(f.d.doc)){const r=await atualizarIndice(p.id);if(teveConflito)o.aoResolverConflito?.(p.id);return r}   // nada a acrescentar
+      if(f?.d&&!f.d.excluida&&(uniao||docVazio(completo.doc))&&JSON.stringify(completo.doc)===JSON.stringify(f.d.doc)){const r=await atualizarIndice(p.id,f.d,f.sha);if(teveConflito)o.aoResolverConflito?.(p.id);return r}   // nada a acrescentar
       if(f?.d&&!f.d.excluida&&docVazio(completo.doc)&&!docVazio(f.d.doc))completo.doc=clone(f.d.doc);   // página vazia nunca apaga remoto com conteúdo
       try{
         if(!f&&!apagou.has(p.id)&&p.id!=='notas-recuperadas'&&textoDe(completo.doc)<(tamanhos.get(p.id)||0)*0.5){f=await ler(caminho(p.id));if(f.sha!==sha){unir=true;continue}}
         const antes=f?.d?.doc?textoDe(f.d.doc):0;
         if(antes>0&&textoDe(completo.doc)<antes*0.5&&!apagou.has(p.id)&&p.id!=='notas-recuperadas'&&!f.d.excluida)await guardarCopia(p.id,f);
         sha=await put(caminho(p.id),completo,sha);shas.set(p.id,sha);tamanhos.set(p.id,textoDe(completo.doc));
-        const resInd=await atualizarIndice(p.id);
+        const resInd=await atualizarIndice(p.id,completo,sha);
         if(teveConflito)o.aoResolverConflito?.(p.id);
         return resInd;
       }catch(e){if(!conflito(e))throw e;teveConflito=true;f=await ler(caminho(p.id));sha=f.sha;unir=true}
@@ -1046,6 +1069,7 @@ function criarSyncNotas(o){
     const pgs=await listarPaginas(),imgs=new Set(),colhe=x=>{const s=JSON.stringify(x||'');for(const m of s.matchAll(/\.\/img\/([^"'\s?#<>\\]+)/g)){let nm=m[1];try{nm=decodeURIComponent(nm)}catch(e){}imgs.add(nm)}};
     let n=0;
     for(const m of pgs){
+      if(o.cotaBaixa?.())break;   // 1.79: cota do GitHub quase no fim: para e retoma na próxima rodada
       try{
         let p=abertas.get(m.id);
         if(!p||!m.sha||shas.get(m.id)!==m.sha){
@@ -1069,8 +1093,9 @@ function criarSyncNotas(o){
   }));
   return {listarPaginas,listarPaginasCache,abrirPagina,abrirPaginaCache,baixarTodas,salvarPagina,versoes,restaurar,enviar,integrarPlano,receberLegado,pendentesDetalhe,pronto:hidratarFila(),
     resumo:()=>({pendentes:pend.size,volatil:[...pend.values()].some(e=>e.volatil),erro,ultima,enviando:!!voo,indiceConhecido,criadoEmMin:pend.size?criadoEmMin():0}),
+    descarregar:()=>enviar(),
     paginasMeta:()=>clone(lista()),
-    estado:()=>({paginas:clone(lista()),abertas:clone(Object.fromEntries(abertas)),pendentes:pend.size,volatil:[...pend.values()].some(e=>e.volatil),erro,ultima,enviando:!!voo,indiceConhecido,legado:clone(legadoPreservado)})};
+    estado:()=>({paginas:clone(lista()).map(m=>{const og=abertas.get(m.id)?.origem;return og?{...m,origem:clone(og)}:m}),abertas:clone(Object.fromEntries(abertas)),pendentes:pend.size,volatil:[...pend.values()].some(e=>e.volatil),erro,ultima,enviando:!!voo,indiceConhecido,legado:clone(legadoPreservado)})};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={criarSyncNotas};
 
@@ -1137,9 +1162,13 @@ const SyncNotas=typeof BCBR==='undefined'?null:criarSyncNotas({
   aoFalhar:e=>{try{window.RadioFila?.aoFalhar?.(e)}catch(x){}},
   descreveErro:e=>typeof window!=='undefined'&&window.RadioFila?.descreveErro?window.RadioFila.descreveErro(e):(e?.message||'Erro de sincronização'),
   podeEnviar:()=>{const b=typeof window!=='undefined'&&window.BCBR;if(!b)return true;if((b.pausaAte||0)>Date.now())return false;let tk='';try{tk=localStorage.getItem('bcbr_gh_token')||''}catch(e){}return !(b.chaveErro&&(!b.chaveErroToken||b.chaveErroToken===tk))},
+  cotaBaixa:()=>{const c=typeof window!=='undefined'&&window.BCBR?.cota;return !!c&&c.rest<1500},
   alterou:()=>{if(typeof RadioFila!=='undefined')RadioFila.atualizaUI();else if(typeof rdPinta==='function')rdPinta();if(typeof ntLateralPinta==='function')ntLateralPinta()}
 });
 if(typeof window!=='undefined'){
+  const descarrega=()=>{try{SyncNotas?.enviar()}catch(e){}};
+  window.addEventListener('pagehide',descarrega);
+  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')descarrega()});
   window.addEventListener('online',()=>{if(typeof RadioFila==='undefined')SyncNotas?.enviar().then(()=>smPuxar())});
   window.addEventListener('storage',e=>{if(e.key?.startsWith('bcbr_paginas_pendentes_v2:')){if(typeof RadioFila!=='undefined')RadioFila.tentarAgora('storage');else SyncNotas?.enviar().then(()=>smPuxar())}});
 }
@@ -2731,6 +2760,13 @@ function smNativoTarefas(){
 const ntCtx=()=>({ed:null,el:null,timer:null,shown:null,sujo:false,posImg:null,alvo:null,barra:null,buscaEl:null,grupoArrasto:null});
 const NT={...ntCtx(),sync:null};
 let NP=null;
+// 1.79: vai-e-vem entre páginas inteiras. pilha/fut = lugares já visitados {pagina,scroll,foco}; seq = posição no history do navegador (pushState {ntSeq}).
+const NTN={pilha:[],fut:[],seq:0,ign:[]};   // ign: popstates que nós mesmos provocamos (history.go depois de já ter restaurado)
+try{NTN.seq=Number(history.state?.ntSeq)||0}catch(e){}
+// últimas páginas abertas, já com o doc em memória: voltar a elas não lê disco nem rede (valem enquanto o índice diz que são a mesma versão)
+const ntMem=new Map();
+function ntMemGuarda(id,p){if(!id||!p?.doc)return;ntMem.delete(id);ntMem.set(id,p);while(ntMem.size>5)ntMem.delete(ntMem.keys().next().value)}
+function ntMemPega(id){const p=ntMem.get(id);if(!p)return null;const m=pgAcharMeta(id);return m&&String(m.atualizado||'')===String(p.atualizado||'')?p:null}
 const NT_ABERTOS='bcbr_nt_abertos',NT_COR='bcbr_nt_cor',NT_LAT='bcbr_nt_lat',NT_COR_PAD='bcbr_nt_cor_padrao',NT_LATW='bcbr_nt_latw',NT_PT_FECHADAS='bcbr_nt_pastas_fechadas';
 
 // ===== Funções puras: documento <-> blocos, migração das notas antigas =====
@@ -2810,7 +2846,7 @@ function ntSalvaDoc(c=NT){   // c: contexto do editor (NT = página principal; N
   if(c.idleId&&typeof cancelIdleCallback==='function'){cancelIdleCallback(c.idleId);c.idleId=0}
   if(!c.ed||!c.paginaDados)return;
   if(c._progFlush)c._progFlush();
-  const ant=c.shown||[],blocos=ntBlocos(c.ed.getJSON(),ant);c.sujo=false;
+  const ant=c.shown||[],blocos=ntBlocos(ntLazyJson(c),ant);c.sujo=false;
   if(ntIgual(blocos,ant))return;
   ntLembSincroniza(ant,blocos);
   c.paginaDados={...c.paginaDados,doc:{v:1,blocos},atualizado:ntAgora()};
@@ -2828,7 +2864,7 @@ function ntAbertosGrava(s){ntAbertosCache=s;try{localStorage.setItem(NT_ABERTOS,
 if(typeof window!=='undefined')window.addEventListener('storage',e=>{if(e.key===NT_ABERTOS)ntAbertosCache=null});
 function ntAberto(id){return !!id&&ntAbertosLer().has(id)}
 function ntAbertoSalva(id,aberto){if(!id)return;const s=ntAbertosLer();aberto?s.add(id):s.delete(id);ntAbertosGrava(s)}
-function ntPoeAberto(dom,aberto){dom.classList.toggle('is-open',aberto);dom.querySelector(':scope>button')?.setAttribute('aria-expanded',String(aberto))}
+function ntPoeAberto(dom,aberto,semLazy){if(aberto&&!semLazy)ntLazyDom(dom);dom.classList.toggle('is-open',aberto);dom.querySelector(':scope>button')?.setAttribute('aria-expanded',String(aberto))}
 // 1.53: abrir/fechar à mão mantém o toggle onde está na tela. Ao fechar, o editor guarda a altura que tinha (min-height até a próxima edição) para a página
 // não encolher e subir sozinha no fim da rolagem; o resto (altura mudando acima) é compensado pela diferença de `top`.
 function ntAbreFixo(dom,aberto){
@@ -2840,8 +2876,9 @@ function ntAbreFixo(dom,aberto){
 function ntSoltaAltura(c){if(c.el?.style.minHeight)c.el.style.minHeight=''}
 // Ctrl+Alt+T abre/fecha todos os toggles da página do editor `c`; Ctrl+Enter, o toggle do cursor. Só estado de tela (classe + localStorage): fora do documento, do histórico e do sync.
 function ntTodosNo(c){
-  const ds=[...c.el.querySelectorAll('[data-type="details"]')];
+  let ds=[...c.el.querySelectorAll('[data-type="details"]')];
   const abrir=!(ds.length&&ds.every(d=>d.classList.contains('is-open')));
+  if(abrir&&c.lazy?.size){ntLazyTudo(c);ds=[...c.el.querySelectorAll('[data-type="details"]')]}   // 1.79: abrir tudo = montar tudo
   ds.forEach(d=>ntPoeAberto(d,abrir));
   const s=ntAbertosLer();ds.forEach(d=>{if(d.dataset.id)abrir?s.add(d.dataset.id):s.delete(d.dataset.id)});ntAbertosGrava(s);   // (só os desta página: os das outras guardam o seu)
   return true;
@@ -2852,6 +2889,103 @@ function ntToggleCursor(c){
   if(n?.type.name==='details')return abre(sel.from,n);
   for(let d=$.depth;d>=1;d--)if($.node(d).type.name==='details')return abre($.before(d),$.node(d));
   return false;
+}
+
+// ===== 1.79: página gigante abre rápido — toggles FECHADOS sob demanda =====
+// Só em página grande (> NT_LAZY_NOS nós): no editor, o conteúdo de cada toggle fechado vira um parágrafo vazio ("toque") e o conteúdo real fica em
+// c.lazy (id do toggle -> JSON). Ao abrir (clique, Ctrl+Enter, link para bloco, busca, copiar/arrastar) ele é montado por transação fora do histórico.
+// O JSON salvo/sincronizado é sempre o completo (ntLazyJson recoloca o conteúdo guardado); `c.shown` e o formato salvo não mudam.
+let NT_LAZY_NOS=4000;
+function ntContaNos(n){let k=1;if(n&&n.content)for(const f of n.content)k+=ntContaNos(f);return k}
+function ntLazyDecide(c,blocos){
+  c.lazy=new Map();c._lazyVistos=new Set();c.lazyOn=false;
+  let t=0;for(const b of blocos||[]){t+=ntContaNos(b.conteudo);if(t>NT_LAZY_NOS){c.lazyOn=true;break}}
+}
+function ntLazyPoda(c,n,vistos){
+  if(!n||!n.content)return n;
+  if(n.type==='details'&&n.content.length===2){
+    const id=n.attrs?.id,[sum,cont]=n.content;
+    if(id&&!vistos.has(id)&&cont?.type==='detailsContent'&&cont.content?.length&&!(cont.content.length===1&&!cont.content[0].content)&&!ntAberto(id)){
+      vistos.add(id);c.lazy.set(id,cont.content);
+      return {...n,content:[sum,{...cont,content:[{type:'paragraph'}]}]};
+    }
+    if(id)vistos.add(id);
+  }
+  let mud=false;const f=n.content.map(x=>{const y=ntLazyPoda(c,x,vistos);if(y!==x)mud=true;return y});
+  return mud?{...n,content:f}:n;
+}
+function ntLazyBlocos(c,blocos){
+  if(!c.lazyOn)return blocos;
+  return blocos.map(b=>{const k=ntLazyPoda(c,b.conteudo,c._lazyVistos);return k===b.conteudo?b:{...b,conteudo:k}});
+}
+const ntLazyEhToque=dc=>!!dc&&dc.type.name==='detailsContent'&&dc.childCount===1&&dc.firstChild.type.name==='paragraph'&&!dc.firstChild.content.size;
+// Monta o conteúdo guardado dos toggles-toque em [de,ate] (ou só o `id`). raso: os toggles fechados de dentro viram toque de novo; senão (copiar/arrastar/buscar) vem tudo.
+function ntLazyTr(c,state,tr,{de=0,ate=1e9,id=null,raso=false}={}){
+  const alvos=[];
+  state.doc.nodesBetween(Math.max(0,de),Math.min(ate,state.doc.content.size),(n,pos)=>{
+    if(n.type.name==='details'){const i=n.attrs.id;if((!id||i===id)&&c.lazy.has(i)&&ntLazyEhToque(n.lastChild))alvos.push([pos,n,i])}
+    return !n.isTextblock&&!(id&&alvos.length);
+  });
+  if(!alvos.length)return false;
+  const sch=state.schema;
+  for(const [pos,n,i] of alvos.reverse()){
+    let js=c.lazy.get(i);c.lazy.delete(i);
+    if(raso){const v=new Set([...c.lazy.keys(),i]);js=js.map(x=>ntLazyPoda(c,x,v))}
+    const ini=pos+1+n.firstChild.nodeSize+1;
+    tr.replaceWith(ini,ini+n.lastChild.content.size,js.map(j=>sch.nodeFromJSON(j)));
+  }
+  return true;
+}
+function ntLazyExp(c,op){
+  if(!c.ed||!c.lazy?.size)return false;
+  const st=c.ed.state,tr=st.tr;if(!ntLazyTr(c,st,tr,op))return false;
+  c.ed.view.dispatch(tr.setMeta('addToHistory',false).setMeta('ntRemoto',true));return true;
+}
+function ntLazyTudo(c){ntLazyExp(c,{});c.lazy?.clear()}
+// seleção (texto ou blocos marcados) montada por inteiro antes de copiar/cortar/arrastar
+function ntLazySel(c){
+  if(!c?.ed||!c.lazy?.size)return;
+  const st=c.ed.state;let de=1e9,ate=0;
+  for(const r of st.selection.ranges){de=Math.min(de,r.$from.pos);ate=Math.max(ate,r.$to.pos)}
+  try{for(const p of ntBselPos(st)){const n=st.doc.nodeAt(p);if(n){de=Math.min(de,p);ate=Math.max(ate,p+n.nodeSize)}}}catch(e){}
+  if(ate>de)ntLazyExp(c,{de,ate});
+}
+function ntLazyDom(dom){
+  const c=[NT,NP].find(x=>x?.lazy?.size&&x.el?.contains(dom));
+  if(c&&dom.dataset.id)ntLazyExp(c,{id:dom.dataset.id,raso:true});
+}
+// JSON completo do documento do editor (toques trocados pelo conteúdo guardado)
+function ntLazyJson(c){
+  if(!c.lazy?.size)return c.ed.getJSON();
+  const js=n=>{
+    if(n.isText)return n.toJSON();
+    const o={type:n.type.name};for(const _ in n.attrs){o.attrs=n.attrs;break}
+    const toque=n.type.name==='details'&&c.lazy.has(n.attrs.id)&&ntLazyEhToque(n.lastChild);
+    if(n.content.size){const k=[];n.forEach((f,_,i)=>k.push(toque&&i===n.childCount-1?{type:'detailsContent',content:c.lazy.get(n.attrs.id)}:js(f)));o.content=k}
+    if(n.marks.length)o.marks=n.marks.map(m=>m.toJSON());
+    return o;
+  };
+  return js(c.ed.state.doc);
+}
+// id de toggle guardado cujo conteúdo tem o bloco `bloco` (para o link ?bloco= abrir os ancestrais fechados)
+function ntLazyPaiDe(c,bloco){
+  const tem=n=>n&&(n.attrs?.id===bloco||(n.content&&n.content.some(tem)));
+  for(const [id,cont] of c.lazy||[])if(cont.some(tem))return id;
+  return null;
+}
+// um toque nunca é editado: cursor entrando nele monta o conteúdo
+function ntLazyExt(c){
+  const {Plugin,PluginKey}=TT.pm.state;
+  return TT.Extension.create({name:'lazyToggle',addProseMirrorPlugins(){return [new Plugin({key:new PluginKey('lazyToggle'),appendTransaction(trs,_a,state){
+    if(!c.lazy?.size||!trs.some(t=>t.selectionSet||t.docChanged))return null;
+    const $=state.selection.$from;
+    for(let d=$.depth;d>=1;d--){
+      if($.node(d).type.name==='detailsContent'&&ntLazyEhToque($.node(d))&&d>=2){
+        const pai=$.node(d-1);
+        if(pai.type.name==='details'&&c.lazy.has(pai.attrs.id)){const tr=state.tr;if(ntLazyTr(c,state,tr,{id:pai.attrs.id,raso:true,de:$.before(d-1),ate:$.after(d-1)}))return tr.setMeta('addToHistory',false).setMeta('ntRemoto',true)}
+      }
+    }
+    return null}})]}});
 }
 
 // ===== Paleta de cores (Notion); o documento guarda var(--ntc-…)/var(--ntb-…), definidas no CSS por tema =====
@@ -3295,6 +3429,7 @@ function ntCopiaBarra(imgs){
 }
 function ntCopiaRica(c,e,corta){
   const ed=c.ed;if(!ed||!navigator.clipboard?.write||!window.ClipboardItem)return false;
+  ntLazySel(c);
   const v=ed.view,st=v.state,grupo=ntBselPos(st),{Slice,Fragment}=TT.pm.model,faixas=[];let slice;
   if(grupo.length){const rs=ntBselIntervalos(st.doc,grupo);slice=new Slice(Fragment.from(ntBselNos(st.doc,rs)),0,0);rs.forEach(r=>faixas.push([r.from,r.to]))}
   else{if(st.selection.empty)return false;slice=st.selection.content();st.selection.ranges.forEach(r=>faixas.push([r.$from.pos,r.$to.pos]))}
@@ -3439,7 +3574,7 @@ function ntToggle(){
       const dom=document.createElement('div');dom.setAttribute('data-type','details');
       const tg=document.createElement('button');tg.type='button';tg.className='nt-seta';tg.setAttribute('aria-label','Abrir ou fechar o toggle');tg.textContent='▶';
       const conteudo=document.createElement('div');conteudo.className='nt-tgl-c';dom.append(tg,conteudo);
-      let id=node.attrs.id;const poe=()=>{if(id)dom.dataset.id=id;ntPoeAberto(dom,ntAberto(id))};poe();
+      let id=node.attrs.id;const poe=()=>{if(id)dom.dataset.id=id;ntPoeAberto(dom,ntAberto(id),true)};poe();
       tg.addEventListener('mousedown',e=>e.preventDefault());   // não rouba o foco do editor (teclado do celular não aparece)
       tg.addEventListener('click',()=>{const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(id,a)});
       return {dom,contentDOM:conteudo,
@@ -3791,7 +3926,7 @@ function ntAlca(c){
     mostra(r.inside>=0?ntBlocoPos(c.ed.state.doc,r.inside):ntBlocoEm(c.ed.state.doc,r.pos));
   });
   al.addEventListener('dragstart',e=>{
-    const b=bloco();if(!b){e.preventDefault();return}
+    ntLazySel(c);const b=bloco();if(!b){e.preventDefault();return}
     if(ntBselArrasta(c,e,b))return;   // bloco do grupo selecionado: arrasta o grupo
     const S=TT.pm.state,v=c.ed.view,sel=S.NodeSelection.create(v.state.doc,b.pos);
     v.dispatch(v.state.tr.setSelection(sel));v.dragging={slice:sel.content(),move:true};
@@ -3856,7 +3991,7 @@ function ntExtensoes(c){
     E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(),ntPaginaLink(),
     E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode,
     E.Placeholder.configure({placeholder:({node})=>node.type.name==='detailsSummary'?'Toggle':node.type.name==='heading'?'Título':"Digite '/' para ver os comandos"}),
-    ntIds(),ntRecuoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),
+    ntIds(),ntRecuoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),
     TT.Extension.create({name:'envioImagem',addProseMirrorPlugins(){return [ntPluginEnvio()]}}),ntColaCursorExt()];
 }
 // Separa os blocos que o editor aceita dos inválidos (plano corrompido): um bloco ruim não derruba a aba nem apaga as outras notas.
@@ -3874,7 +4009,7 @@ const NT_PROG_LIM=100,NT_PROG_LOTE=60;
 // Cria o editor do contexto `c` (página principal ou painel) com os `blocos`; `aoMudar` roda ~800 ms após parar de digitar (fora do caminho da tecla).
 function ntEditor(c,blocos,aoMudar){
   c.el=document.createElement('div');c.el.className='nt-ed';
-  c.ed=new TT.Editor({element:c.el,extensions:ntExtensoes(c),content:ntDocumento(blocos),
+  c.ed=new TT.Editor({element:c.el,extensions:ntExtensoes(c),content:ntDocumento(ntLazyBlocos(c,blocos)),
     editorProps:{attributes:{class:'nt-pm','aria-label':c.pagina&&c.pagina!=='notas'?'Página':'Notas',spellcheck:'true'},
       transformPastedHTML:h=>h.replace(/<img\b(?![^>]*\b(?:data-nt-)?src="\.\/img\/)[^>]*>/gi,''),
       // 1.67: quebra de linha/parágrafo vazio no FIM do que foi copiado (PACS, Word, navegador) não vira linha nova: o cursor fica no fim da frase colada.
@@ -3892,7 +4027,7 @@ function ntEditor(c,blocos,aoMudar){
         return false},
       handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
       handleDOMEvents:{click:(v,e)=>{const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else if(c===NP)ntPeekAbre(b.p,[...NP.pilha,NP.pagina]);else ntPeekAbre(b.p);return true},   // 1.78: link para bloco (?pagina=…&bloco=…) abre dentro do app; Ctrl/Shift/meio = nova aba
-        copy:(v,e)=>ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false),cut:(v,e)=>ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true),
+        copy:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false)},cut:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true)},dragstart:()=>{ntLazySel(c);return false},
         dblclick:(v,e)=>{   // 1.56: duplo clique na imagem abre o visualizador das questões (zoom, arrastar, Esc)
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
           e.preventDefault();zoom(img.currentSrc||img.src);return true}},
@@ -3926,7 +4061,7 @@ function ntProgramaResto(c,resto,ultIniId){
   let primeiro=true;
   const insere=lote=>{
     if(!c.ed||!lote.length)return;
-    const sch=c.ed.state.schema,nos=lote.map(b=>sch.nodeFromJSON(b.conteudo));
+    const sch=c.ed.state.schema,nos=ntLazyBlocos(c,lote).map(b=>sch.nodeFromJSON(b.conteudo));
     const tr=c.ed.state.tr,doc=tr.doc,fim=doc.content.size,ult=doc.lastChild;
     if(primeiro&&ult&&ult.type.name==='paragraph'&&!ult.content.size&&ult.attrs?.id!==ultIniId)tr.replaceWith(fim-ult.nodeSize,fim,nos);
     else tr.insert(fim,nos);
@@ -3952,7 +4087,7 @@ function ntCria(){
   const lista=NT.paginaDados?.doc?.blocos,v=ntValidos(lista);
   if(v.corrompido||v.ruins.length){ntFalha();return false}
   const prog=v.bons.length>NT_PROG_LIM,ini=prog?v.bons.slice(0,NT_PROG_LOTE):v.bons;
-  NT.shown=ini.slice();ntEditor(NT,ini,ntSalvaDoc);ntBarra(NT);ntBarraPinta(NT);
+  ntLazyDecide(NT,v.bons);NT.shown=ini.slice();ntEditor(NT,ini,ntSalvaDoc);ntBarra(NT);ntBarraPinta(NT);
   if(prog)ntProgramaResto(NT,v.bons.slice(NT_PROG_LOTE),ini.at(-1)?.id);
   return true;
 }
@@ -3962,7 +4097,7 @@ function ntFalha(){
 // Aplica no editor do contexto `c` SÓ os blocos de topo que mudaram (transação do ProseMirror, fora do histórico do Ctrl+Z): cursor, seleção e o
 // que está sendo digitado nos outros blocos não são tocados. Nunca setContent no documento inteiro.
 function ntAplicaNoEditor(c,alvo,local=false){   // local: restauração do histórico = edição nova (entra no Ctrl+Z e é salva pela fila normal)
-  const ed=c.ed,nos=new Map();
+  ntLazyTudo(c);const ed=c.ed,nos=new Map();
   for(const b of alvo)try{const n=ed.state.schema.nodeFromJSON(b.conteudo);n.check();nos.set(b.id,n)}catch(e){}   // documento validado antes de abrir
   if(nos.size!==alvo.length)throw Error('Documento inválido');if(!alvo.length){ed.view.dispatch(ed.state.tr.replaceWith(0,ed.state.doc.content.size,ed.state.schema.nodes.paragraph.create()).setMeta('ntRemoto',!local).setMeta('addToHistory',local));return;}
   const ids=new Set(alvo.map(b=>b.id)),tr=ed.state.tr,topo=()=>{const a=[];tr.doc.forEach((n,pos)=>a.push({id:n.attrs.id,n,pos}));return a};
@@ -4028,7 +4163,7 @@ function vNotas(){
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
   const lat=ntLateralAberta();
-  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
+  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button>${NTN.pilha.length&&!NT.prel&&!NT.laudos?`<button type="button" class="b s nt-volta" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">← Voltar</button>`:''}${NTN.fut.length&&!NT.prel&&!NT.laudos?'<button type="button" class="b s nt-volta" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':''}<div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<input id="nt_titulo" class="nt-pagina-titulo" aria-label="Título da página" placeholder="Sem título" maxlength="200" value="${esc(NT.paginaDados?.titulo||'')}" oninput="ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}"><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====
@@ -4211,7 +4346,7 @@ function ntPeekPinta(c){
   if(v.corrompido||v.ruins.length){ntPeekMsg(c,'Não foi possível abrir este documento. A versão salva foi preservada.');return}
   c.tituloEl.value=c.paginaDados.titulo||'';ntPeekMsg(c,'');
   const prog=v.bons.length>NT_PROG_LIM,ini=prog?v.bons.slice(0,NT_PROG_LOTE):v.bons;
-  c.shown=ini.slice();ntEditor(c,ini,()=>ntSalvaDoc(c));ntBarra(c);ntBarraPinta(c);
+  ntLazyDecide(c,v.bons);c.shown=ini.slice();ntEditor(c,ini,()=>ntSalvaDoc(c));ntBarra(c);ntBarraPinta(c);
   if(prog)ntProgramaResto(c,v.bons.slice(NT_PROG_LOTE),ini.at(-1)?.id);
   c.edEl.replaceChildren(c.el);c.slot.replaceChildren(c.barra);ntPaginaLinks();ntPreCarrega(c);
 }
@@ -4241,27 +4376,73 @@ function ntPeekDesmonta(semHist){
 function ntPeekFecha(){ntPeekDesmonta(false)}
 window.addEventListener('popstate',()=>{if(ntPeekVoltou){ntPeekVoltou=false;return}if(NP&&NP.hist&&!history.state?.ntPeek)ntPeekDesmonta(true)});   // Voltar do celular fecha o painel
 // Toda página usa o mesmo editor e a área principal.
-async function ntPainelAbre(id,bloco){
+function ntNavSnap(){
+  let foco=null;try{const b=ntBlocoEm(NT.ed.state.doc,NT.ed.state.selection.from);foco=b?.node?.attrs?.id||null}catch(e){}
+  return {pagina:NT.pagina,scroll:window.scrollY,foco};
+}
+const ntNavHist=(id,op)=>{if(op?.restaura||op?.semPilha)return;   // (voltar/avançar: a entrada do history já está certa)
+  try{history.replaceState({ntSeq:NTN.seq},'',ntAbaUrl(id))}catch(e){}};
+// após montar: restaura o lugar exato (rolagem + bloco em foco) ou vai ao bloco do link
+function ntPosMonta(op,bloco){
+  const r=op?.restaura;
+  if(r){
+    window.scrollTo(0,r.scroll||0);
+    if(r.foco&&NT.ed)try{const st=NT.ed.state;let pos=null;st.doc.forEach((n,o)=>{if(pos==null&&n.attrs?.id===r.foco)pos=o});if(pos!=null)NT.ed.view.dispatch(st.tr.setSelection(TT.pm.state.Selection.near(st.doc.resolve(pos+1))).setMeta('addToHistory',false))}catch(e){}
+    return;
+  }
+  if(bloco)ntVaiBloco(NT,bloco);
+}
+async function ntNavPop(s){   // popstate do navegador (Voltar/Avançar, Alt+←/→, botão de voltar do celular)
+  if(s===NTN.seq)return;
+  const atual=NT.pagina&&NT.ed&&!NT.prel&&!NT.laudos?ntNavSnap():null;let alvo=null;
+  if(s<NTN.seq){if(atual)NTN.fut.push(atual);while(NTN.seq>s&&NTN.pilha.length){alvo=NTN.pilha.pop();NTN.seq--;if(NTN.seq>s&&NTN.pilha.length)NTN.fut.push(alvo)}}
+  else{if(atual)NTN.pilha.push(atual);while(NTN.seq<s&&NTN.fut.length){alvo=NTN.fut.pop();NTN.seq++;if(NTN.seq<s&&NTN.fut.length)NTN.pilha.push(alvo)}}
+  NTN.seq=s;
+  if(alvo){if(NP)ntPeekDesmonta(true);await ntPainelAbre(alvo.pagina,'',{restaura:alvo})}
+  else{const p=new URLSearchParams(location.search).get('pagina');if(p&&p!==NT.pagina){if(NP)ntPeekDesmonta(true);await ntPainelAbre(p,'',{semPilha:true})}}   // entrada de antes de recarregar: abre pela URL
+}
+function ntNavVai(d){const alvo=NTN.seq+d;ntNavPop(alvo);try{NTN.ign.push({s:alvo,t:Date.now()});history.go(d)}catch(e){NTN.ign.pop()}}
+function ntVoltarClique(){if(NTN.pilha.length)ntNavVai(-1)}
+function ntAvancarClique(){if(NTN.fut.length)ntNavVai(1)}
+window.addEventListener('popstate',()=>{
+  const s=history.state?.ntSeq;if(typeof s!=='number')return;
+  NTN.ign=NTN.ign.filter(x=>Date.now()-x.t<3000);const i=NTN.ign.findIndex(x=>x.s===s);if(i>=0){NTN.ign.splice(i,1);return}
+  ntNavPop(s);
+});
+document.addEventListener('keydown',e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')||typeof tela==='undefined'||tela!=='notas'||document.getElementById('nt_pan'))return;
+  const volta=e.key==='ArrowLeft';if(volta?!NTN.pilha.length:!NTN.fut.length)return;
+  e.preventDefault();e.stopPropagation();volta?ntVoltarClique():ntAvancarClique();
+},true);
+async function ntPainelAbre(id,bloco,op={}){
   if(id===NT_PREL){ntPrelAbre();return}
   if(id===NT_LAUDOS){ntLaudosAbre();return}
   if(!SM.d)return;ntLaudosDesmonta();NT.laudos=false;NT.prel=false;ntAntes();const visita=(NT.visita||0)+1;NT.visita=visita;
+  // 1.79: guarda o lugar da página que está saindo (pilha de Voltar) e o doc dela em memória
+  const sai=NT.pagina&&NT.ed&&NT.pagina!==id?ntNavSnap():null;
+  if(NT.pagina&&NT.paginaDados&&NT.ed)ntMemGuarda(NT.pagina,NT.paginaDados);
+  if(sai&&!op.restaura&&!op.semPilha){
+    NTN.pilha.push(sai);NTN.fut.length=0;NTN.seq++;
+    try{if(history.state?.ntPeek)history.replaceState({ntSeq:NTN.seq},'',ntAbaUrl(id));else history.pushState({ntSeq:NTN.seq},'',ntAbaUrl(id))}catch(e){}
+  }
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
   NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;
   NT.pagina=id;NT.paginaDados=null;NT.erro='';NT.carregando=true;NT.sujo=false;NT.latMov=false;
   ntAbertosCache=null;
   const conhecido=pgAcharMeta(id);if(conhecido)document.title=conhecido.titulo||'Sem título';
   try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
-  if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(id));
+  if(typeof history!=='undefined')ntNavHist(id,op);
   if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
   try{
-    await SyncNotas.listarPaginasCache?.();
-    const doCache=await SyncNotas.abrirPaginaCache?.(id);
+    const mem=ntMemPega(id);
+    if(!mem)await SyncNotas.listarPaginasCache?.();
+    const doCache=mem||await SyncNotas.abrirPaginaCache?.(id);
     if(NT.visita!==visita)return;
     if(doCache){
       NT.paginaDados=doCache;NT.carregando=false;document.title=doCache.titulo||'Sem título';
       try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
-      if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(id));
-      render();await ntMonta();if(bloco)ntVaiBloco(NT,bloco);ntPreCarrega(NT);
+      if(typeof history!=='undefined')ntNavHist(id,op);
+      render();await ntMonta();ntPosMonta(op,bloco);ntPreCarrega(NT);
       (async()=>{try{await smCarga;await SyncNotas.listarPaginas();if(NT.visita!==visita||NT.pagina!==id)return;await ntSincroniza()}catch(e){}})();
       return;
     }
@@ -4280,9 +4461,9 @@ async function ntPainelAbre(id,bloco){
     if(NT.visita!==visita)return;
     NT.paginaDados=p;ntAplicaLargura();document.title=p.titulo||'Sem título';
     try{localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}
-    if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(id));
+    if(typeof history!=='undefined')ntNavHist(id,op);
   }catch(e){if(NT.visita===visita)NT.erro=e.message}
-  finally{if(NT.visita===visita&&NT.carregando){NT.carregando=false;render();await ntMonta();if(bloco)ntVaiBloco(NT,bloco);ntPreCarrega(NT)}}
+  finally{if(NT.visita===visita&&NT.carregando){NT.carregando=false;render();await ntMonta();ntPosMonta(op,bloco);ntPreCarrega(NT)}}
 }
 const NTA=(()=>{try{const q=new URLSearchParams(location.search);return q.get('pagina')||(q.get('aba')==='notas'?'notas':'')}catch(e){return ''}})();
 const NTB=(()=>{try{return new URLSearchParams(location.search).get('bloco')||''}catch(e){return ''}})();
@@ -4292,7 +4473,9 @@ function ntBlocoHref(h){try{const u=new URL(h,location.href);if(u.origin!==locat
 function ntVaiBloco(c,bloco){
   if(!c?.el||!bloco)return false;
   c._progFlush?.();
-  const el=[...c.el.querySelectorAll('[data-id]')].find(e=>e.dataset.id===bloco);
+  const acha=()=>[...c.el.querySelectorAll('[data-id]')].find(e=>e.dataset.id===bloco);
+  let el=acha();
+  for(let i=0;!el&&c.lazy?.size&&i<30;i++){const pai=ntLazyPaiDe(c,bloco);if(!pai)break;ntLazyExp(c,{id:pai,raso:true});el=acha()}   // 1.79: ancestrais fechados guardados
   if(!el)return false;
   for(let d=el.closest('[data-type="details"]');d;d=d.parentElement?.closest('[data-type="details"]')){ntPoeAberto(d,true);if(d.dataset.id)ntAbertoSalva(d.dataset.id,true)}
   el.scrollIntoView({block:'center'});
@@ -4622,7 +4805,8 @@ function ntBuscaExt(){
   }});
 }
 const ntBuscaEstado=c=>c.ed?NT_BUSCA_PK().getState(c.ed.state):null;
-function ntBuscaSet(c,q,sel){c.ed.view.dispatch(c.ed.state.tr.setMeta(NT_BUSCA_PK(),{q,sel}))}
+function ntBuscaSet(c,q,sel){if(q&&c.lazy?.size)ntLazyTudo(c);   // 1.79: a busca precisa do texto de todos os toggles
+  c.ed.view.dispatch(c.ed.state.tr.setMeta(NT_BUSCA_PK(),{q,sel}))}
 function ntBuscaPinta(c){
   const e=ntBuscaEstado(c),n=c.buscaEl?.querySelector('.nt-busca-n');if(!e||!n)return;
   n.textContent=e.q?(e.ms.length?`${e.sel+1}/${e.ms.length}`:'0/0'):'';
@@ -5095,7 +5279,7 @@ function ntHistAbre(c=NT){
   const schema=ntSchema(),ser=schema&&TT.pm.model.DOMSerializer.fromSchema(schema);
   let fonte='pagina',pag=0,fim=false,ocupado=false,escolhida=null,visita=0;const itens=[];   // {sha,data,plano,p}
   ov.querySelector('.nt-x').onclick=()=>ntModalFecha(ov);
-  const atual=()=>{if(NT.pagina===id&&NT.ed){NT._progFlush?.();return ntBlocos(NT.ed.getJSON(),NT.shown||[])}return pgAchar(id)?.doc?.blocos||[]};
+  const atual=()=>{if(NT.pagina===id&&NT.ed){NT._progFlush?.();return ntBlocos(ntLazyJson(NT),NT.shown||[])}return pgAchar(id)?.doc?.blocos||[]};
   const render=b=>{const el=document.createElement('div');el.className='nt-ed nt-hist-bloco-c';
     try{el.appendChild(ser.serializeNode(schema.nodeFromJSON(b.conteudo)))}catch(e){el.textContent=ntHistTexto(b)}return el};
   const copiar=async(el,t)=>{
@@ -6736,7 +6920,7 @@ async function ofDesligar(){
 function ofAlterna(){return ofAtivo()?ofDesligar():ofLigar()}
 async function ofAtualizaFundo(){
   if(!ofAtivo()||OF.baixando||navigator.onLine===false)return;
-  const ag=Date.now();if(ag-OF.ultFundo<120000)return;OF.ultFundo=ag;
+  const ag=Date.now();if(ag-OF.ultFundo<600000)return;   // 1.79: a cada 10 min (era 2) — cota do GitHubOF.ultFundo=ag;
   try{
     if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration();await reg?.update?.().catch(()=>{})}
     await ofBaixaTudo(true);

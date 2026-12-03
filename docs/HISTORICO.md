@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.4 — 03/12/2026
+
+- flashcards 1.79.4: bloco Hoje no topo, células retráteis e remoção de Importar cartões
+
 ### 1.79.3 — 03/12/2026
 
 - notas 1.79.3: trilha diagonal clicável acima do título alinhado + ícones SVG sutis nas pastas

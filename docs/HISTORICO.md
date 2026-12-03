@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.80.1 — 03/12/2026
+
+- notas 1.80.1: corrige ntImgsPagina em objeto doc para duplo clique nas imagens
+
 ### 1.80.0 — 03/12/2026
 
 - notas 1.80.0: visualizador com descricao do toggle embaixo, setas laterais e imagens coladas em toggle a 100%

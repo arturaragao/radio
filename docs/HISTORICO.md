@@ -3,6 +3,7 @@
 
 ### 1.79.3 — 03/12/2026
 
+- notas 1.79.3: trilha diagonal clicável acima do título alinhado + ícones SVG sutis nas pastas
 - flashcards 1.79.3: algoritmo Hoje com incidência CBR real, teto por bloco/dia e prioridade interna
 
 ### 1.79.2 — 03/12/2026

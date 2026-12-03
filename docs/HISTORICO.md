@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.82.0 — 03/12/2026
+
+- busca 1.82.0: Ctrl+P universal (subpaginas R3 com trilha, Banco de Laudos, Preliminares, questoes e flashcards)
+
 ### 1.81.2 — 03/12/2026
 
 - zoom 1.81.2: legenda posicionada logo abaixo da imagem e adaptada ao zoom

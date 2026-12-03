@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.78.1 — 03/12/2026
+
+- notas 1.78.1: opção Largura completa por página no menu ⋯
+
 ### 1.78.0 — 03/12/2026
 
 - notas 1.78.0: link de página só texto, pré-carga local das páginas linkadas, link ?pagina= abre no painel e ?pagina=&bloco= leva ao ponto da página

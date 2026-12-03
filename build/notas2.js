@@ -1072,7 +1072,7 @@ async function ntNotionImporta(arquivo,alvo=''){
           if(!src&&!soTexto){
             const blob=await ntImgComprime(new Blob([raw]));checa();
             if(alvo){anteriores??=await ntNotionImagensAnteriores(alvo,checa);src=anteriores.get(await ntNotionHash(await blob.arrayBuffer()))}
-            if(!src){checa();src='./img/'+await ntImgEnvia(blob);enviadas++;guardaRet(hash,src)}else reutilizadas++;
+            if(!src){checa();src='./img/'+await ntImgEnvia(blob,undefined,{cota:true,checa,aviso:t=>{status.textContent=t||`Importando… página ${i+1}/${pags.length}, imagem ${j+1}/${p.imagens.length}`}});enviadas++;guardaRet(hash,src)}else reutilizadas++;
             cache.set(hash,src);
           }else if(src)reutilizadas++;
           else{falhas++;continue}

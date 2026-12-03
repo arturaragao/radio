@@ -1,4 +1,4 @@
-// Banco CBR app 1.75.3 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.76.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3076,7 +3076,25 @@ async function ntImgComprime(blob){
     return out||blob;
   }catch(e){return blob}finally{fecha()}
 }
-async function ntImgEnvia(blob,nomeOpt){
+// 1.76.0: reserva de cota. A leitura (service worker, imagens, sync) usa a mesma cota de 5000 chamadas/h do GitHub;
+// envios em massa (importação, fila de imagens) pausam quando restam menos de NT_COTA_MIN e retomam após o reset.
+const NT_COTA_MIN=1500;
+function ntCotaDecide(cota,agora,min=NT_COTA_MIN){
+  if(!cota||!Number.isFinite(cota.rest)||cota.rest>=min)return {pausa:false};
+  const ate=(+cota.reset||0)*1000;   // x-ratelimit-reset vem em segundos; reset já passado = cota renovada (a medida guardada está velha)
+  return !ate||ate<=agora?{pausa:false}:{pausa:true,ate};
+}
+async function ntCotaEspera(aviso,checa){
+  for(;;){
+    checa?.();const d=ntCotaDecide(typeof window!=='undefined'?window.BCBR?.cota:null,Date.now());
+    if(!d.pausa){aviso?.('');return}
+    const hm=window.BCBR?.fmtHora?window.BCBR.fmtHora(d.ate):new Date(d.ate).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    aviso?.('Pausado para não gastar a cota do GitHub — continua às '+hm);
+    await new Promise(r=>setTimeout(r,Math.max(1000,Math.min(15000,d.ate-Date.now()+1000))));
+  }
+}
+async function ntImgEnvia(blob,nomeOpt,opcoes){
+  if(opcoes?.cota)await ntCotaEspera(opcoes.aviso,opcoes.checa);   // só envios em massa esperam; colar uma imagem no editor não trava
   const nome=nomeOpt||('nota-'+smId()+'.jpg');
   await ntImgSalvaCache(nome,blob);
   const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
@@ -3114,7 +3132,7 @@ async function ntDrenaImgsPendentes(){
         const r=(await cache.match('./img/'+nome))||(await cache.match('./img/'+encodeURIComponent(nome)));
         if(!r||!r.ok){ntImgPendMarca(nome,false);continue}
         const blob=await r.blob();
-        await ntImgEnvia(blob,nome);
+        await ntImgEnvia(blob,nome,{cota:true});
         ntImgPendMarca(nome,false);
       }catch(e){
         if(e?.chave||e?.limite||e?.status===401||e?.status===403||!e?.status)break;
@@ -5496,7 +5514,7 @@ async function ntNotionImporta(arquivo,alvo=''){
           if(!src&&!soTexto){
             const blob=await ntImgComprime(new Blob([raw]));checa();
             if(alvo){anteriores??=await ntNotionImagensAnteriores(alvo,checa);src=anteriores.get(await ntNotionHash(await blob.arrayBuffer()))}
-            if(!src){checa();src='./img/'+await ntImgEnvia(blob);enviadas++;guardaRet(hash,src)}else reutilizadas++;
+            if(!src){checa();src='./img/'+await ntImgEnvia(blob,undefined,{cota:true,checa,aviso:t=>{status.textContent=t||`Importando… página ${i+1}/${pags.length}, imagem ${j+1}/${p.imagens.length}`}});enviadas++;guardaRet(hash,src)}else reutilizadas++;
             cache.set(hash,src);
           }else if(src)reutilizadas++;
           else{falhas++;continue}

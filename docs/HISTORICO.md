@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.79.9 — 03/12/2026
+
+- notas 1.79.9: reduz fonte da frente dos flashcards para equilibrar com o verso
+
 ### 1.79.8 — 03/12/2026
 
 - notas 1.79.8: corrige barra lateral no Banco de Laudos e transforma 'Aparece em' em botão à direita do título

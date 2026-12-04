@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.83.1 — 04/12/2026
+
+- auth 1.83.1: URL padrao do Worker para login Google em 1 clique
+
 ### 1.83.0 — 04/12/2026
 
 - auth 1.83.0: login com Google + proxy via Worker (sem token GitHub no navegador)

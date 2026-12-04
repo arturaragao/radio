@@ -226,20 +226,25 @@ function prelDestaca(raiz,tk){
 const prelLimpaMemoria=()=>{PRL.lote.abort=true;PRL.lote={rodando:false,abort:false};PRL.gen=(PRL.gen||0)+1;PRL.pares={};PRL.idx={};PRL.nIdx=0;PRL.idxv++;PRL.dest=null};   // lote antigo para e não grava mais (prelPar confere PRL.gen); um novo pode começar já
 // ---- leitura no GitHub (repo privado de dados; chave própria, senão a do app) ----
 const prelChave=()=>{try{return localStorage.getItem(PRL_LS)||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}};
+const prelSessao=()=>{try{return !localStorage.getItem(PRL_LS)&&!localStorage.getItem('bcbr_gh_token')?window.BCBR?.sessaoGoogle?.():null}catch(e){return null}};
+const prelTemAcesso=()=>Boolean(prelSessao()||prelChave());
 async function prelGet(caminho,etag){
-  const r=await fetch('https://api.github.com/repos/'+PRL_REPO+'/contents/'+caminho,{cache:'no-store',headers:{Authorization:'Bearer '+prelChave(),Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28',...(etag?{'If-None-Match':etag}:{})}});
+  const sess=prelSessao();
+  const url=sess?(sess.url+'/gh/laudos/contents/'+caminho):('https://api.github.com/repos/'+PRL_REPO+'/contents/'+caminho);
+  const auth=sess?('Bearer '+sess.sessionToken):('Bearer '+prelChave());
+  const r=await fetch(url,{cache:'no-store',headers:{Authorization:auth,Accept:'application/vnd.github.raw',...(sess?{}:{'X-GitHub-Api-Version':'2022-11-28'}),...(etag?{'If-None-Match':etag}:{})}});
   if(r.status===304)return {naoMudou:true};
   if(!r.ok)throw Object.assign(new Error('GitHub '+r.status),{status:r.status});
   return {json:JSON.parse(await r.text()),etag:r.headers.get('etag')||''};
 }
 function prelMsgErro(e){
   if(!navigator.onLine)return 'Sem conexão. Tente de novo quando voltar.';
-  if(e&&(e.status===401||e.status===403||e.status===404))return 'Esta chave não enxerga o repositório de dados dos laudos (laudos-tutu-dados).';
+  if(e&&(e.status===401||e.status===403||e.status===404))return 'Esta credencial não enxerga o repositório de dados dos laudos (laudos-tutu-dados).';
   return 'Não consegui ler agora ('+(e&&e.message||'erro')+').';
 }
 async function prelCarrega(forca){
   if(PRL.carregando||(PRL.itens&&!forca))return;
-  if(!prelChave()){PRL.semChave=true;PRL.erro='';return prelRepinta()}
+  if(!prelTemAcesso()){PRL.semChave=true;PRL.erro='';return prelRepinta()}
   PRL.carregando=true;PRL.erro='';PRL.semChave=false;prelRepinta();
   try{
     const [ix,ld]=await Promise.all([prelGet('preliminares/indice.json',forca?PRL.etag:''),prelGet('preliminares/lidos.json').catch(e=>e.status===404?{json:{lidos:{}}}:Promise.reject(e))]);
@@ -463,10 +468,13 @@ function prelCfgSalva(){
 function prelCfgRemove(){try{localStorage.removeItem(PRL_LS)}catch(e){}prelLocalSet(false,false);PRL.itens=null;prelLimpaMemoria();PRL.semChave=false;PRL.erro='';render();prelCfgMsg('Chave removida deste aparelho.')}
 async function prelCfgTesta(){
   const digitada=(document.getElementById('prl_ck')?.value||'').trim();
-  if(!digitada&&!prelChave()){prelCfgMsg('Sem chave para testar.');return}
+  if(!digitada&&!prelTemAcesso()){prelCfgMsg('Sem chave ou login Google para testar.');return}
   prelCfgMsg('Testando…');
   try{
-    const r=await fetch('https://api.github.com/repos/'+PRL_REPO+'/contents/preliminares/indice.json',{cache:'no-store',headers:{Authorization:'Bearer '+(digitada||prelChave()),Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'}});
+    const sess=!digitada?prelSessao():null;
+    const url=sess?(sess.url+'/gh/laudos/contents/preliminares/indice.json'):('https://api.github.com/repos/'+PRL_REPO+'/contents/preliminares/indice.json');
+    const auth=sess?('Bearer '+sess.sessionToken):('Bearer '+(digitada||prelChave()));
+    const r=await fetch(url,{cache:'no-store',headers:{Authorization:auth,Accept:'application/vnd.github.raw',...(sess?{}:{'X-GitHub-Api-Version':'2022-11-28'})}});
     prelCfgMsg(r.ok?'Chave funcionando: enxerga os laudos.':r.status===404?'A chave entra, mas não enxerga preliminares/ (confira se é do repositório laudos-tutu-dados com Contents: Read-only).':r.status===401||r.status===403?'O GitHub recusou esta chave ('+r.status+').':'Não deu para testar agora (GitHub '+r.status+').');
   }catch(e){prelCfgMsg(navigator.onLine?'Não consegui falar com o GitHub agora.':'Sem conexão. Teste de novo quando voltar.')}
 }

@@ -1,4 +1,4 @@
-// Banco CBR app 1.82.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.83.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -9,7 +9,7 @@
     const d = new Date(ms);
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   };
-  const tokAtual = () => { try { return localStorage.getItem('bcbr_gh_token') || ''; } catch (e) { return ''; } };
+  const tokAtual = () => { try { return (typeof window !== 'undefined' && window.BCBR?.credId?.()) || localStorage.getItem('bcbr_gh_token') || ''; } catch (e) { return ''; } };
 
   let dbRef = null, dbAbrindo = null, hidratando = null, drenando = null, idbFalhou = false;
   let writesEmCurso = Promise.resolve();
@@ -1508,7 +1508,7 @@ function smEnviaSujoSync(){
 function smEnviaSujo(){
   if(!SM.d||!SM.sujo||SM.enviandoSujo||navigator.onLine===false)return;
   if(((typeof BCBR!=='undefined'&&BCBR?.pausaAte)||0)>Date.now())return;
-  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
+  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return BCBR?.credId?.()||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
   return smEnviaSujoSync();
 }
 if(typeof RadioFila!=='undefined'){
@@ -1569,13 +1569,13 @@ function smConverte(v){   // semana/atual.json (v1) -> plano v2
 async function smPuxar(){
   if(typeof RadioFila!=='undefined'&&RadioFila.pronto)await RadioFila.pronto().catch(()=>{});
   if((typeof BCBR!=='undefined'&&BCBR?.pausaAte||0)>Date.now()){if(BCBR.limiteMsg)SM.erro=BCBR.limiteMsg;return}
-  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})()){SM.erro='Chave do GitHub inválida ou vencida → Config › Sincronização';return}
+  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return BCBR?.credId?.()||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})()){SM.erro='Credencial inválida ou vencida → Config › Sincronização';return}
   if(SM.puxando&&Date.now()-SM.puxando<30000)return;SM.puxando=Date.now();   // (busca travada há mais de 30 s não bloqueia a próxima)
   try{await smPuxar1()}finally{SM.puxando=0;smEnviaSujo()}
 }
 async function smPuxar1(){
   if((typeof BCBR!=='undefined'&&BCBR?.pausaAte||0)>Date.now())return;
-  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
+  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return BCBR?.credId?.()||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
   smAgendaPuxar();
   if(typeof SyncNotas!=='undefined'){await SyncNotas.receberLegado();await SyncNotas.enviar();await SyncNotas.listarPaginas();if(typeof ntSincroniza==='function')await ntSincroniza()}
   try{
@@ -6341,20 +6341,25 @@ function prelDestaca(raiz,tk){
 const prelLimpaMemoria=()=>{PRL.lote.abort=true;PRL.lote={rodando:false,abort:false};PRL.gen=(PRL.gen||0)+1;PRL.pares={};PRL.idx={};PRL.nIdx=0;PRL.idxv++;PRL.dest=null};   // lote antigo para e não grava mais (prelPar confere PRL.gen); um novo pode começar já
 // ---- leitura no GitHub (repo privado de dados; chave própria, senão a do app) ----
 const prelChave=()=>{try{return localStorage.getItem(PRL_LS)||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}};
+const prelSessao=()=>{try{return !localStorage.getItem(PRL_LS)&&!localStorage.getItem('bcbr_gh_token')?window.BCBR?.sessaoGoogle?.():null}catch(e){return null}};
+const prelTemAcesso=()=>Boolean(prelSessao()||prelChave());
 async function prelGet(caminho,etag){
-  const r=await fetch('https://api.github.com/repos/'+PRL_REPO+'/contents/'+caminho,{cache:'no-store',headers:{Authorization:'Bearer '+prelChave(),Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28',...(etag?{'If-None-Match':etag}:{})}});
+  const sess=prelSessao();
+  const url=sess?(sess.url+'/gh/laudos/contents/'+caminho):('https://api.github.com/repos/'+PRL_REPO+'/contents/'+caminho);
+  const auth=sess?('Bearer '+sess.sessionToken):('Bearer '+prelChave());
+  const r=await fetch(url,{cache:'no-store',headers:{Authorization:auth,Accept:'application/vnd.github.raw',...(sess?{}:{'X-GitHub-Api-Version':'2022-11-28'}),...(etag?{'If-None-Match':etag}:{})}});
   if(r.status===304)return {naoMudou:true};
   if(!r.ok)throw Object.assign(new Error('GitHub '+r.status),{status:r.status});
   return {json:JSON.parse(await r.text()),etag:r.headers.get('etag')||''};
 }
 function prelMsgErro(e){
   if(!navigator.onLine)return 'Sem conexão. Tente de novo quando voltar.';
-  if(e&&(e.status===401||e.status===403||e.status===404))return 'Esta chave não enxerga o repositório de dados dos laudos (laudos-tutu-dados).';
+  if(e&&(e.status===401||e.status===403||e.status===404))return 'Esta credencial não enxerga o repositório de dados dos laudos (laudos-tutu-dados).';
   return 'Não consegui ler agora ('+(e&&e.message||'erro')+').';
 }
 async function prelCarrega(forca){
   if(PRL.carregando||(PRL.itens&&!forca))return;
-  if(!prelChave()){PRL.semChave=true;PRL.erro='';return prelRepinta()}
+  if(!prelTemAcesso()){PRL.semChave=true;PRL.erro='';return prelRepinta()}
   PRL.carregando=true;PRL.erro='';PRL.semChave=false;prelRepinta();
   try{
     const [ix,ld]=await Promise.all([prelGet('preliminares/indice.json',forca?PRL.etag:''),prelGet('preliminares/lidos.json').catch(e=>e.status===404?{json:{lidos:{}}}:Promise.reject(e))]);
@@ -6578,10 +6583,13 @@ function prelCfgSalva(){
 function prelCfgRemove(){try{localStorage.removeItem(PRL_LS)}catch(e){}prelLocalSet(false,false);PRL.itens=null;prelLimpaMemoria();PRL.semChave=false;PRL.erro='';render();prelCfgMsg('Chave removida deste aparelho.')}
 async function prelCfgTesta(){
   const digitada=(document.getElementById('prl_ck')?.value||'').trim();
-  if(!digitada&&!prelChave()){prelCfgMsg('Sem chave para testar.');return}
+  if(!digitada&&!prelTemAcesso()){prelCfgMsg('Sem chave ou login Google para testar.');return}
   prelCfgMsg('Testando…');
   try{
-    const r=await fetch('https://api.github.com/repos/'+PRL_REPO+'/contents/preliminares/indice.json',{cache:'no-store',headers:{Authorization:'Bearer '+(digitada||prelChave()),Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'}});
+    const sess=!digitada?prelSessao():null;
+    const url=sess?(sess.url+'/gh/laudos/contents/preliminares/indice.json'):('https://api.github.com/repos/'+PRL_REPO+'/contents/preliminares/indice.json');
+    const auth=sess?('Bearer '+sess.sessionToken):('Bearer '+(digitada||prelChave()));
+    const r=await fetch(url,{cache:'no-store',headers:{Authorization:auth,Accept:'application/vnd.github.raw',...(sess?{}:{'X-GitHub-Api-Version':'2022-11-28'})}});
     prelCfgMsg(r.ok?'Chave funcionando: enxerga os laudos.':r.status===404?'A chave entra, mas não enxerga preliminares/ (confira se é do repositório laudos-tutu-dados com Contents: Read-only).':r.status===401||r.status===403?'O GitHub recusou esta chave ('+r.status+').':'Não deu para testar agora (GitHub '+r.status+').');
   }catch(e){prelCfgMsg(navigator.onLine?'Não consegui falar com o GitHub agora.':'Sem conexão. Teste de novo quando voltar.')}
 }
@@ -6718,8 +6726,16 @@ function rdSyncAbre(){
 }
 function rdCfgSyncHtml(){
   const tk=(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})();
+  const sess=typeof BCBR!=='undefined'&&BCBR?.sessaoGoogle?BCBR.sessaoGoogle():null;
   const est=typeof RadioFila!=='undefined'?RadioFila.estadoResumo():{texto:rdEstado(),pendentes:0};
-  return `<div class="card"><h3>Chave do GitHub (banco-cbr-app)</h3>
+  const googleCard=`<div class="card"><h3>Conta Google</h3>
+    ${sess
+      ? `<p class="mut">Conectado como <b>${esc(sess.email||'Google')}</b>${sess.shared?' · <b>PC compartilhado</b> (sai ao fechar a aba)':''}.</p>
+         <div class="row"><button type="button" class="b" onclick="BCBR?.sairGoogle?.()">Sair da conta Google</button></div>`
+      : `<p class="mut">Não conectado via Google neste aparelho.</p>
+         <div class="row"><button type="button" class="b s" onclick="BCBR?.config?.()">Entrar com Google</button></div>`}
+  </div>`;
+  return `${googleCard}<div class="card"><h3>Chave do GitHub (banco-cbr-app)</h3>
     <p class="mut">Token fine-grained com permissão <b>Contents: Read and write</b> no repositório <b>${esc(typeof BCBR!=='undefined'?BCBR.REPO:'banco-cbr-app')}</b>.</p>
     <p class="mut">Estado atual: <b>${esc(est.texto)}</b></p>
     <label style="display:block;margin-bottom:10px">Chave atual<input id="cfg_gh_tk" type="password" style="width:100%" value="${esc(tk)}" placeholder="ghp_... ou github_pat_..."></label>

@@ -8,7 +8,7 @@
     const d = new Date(ms);
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   };
-  const tokAtual = () => { try { return localStorage.getItem('bcbr_gh_token') || ''; } catch (e) { return ''; } };
+  const tokAtual = () => { try { return (typeof window !== 'undefined' && window.BCBR?.credId?.()) || localStorage.getItem('bcbr_gh_token') || ''; } catch (e) { return ''; } };
 
   let dbRef = null, dbAbrindo = null, hidratando = null, drenando = null, idbFalhou = false;
   let writesEmCurso = Promise.resolve();

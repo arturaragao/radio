@@ -95,8 +95,16 @@ function rdSyncAbre(){
 }
 function rdCfgSyncHtml(){
   const tk=(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})();
+  const sess=typeof BCBR!=='undefined'&&BCBR?.sessaoGoogle?BCBR.sessaoGoogle():null;
   const est=typeof RadioFila!=='undefined'?RadioFila.estadoResumo():{texto:rdEstado(),pendentes:0};
-  return `<div class="card"><h3>Chave do GitHub (banco-cbr-app)</h3>
+  const googleCard=`<div class="card"><h3>Conta Google</h3>
+    ${sess
+      ? `<p class="mut">Conectado como <b>${esc(sess.email||'Google')}</b>${sess.shared?' · <b>PC compartilhado</b> (sai ao fechar a aba)':''}.</p>
+         <div class="row"><button type="button" class="b" onclick="BCBR?.sairGoogle?.()">Sair da conta Google</button></div>`
+      : `<p class="mut">Não conectado via Google neste aparelho.</p>
+         <div class="row"><button type="button" class="b s" onclick="BCBR?.config?.()">Entrar com Google</button></div>`}
+  </div>`;
+  return `${googleCard}<div class="card"><h3>Chave do GitHub (banco-cbr-app)</h3>
     <p class="mut">Token fine-grained com permissão <b>Contents: Read and write</b> no repositório <b>${esc(typeof BCBR!=='undefined'?BCBR.REPO:'banco-cbr-app')}</b>.</p>
     <p class="mut">Estado atual: <b>${esc(est.texto)}</b></p>
     <label style="display:block;margin-bottom:10px">Chave atual<input id="cfg_gh_tk" type="password" style="width:100%" value="${esc(tk)}" placeholder="ghp_... ou github_pat_..."></label>

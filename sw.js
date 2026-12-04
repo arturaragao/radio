@@ -1,6 +1,6 @@
 // Service worker do Banco CBR: guarda o app para abrir sem internet e serve as imagens (./img/<arquivo>)
 // lendo do repositório privado com a chave do aparelho. Imagem vista uma vez fica no aparelho.
-const VERSAO = "bcbr-1.82.0";
+const VERSAO = "bcbr-1.83.0";
 const APP = ["./", "./index.html", "./shim.js", "./app.js", "./vendor/tiptap.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-mask.png", "./apple-touch-icon.png",
   "./laudos/config.js", "./laudos/laudos-app.js", "./laudos/ui/visor.js",
   "./laudos/lib/aprendizado.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
@@ -23,6 +23,7 @@ function esperaLimite(r) {
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(APP)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => (k.startsWith("bcbr-v") || /^bcbr-\d/.test(k)) && k !== VERSAO).map((k) => caches.delete(k))))); self.clients.claim(); });
 async function token() { const c = await caches.open("bcbr-cfg"); const r = await c.match("./__token"); return r ? r.text() : ""; }
+async function authProxy() { try { const c = await caches.open("bcbr-cfg"); const r = await c.match("./__auth"); return r ? r.json() : null; } catch (e) { return null; } }
 // 1.79 (cota do GitHub): imagem fora da API REST. Cache-first permanente com UMA chave canônica (NFC, sem query); ausente: (a) servidor local do PC
 // (scripts/servidor_local.py, 127.0.0.1:8765, detectado em 300 ms), (b) raw.githubusercontent.com com a chave, (c) API contents só como último recurso, com orçamento por hora.
 const PORTA_LOCAL = 8765, ORCAMENTO_API_HORA = 300;
@@ -35,7 +36,7 @@ async function servidorLocal() {
 }
 function orcamentoApi() { const h = Date.now() - 3600000; apiUsos = apiUsos.filter((t) => t > h); return apiUsos.length < ORCAMENTO_API_HORA; }
 const chaveImg = (nome) => "./img/" + encPath(String(nome || "").normalize("NFC"));
-async function buscaImagem(nome, tk) {
+async function buscaImagem(nome, tk, auth) {
   const nomes = [...new Set([nome.normalize("NFC"), nome, nome.normalize("NFD")])];
   if (await servidorLocal()) {
     for (const nm of nomes) {
@@ -45,19 +46,28 @@ async function buscaImagem(nome, tk) {
   if (Date.now() >= rawBloqueadoAte) {
     for (const nm of nomes) {
       let r;
-      try { r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/imagens/${encPath(nm)}`, tk ? { headers: { Authorization: "token " + tk } } : {}); }
-      catch (e) { rawBloqueadoAte = Date.now() + 600000; break; }   // CORS/rede: não insiste por 10 min
+      if (auth?.url && auth?.session && !tk) {
+        try { r = await fetch(`${auth.url}/gh-raw/radio/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session } }); }
+        catch (e) { rawBloqueadoAte = Date.now() + 600000; break; }
+      } else {
+        try { r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/imagens/${encPath(nm)}`, tk ? { headers: { Authorization: "token " + tk } } : {}); }
+        catch (e) { rawBloqueadoAte = Date.now() + 600000; break; }   // CORS/rede: não insiste por 10 min
+      }
       if (r.ok) return r;
       if (r.status === 429 || r.status === 403) { pausaAte = Math.max(pausaAte, Date.now() + esperaLimite(r)); return r; }
       if (r.status !== 404) break;
     }
   }
-  if (!tk) return new Response("", { status: 401 });
+  if (!tk && !(auth?.url && auth?.session)) return new Response("", { status: 401 });
   if (!orcamentoApi()) return new Response("", { status: 429 });
   let r = null;
   for (const nm of nomes) {
     apiUsos.push(Date.now());
-    r = await fetch(`https://api.github.com/repos/${REPO}/contents/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github.raw" } });
+    if (auth?.url && auth?.session && !tk) {
+      r = await fetch(`${auth.url}/gh/radio/contents/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session, Accept: "application/vnd.github.raw" } });
+    } else {
+      r = await fetch(`https://api.github.com/repos/${REPO}/contents/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github.raw" } });
+    }
     if (r.status === 403 || r.status === 429) {
       if (r.status === 429 || r.headers?.get?.("x-ratelimit-remaining") === "0" || r.headers?.get?.("retry-after")) pausaAte = Math.max(pausaAte, Date.now() + esperaLimite(r));
       return r;
@@ -86,8 +96,8 @@ async function imagem(req, nome) {
     }
   }
   if (pausaAte > Date.now()) return new Response("", { status: 429 });
-  const tk = await token();
-  const r = await buscaImagem(nome, tk);
+  const [tk, auth] = await Promise.all([token(), authProxy()]);
+  const r = await buscaImagem(nome, tk, auth);
   if (!r || !r.ok) return new Response("", { status: r ? r.status : 404 });
   pausaAte = 0;
   const b = await r.blob();

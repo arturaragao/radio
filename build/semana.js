@@ -84,7 +84,7 @@ function smEnviaSujoSync(){
 function smEnviaSujo(){
   if(!SM.d||!SM.sujo||SM.enviandoSujo||navigator.onLine===false)return;
   if(((typeof BCBR!=='undefined'&&BCBR?.pausaAte)||0)>Date.now())return;
-  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
+  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return BCBR?.credId?.()||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
   return smEnviaSujoSync();
 }
 if(typeof RadioFila!=='undefined'){
@@ -145,13 +145,13 @@ function smConverte(v){   // semana/atual.json (v1) -> plano v2
 async function smPuxar(){
   if(typeof RadioFila!=='undefined'&&RadioFila.pronto)await RadioFila.pronto().catch(()=>{});
   if((typeof BCBR!=='undefined'&&BCBR?.pausaAte||0)>Date.now()){if(BCBR.limiteMsg)SM.erro=BCBR.limiteMsg;return}
-  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})()){SM.erro='Chave do GitHub inválida ou vencida → Config › Sincronização';return}
+  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return BCBR?.credId?.()||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})()){SM.erro='Credencial inválida ou vencida → Config › Sincronização';return}
   if(SM.puxando&&Date.now()-SM.puxando<30000)return;SM.puxando=Date.now();   // (busca travada há mais de 30 s não bloqueia a próxima)
   try{await smPuxar1()}finally{SM.puxando=0;smEnviaSujo()}
 }
 async function smPuxar1(){
   if((typeof BCBR!=='undefined'&&BCBR?.pausaAte||0)>Date.now())return;
-  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
+  if(typeof BCBR!=='undefined'&&BCBR?.chaveErro&&BCBR.chaveErroToken===(()=>{try{return BCBR?.credId?.()||localStorage.getItem('bcbr_gh_token')||''}catch(e){return ''}})())return;
   smAgendaPuxar();
   if(typeof SyncNotas!=='undefined'){await SyncNotas.receberLegado();await SyncNotas.enviar();await SyncNotas.listarPaginas();if(typeof ntSincroniza==='function')await ntSincroniza()}
   try{

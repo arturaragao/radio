@@ -5,11 +5,42 @@
 // - Imagens: o service worker (sw.js) serve ./img/<arquivo> lendo do repo com a chave.
 (function () {
   const REPO = "arturaragao/banco-cbr-app", API = "https://api.github.com";
-  const LS = { tk: "bcbr_gh_token", gm: "bcbr_gemini_key", gmModelo: "bcbr_gemini_modelo", off: "bcbr_offline" };
+  const LS = { tk: "bcbr_gh_token", gm: "bcbr_gemini_key", gmModelo: "bcbr_gemini_modelo", off: "bcbr_offline", worker: "bcbr_worker_url" };
+  const SS_AUTH = "bcbr_google_sessao";
   const tok = () => localStorage.getItem(LS.tk) || "";
+  const validarWorkerUrl = (raw) => {
+    try {
+      const u = new URL(String(raw || "").trim());
+      if (u.username || u.password || u.search || u.hash || u.pathname !== "/") return "";
+      if (u.protocol === "https:" && u.hostname.includes(".")) return u.origin;
+      if (u.protocol === "http:" && typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost") && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) return u.origin;
+    } catch (e) {}
+    return "";
+  };
+  const workerUrl = () => { try { return validarWorkerUrl(localStorage.getItem(LS.worker) || ""); } catch (e) { return ""; } };
+  function sessaoGoogle() {
+    const storages = [];
+    try { if (typeof sessionStorage !== "undefined") storages.push(sessionStorage); } catch (e) {}
+    try { storages.push(localStorage); } catch (e) {}
+    for (const st of storages) {
+      try {
+        const raw = st.getItem(SS_AUTH);
+        if (!raw) continue;
+        const j = JSON.parse(raw);
+        if (!j || typeof j.sessionToken !== "string" || !j.sessionToken || !j.url) continue;
+        if (j.exp && Number(j.exp) <= Math.floor(Date.now() / 1000) + 30) { st.removeItem(SS_AUTH); continue; }
+        const u = validarWorkerUrl(j.url);
+        if (!u) continue;
+        return { ...j, url: u };
+      } catch (e) {}
+    }
+    return null;
+  }
+  const temCredencial = () => Boolean(tok() || sessaoGoogle());
+  const credId = () => tok() || sessaoGoogle()?.sessionToken || "";
   const offlineAtivo = () => { try { return localStorage.getItem(LS.off) === "1"; } catch (e) { return false; } };
   const fmtHora = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-  window.BCBR = { REPO, pausaAte: 0, limiteMsg: "", chaveErro: "", chaveErroStatus: 0, chaveErroToken: "", semRede: false, ultimoConflitoEm: 0, fmtHora };
+  window.BCBR = { REPO, pausaAte: 0, limiteMsg: "", chaveErro: "", chaveErroStatus: 0, chaveErroToken: "", semRede: false, ultimoConflitoEm: 0, fmtHora, sessaoGoogle, temCredencial, credId, workerUrl };
   const ehLimite = (st, h, resp) => st === 429 || (st === 403 && (h?.get?.("x-ratelimit-remaining") === "0" || window.BCBR.cota?.rest === 0 || !!h?.get?.("retry-after") || /rate.?limit|secondary|abuse|limite|too many|wait a few/i.test(resp || "")));
   const calculaEspera = (h) => {
     const ra = h?.get?.("retry-after");
@@ -42,17 +73,17 @@
     } catch (e) {}
   }
   async function credencialRecusada(chave) {
-    if (!chave || chave !== tok() || recusada === chave) return;
+    if (!chave || chave !== credId() || recusada === chave) return;
     aguardando401 = chave;
     if (document.visibilityState !== "visible") return;
     const mostrar = () => {
-      if (chave !== tok() || recusada === chave) return;
+      if (chave !== credId() || recusada === chave) return;
       const k = "bcbr_auth_aviso";
       let aviso; try { aviso = JSON.parse(localStorage.getItem(k) || "null"); } catch (e) {}
       if (aviso && aviso.aba !== aba && Date.now() - aviso.em < 60000) return;
       localStorage.setItem(k, JSON.stringify({ aba, em: Date.now() }));
       recusada = chave; aguardando401 = "";
-      telaConfig("O GitHub respondeu 401: a credencial foi recusada. Salve uma chave válida.");
+      telaConfig(tok() ? "O GitHub respondeu 401: a credencial foi recusada. Salve uma chave válida." : "Sua sessão expirou. Entre novamente com sua conta Google.");
     };
     if (navigator.locks) {
       try {
@@ -75,20 +106,120 @@
     else window.RadioFila?.tentarAgora?.("chave");
   });
 
+  async function salvarSessaoGoogle(sess) {
+    const u = validarWorkerUrl(sess?.url || workerUrl());
+    if (!u || !sess?.sessionToken) return false;
+    const obj = { sessionToken: String(sess.sessionToken), email: String(sess.email || ""), exp: Number(sess.exp) || 0, shared: Boolean(sess.shared), url: u };
+    try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(SS_AUTH); } catch (e) {}
+    try { localStorage.removeItem(SS_AUTH); } catch (e) {}
+    try {
+      const alvo = obj.shared && typeof sessionStorage !== "undefined" ? sessionStorage : localStorage;
+      alvo.setItem(SS_AUTH, JSON.stringify(obj));
+      localStorage.setItem(LS.worker, u);
+      localStorage.removeItem("bcbr_auth_aviso");
+    } catch (e) { return false; }
+    await passarChaveSW();
+    return true;
+  }
+  async function sairGoogle(recarregar = true) {
+    try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(SS_AUTH); } catch (e) {}
+    try { localStorage.removeItem(SS_AUTH); } catch (e) {}
+    try { const c = await caches.open("bcbr-cfg"); await c.delete("./__auth"); } catch (e) {}
+    try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch (e) {}
+    window.BCBR?.limpaChaveErro?.();
+    if (recarregar && typeof location !== "undefined" && typeof location.reload === "function") location.reload();
+  }
+  async function entrarComGoogle(urlInput, credential, compartilhado = false) {
+    const u = validarWorkerUrl(urlInput);
+    if (!u) throw new Error("Informe a URL válida do Worker (*.workers.dev).");
+    const r = await fetch(u + "/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential, compartilhado: Boolean(compartilhado) }),
+      cache: "no-store",
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j?.sessionToken) throw new Error(j?.erro || ("Falha no login (" + r.status + ")."));
+    await salvarSessaoGoogle({ ...j, url: u });
+    if (typeof location !== "undefined" && typeof location.reload === "function") location.reload();
+    return j;
+  }
+  let gsiProm = null;
+  function carregarGsi() {
+    if (window.google?.accounts?.id) return Promise.resolve(window.google);
+    if (gsiProm) return gsiProm;
+    gsiProm = new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true; s.defer = true;
+      s.onload = () => window.google?.accounts?.id ? ok(window.google) : no(new Error("Google Sign-In indisponível."));
+      s.onerror = () => { gsiProm = null; no(new Error("Sem rede para carregar o login do Google.")); };
+      document.head?.appendChild?.(s);
+    });
+    return gsiProm;
+  }
+  Object.assign(window.BCBR, { salvarSessaoGoogle, sairGoogle, entrarComGoogle });
+
   // ---------- tela de configuração (1x por aparelho) ----------
   function telaConfig(msg) {
     configAberta = true;
+    const escAttr = (v) => String(v || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     document.getElementById("app").innerHTML = `<div class="card" style="max-width:560px;margin:24px auto">
-      <h2>Radio — configurar este aparelho</h2>
-      <p class="mut">Uma vez por aparelho. As chaves ficam só aqui.</p>
+      <h2>Radio — entrar</h2>
+      <p class="mut">Entre com sua conta Google sem precisar colar tokens do GitHub.</p>
       ${msg ? `<p style="color:var(--bad)">${msg}</p>` : ""}
-      <label style="display:block;margin-top:10px"><b>Chave do GitHub</b> (fine-grained, repositório <b>banco-cbr-app</b>, Contents: Read and write)
-        <input id="cf_tk" type="password" style="width:100%" value="${tok()}"></label>
-      <label style="display:block;margin-top:10px"><b>Chave do Gemini</b> (opcional: para o botão de comentário com IA)
-        <input id="cf_gm" type="password" style="width:100%" value="${localStorage.getItem(LS.gm) || ""}"></label>
-      <label style="display:block;margin-top:10px"><b>Chave dos laudos</b> (opcional: fine-grained, repositório <b>laudos-tutu-dados</b>, Contents: Read-only; usada só na página Preliminares)
-        <input id="cf_dk" type="password" style="width:100%" value="${localStorage.getItem("bcbr_gh_token_dados") || ""}"></label>
-      <div class="row" style="margin-top:14px"><button class="b" id="cf_ok">Salvar e abrir</button></div></div>`;
+      <div style="margin:12px 0;padding:12px;border:1px solid var(--bd, rgba(128,128,128,.3));border-radius:10px">
+        <label style="display:block;margin-bottom:8px"><b>URL do Worker</b>
+          <input id="cf_wk" type="url" style="width:100%" value="${escAttr(workerUrl())}" placeholder="https://laudos-ia.seu-subdominio.workers.dev"></label>
+        <label style="display:flex;align-items:center;gap:6px;margin:8px 0;cursor:pointer">
+          <input id="cf_shared" type="checkbox"> <span>PC compartilhado (sair ao fechar a aba)</span></label>
+        <div class="row" style="margin-top:8px"><button class="b" id="cf_gprep">Conectar com Google</button></div>
+        <div id="cf_gslot" style="margin-top:10px;min-height:40px"></div>
+        <p id="cf_gmsg" class="mut" style="margin:6px 0 0"></p>
+      </div>
+      <details>
+        <summary style="cursor:pointer">Usar chaves manuais do GitHub / Gemini (opcional)</summary>
+        <label style="display:block;margin-top:10px"><b>Chave do GitHub</b> (fine-grained, repositório <b>banco-cbr-app</b>, Contents: Read and write)
+          <input id="cf_tk" type="password" style="width:100%" value="${escAttr(tok())}"></label>
+        <label style="display:block;margin-top:10px"><b>Chave do Gemini</b> (opcional: para o botão de comentário com IA)
+          <input id="cf_gm" type="password" style="width:100%" value="${escAttr(localStorage.getItem(LS.gm) || "")}"></label>
+        <label style="display:block;margin-top:10px"><b>Chave dos laudos</b> (opcional: fine-grained, repositório <b>laudos-tutu-dados</b>, Contents: Read-only; usada só na página Preliminares)
+          <input id="cf_dk" type="password" style="width:100%" value="${escAttr(localStorage.getItem("bcbr_gh_token_dados") || "")}"></label>
+        <div class="row" style="margin-top:14px"><button class="b" id="cf_ok">Salvar e abrir</button></div>
+      </details></div>`;
+    const gMsg = document.getElementById("cf_gmsg");
+    const gSlot = document.getElementById("cf_gslot");
+    const prepararGoogle = async () => {
+      const u = validarWorkerUrl(document.getElementById("cf_wk")?.value);
+      if (!u) { if (gMsg) gMsg.textContent = "Informe a URL do seu Worker (*.workers.dev)."; return; }
+      try { localStorage.setItem(LS.worker, u); } catch (e) {}
+      if (gMsg) gMsg.textContent = "Preparando login com Google…";
+      try {
+        const r = await fetch(u + "/auth/config", { cache: "no-store" });
+        const cfg = await r.json().catch(() => ({}));
+        if (!r.ok || !cfg?.googleEnabled || !cfg?.googleClientId) {
+          if (gMsg) gMsg.textContent = "Este Worker ainda não tem GOOGLE_CLIENT_ID / ALLOWED_EMAIL configurados.";
+          return;
+        }
+        const g = await carregarGsi();
+        g.accounts.id.initialize({
+          client_id: cfg.googleClientId,
+          callback: async (resp) => {
+            if (!resp?.credential) { if (gMsg) gMsg.textContent = "Login cancelado."; return; }
+            if (gMsg) gMsg.textContent = "Validando conta Google…";
+            try {
+              const shared = Boolean(document.getElementById("cf_shared")?.checked);
+              await entrarComGoogle(u, resp.credential, shared);
+            } catch (e) { if (gMsg) gMsg.textContent = e?.message || "Acesso recusado."; }
+          },
+        });
+        if (gSlot) { gSlot.innerHTML = ""; g.accounts.id.renderButton(gSlot, { theme: "outline", size: "large", text: "signin_with", locale: "pt-BR" }); }
+        if (gMsg) gMsg.textContent = "";
+      } catch (e) { if (gMsg) gMsg.textContent = e?.message || "Não foi possível conectar ao Worker."; }
+    };
+    const prepBtn = document.getElementById("cf_gprep");
+    if (prepBtn) prepBtn.onclick = prepararGoogle;
+    if (workerUrl() && typeof navigator !== "undefined" && navigator.onLine !== false) setTimeout(() => { if (configAberta) prepararGoogle(); }, 200);
     document.getElementById("cf_ok").onclick = async () => {
       localStorage.setItem(LS.tk, document.getElementById("cf_tk").value.trim());
       localStorage.setItem(LS.gm, document.getElementById("cf_gm").value.trim());
@@ -104,11 +235,19 @@
       const ate = window.BCBR.pausaAte, msg = window.BCBR.limiteMsg || ("Limite do GitHub, tenta às " + fmtHora(ate));
       throw Object.assign(new Error(msg), { status: 429, limite: true, ate });
     }
-    const chave = tok();
+    const chave = tok(), sess = !chave ? sessaoGoogle() : null, cred = chave || sess?.sessionToken || "";
+    let url = API + path;
+    if (sess) {
+      if (path === `/repos/${REPO}` || path.startsWith(`/repos/${REPO}/`)) {
+        url = sess.url + "/gh/radio" + path.slice(`/repos/${REPO}`.length);
+      } else if (path === "/repos/arturaragao/laudos-tutu-dados" || path.startsWith("/repos/arturaragao/laudos-tutu-dados/")) {
+        url = sess.url + "/gh/laudos" + path.slice("/repos/arturaragao/laudos-tutu-dados".length);
+      }
+    }
     let r;
-    try { r = await fetch(API + path, {
+    try { r = await fetch(url, {
       ...opt, cache: "no-store",
-      headers: { Authorization: "Bearer " + chave, Accept: opt.accept === "raw" ? "application/vnd.github.raw" : opt.accept || "application/vnd.github+json", ...(opt.body ? { "Content-Type": "application/json" } : {}), ...(opt.etag ? { "If-None-Match": opt.etag } : {}) },
+      headers: { Authorization: "Bearer " + cred, Accept: opt.accept === "raw" ? "application/vnd.github.raw" : opt.accept || "application/vnd.github+json", ...(opt.body ? { "Content-Type": "application/json" } : {}), ...(opt.etag ? { "If-None-Match": opt.etag } : {}) },
     }); } catch (e) { window.BCBR.semRede = true; avisaSyncEstado(); throw e; }   // 1.42: falha de rede (mesmo com navigator.onLine verdadeiro) alimenta o indicador offline
     window.BCBR.semRede = false;
     // 1.40: cota do GitHub (BCBR.cota) para o ciclo rápido da Semana/Notas voltar a 90 s se faltar; opt.etag = GET condicional (304 não gasta cota).
@@ -116,10 +255,14 @@
     if (rest != null) window.BCBR.cota = { rest: +rest, reset: +r.headers?.get?.("x-ratelimit-reset") || 0 };
     if (r.status === 304) { window.BCBR.pausaAte = 0; window.BCBR.limiteMsg = ""; window.BCBR.chaveErro = ""; window.BCBR.chaveErroStatus = 0; window.BCBR.chaveErroToken = ""; return { naoMudou: true }; }
     if (r.status === 401) {
-      window.BCBR.chaveErro = "Chave do GitHub inválida ou vencida (401)";
+      window.BCBR.chaveErro = sess ? "Sessão Google expirada (401)" : "Chave do GitHub inválida ou vencida (401)";
       window.BCBR.chaveErroStatus = 401;
-      window.BCBR.chaveErroToken = chave;
-      if (!window.BCBR_APP_ATIVO) await credencialRecusada(chave);
+      window.BCBR.chaveErroToken = cred;
+      if (sess) { try { await sairGoogle(false); } catch (e) {} }
+      if (!window.BCBR_APP_ATIVO) {
+        if (sess && !chave) { telaConfig("Sua sessão expirou. Entre novamente com sua conta Google."); }
+        else await credencialRecusada(cred);
+      }
       else avisaSyncEstado();
       throw Object.assign(new Error("chave"), { chave: true, status: 401 });
     }
@@ -148,7 +291,7 @@
   }
   const raw = (sha) => api(`/repos/${REPO}/git/blobs/${sha}`, { accept: "raw" }).then(r => r.text());
   const rawItem = async (f) => {
-    if (f && f.download_url) {
+    if (!sessaoGoogle() && f && f.download_url) {
       try { const r = await fetch(f.download_url, { cache: "no-store" }); if (r.ok) return r.text(); } catch (e) {}
     }
     return raw(f.sha);
@@ -209,8 +352,13 @@
   })).catch(() => {});
 
   async function passarChaveSW() {
-    if (!tok()) return;
-    try { const c = await caches.open("bcbr-cfg"); await c.put("./__token", new Response(tok())); } catch (e) {}
+    try {
+      const c = await caches.open("bcbr-cfg");
+      if (tok()) await c.put("./__token", new Response(tok()));
+      const sess = !tok() ? sessaoGoogle() : null;
+      if (sess && !sess.shared) await c.put("./__auth", new Response(JSON.stringify({ url: sess.url, session: sess.sessionToken })));
+      else await c.delete("./__auth");
+    } catch (e) {}
   }
 
   // ---------- questões ----------
@@ -530,7 +678,19 @@
 
   // ---------- IA: Gemini no lugar do Claude do artefato ----------
   async function gemini(prompt) {
-    const k = localStorage.getItem(LS.gm); if (!k) throw Object.assign(new Error("sem chave"), { code: "not_granted" });
+    const k = localStorage.getItem(LS.gm);
+    if (!k) {
+      const sess = sessaoGoogle();
+      if (!sess) throw Object.assign(new Error("sem chave"), { code: "not_granted" });
+      const r = await fetch(sess.url + "/radio/gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + sess.sessionToken },
+        body: JSON.stringify({ prompt, modelo: localStorage.getItem(LS.gmModelo) || "" }),
+      });
+      if (!r.ok) throw new Error("Gemini " + r.status);
+      const j = await r.json();
+      return { text: j.texto || "" };
+    }
     const m = localStorage.getItem(LS.gmModelo) || "gemini-3.8-flash";
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${k}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -539,7 +699,7 @@
     if (!r.ok) throw new Error("Gemini " + r.status);
     const j = await r.json(); return { text: j.candidates[0].content.parts.map((p) => p.text || "").join("") };
   }
-  window.claude = { use: async (k) => (k === "db" ? DBshim : k === "sample" ? (localStorage.getItem(LS.gm) ? gemini : null) : null) };
+  window.claude = { use: async (k) => (k === "db" ? DBshim : k === "sample" ? ((localStorage.getItem(LS.gm) || sessaoGoogle()) ? gemini : null) : null) };
 
   // ---------- baixar tudo (offline) ----------
   const encPath = (nome) => String(nome || "").replace(/^\/+/, "").split("/").filter(Boolean).map(encodeURIComponent).join("/");
@@ -606,6 +766,11 @@
     }
     if (imgLocalOk) { try { const r = await fetch("http://127.0.0.1:8765/imagens/" + encPath(nm), { cache: "no-store" }); if (r.ok) return r; } catch (e) {} }
     if (Date.now() < imgRawAte) return null;
+    const sess = !tok() ? sessaoGoogle() : null;
+    if (sess) {
+      try { return await fetch(`${sess.url}/gh-raw/radio/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + sess.sessionToken } }); }
+      catch (e) { imgRawAte = Date.now() + 600000; return null; }
+    }
     try { return await fetch(`https://raw.githubusercontent.com/${REPO}/main/imagens/${encPath(nm)}`, { headers: { Authorization: "token " + tok() } }); }
     catch (e) { imgRawAte = Date.now() + 600000; return null; }
   }
@@ -733,7 +898,7 @@
   async function iniciar() {
     await recuperarChave();
     if (offlineAtivo() && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").then(passarChaveSW).catch(() => {});   // só registra quando o modo offline está ligado neste aparelho
-    if (!tok()) return telaConfig();
+    if (!temCredencial()) return telaConfig();
     document.getElementById("app").innerHTML = `<div class="card"><p class="mut">Carregando o banco…</p></div>`;
     let ok = false;
     const cache = await dadosDoCache();

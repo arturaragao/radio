@@ -397,13 +397,15 @@ function fcHojeAtualiza(b){
 }
 function fcLotesQuestoes(){
   const ativos=new Set(fcAtivos().map(c=>c.id));
+  const mapa=fcMapaFundidos(),res=id=>mapa.get(id)||id;
   const map=new Map();
   fcQCards().forEach(k=>{
-    if(!k||!k.lote||!k.id||!ativos.has(k.id))return;
-    let g=map.get(k.lote);if(!g){g={nome:k.lote,ids:[]};map.set(k.lote,g)}
-    g.ids.push(k.id);
+    if(!k||!k.lote||!k.id)return;
+    const rid=res(k.id);if(!ativos.has(rid))return;
+    let g=map.get(k.lote);if(!g){g={nome:k.lote,ids:[],seen:new Set()};map.set(k.lote,g)}
+    if(!g.seen.has(rid)){g.seen.add(rid);g.ids.push(rid)}
   });
-  return [...map.values()];
+  return [...map.values()].map(({nome,ids})=>({nome,ids}));
 }
 function fcLoteFeitosSet(){   // 1.75: feito = respondido (SRS com reps/último ou resposta salva em qualquer bloco, Hoje inclusive, em qualquer aparelho)
   const m=fcMapaFundidos(),r=id=>m.get(id)||id,s=new Set();
@@ -414,10 +416,14 @@ function fcLoteFeitosSet(){   // 1.75: feito = respondido (SRS com reps/último 
 function fcLoteStart(nome){
   const l=fcLotesQuestoes().find(x=>x.nome===nome);
   if(!l||!l.ids.length){toast('Nenhum cartão ativo neste lote.');return}
-  const rsId='lote:'+nome;
+  const rsId='lote:'+nome,feitos=fcLoteFeitosSet();
   const bEx=(cfg.fcBlocos||[]).find(x=>x.rs===rsId&&!x.fim);
+  if(l.ids.every(id=>feitos.has(id))){
+    if(bEx){bEx.fim=true;bEx.u=Date.now();persist('_est')}
+    toast('Lote já concluído.');render();return;
+  }
   if(bEx&&fcBlocoCarrega(bEx)){persist('_est');go('fcstudy');return}
-  const feitos=fcLoteFeitosSet(),ids=l.ids.filter(id=>!feitos.has(id));   // máximo de novos: o que já foi feito não volta
+  const ids=l.ids.filter(id=>!feitos.has(id));   // máximo de novos: o que já foi feito não volta
   if(!ids.length){toast('Lote já concluído.');render();return}
   const now=Date.now(),b={id:'b'+now.toString(36),hoje:'',rs:rsId,titulo:nome,ids,i:0,resp:{},fim:false,t0:now,u:now};
   fcBlocoSalvaNovo(b);fcBlocoCarrega(b);go('fcstudy');
@@ -427,8 +433,8 @@ function fcLotesHtml(){
   const feitos=fcLoteFeitosSet(),bl=cfg.fcBlocos||[],ab=[],fe=[];
   lotes.forEach(l=>{
     const rsId='lote:'+l.nome,bEx=bl.find(x=>x.rs===rsId&&!x.fim),tot=l.ids.length,nmEsc=esc(l.nome).replace(/'/g,"\\'");
-    if(bEx){const ids=fcIdsAtivos(bEx.ids,bEx.resp),f=ids.filter(id=>bEx.resp?.[id]).length;ab.push({l,nmEsc,f,n:ids.length,cont:true});return}
     const nv=l.ids.filter(id=>!feitos.has(id)).length;
+    if(bEx&&nv>0){const ids=fcIdsAtivos(bEx.ids,bEx.resp),f=ids.filter(id=>bEx.resp?.[id]).length;if(ids.length&&f<ids.length){ab.push({l,nmEsc,f,n:ids.length,cont:true});return}}
     if(nv)ab.push({l,nmEsc,f:0,n:nv,tot,cont:false});
     else{const rs=bl.filter(x=>x.rs===rsId),r=rs.flatMap(x=>Object.values(x.resp||{})),ok=r.filter(x=>x?.ok).length,u=Math.max(0,...rs.map(x=>x.u||0));fe.push({l,tot,ok,n:r.length,u})}
   });

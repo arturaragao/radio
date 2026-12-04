@@ -816,3 +816,16 @@ test('1.79.4 vFc: bloco Hoje no topo, células retráteis fechadas por padrão e
   assert.match(htmlAberto,/<details class="card fc-col" open ontoggle="fcSec\.add=this\.open">/);
   assert.match(htmlAberto,/<details class="card fc-col" open ontoggle="fcSec\.nav=this\.open">/);
 });
+
+test('lote com card fundido já feito vai para Lotes concluídos e não trava em 0/1 aberto',()=>{
+  const resumos=[{pagina:'p1',titulo:'Ovário',chave:'go|Ginecologia|Ovário',cards:[{id:'rz-dest',f:'F1',v:'V1'}]}];
+  const ctx=criaCtx({
+    resumos,
+    fcs:{'rz-dest':[2.5,1,1,9999999999999,0,1000,0]},
+    cfg:{fcBlocos:[{id:'b-ant',rs:'lote:Lote Teste',titulo:'Lote Teste',ids:['rz-dest'],i:0,resp:{},fim:false,t0:1000,u:1000}]}
+  });
+  ctx.ev('window.FC_QUESTOES={fundidos:{"fq-orig":"rz-dest"},cards:[{id:"fq-orig",lote:"Lote Teste",f:"F1",v:"V1"}]};cards.push({id:"fq-orig",f:"F1",v:"V1",x:true});');
+  const html=ctx.fcLotesHtml();
+  assert.doesNotMatch(html,/Estudar bloco/);
+  assert.match(html,/Lotes concluídos \(1\)/);
+});

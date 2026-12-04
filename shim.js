@@ -7,6 +7,7 @@
   const REPO = "arturaragao/banco-cbr-app", API = "https://api.github.com";
   const LS = { tk: "bcbr_gh_token", gm: "bcbr_gemini_key", gmModelo: "bcbr_gemini_modelo", off: "bcbr_offline", worker: "bcbr_worker_url" };
   const SS_AUTH = "bcbr_google_sessao";
+  const DEFAULT_WORKER_URL = "https://laudos-ia.artur123452010.workers.dev";
   const tok = () => localStorage.getItem(LS.tk) || "";
   const validarWorkerUrl = (raw) => {
     try {
@@ -17,7 +18,7 @@
     } catch (e) {}
     return "";
   };
-  const workerUrl = () => { try { return validarWorkerUrl(localStorage.getItem(LS.worker) || ""); } catch (e) { return ""; } };
+  const workerUrl = () => { try { return validarWorkerUrl(localStorage.getItem(LS.worker) || "") || DEFAULT_WORKER_URL; } catch (e) { return DEFAULT_WORKER_URL; } };
   function sessaoGoogle() {
     const storages = [];
     try { if (typeof sessionStorage !== "undefined") storages.push(sessionStorage); } catch (e) {}
@@ -219,7 +220,7 @@
     };
     const prepBtn = document.getElementById("cf_gprep");
     if (prepBtn) prepBtn.onclick = prepararGoogle;
-    if (workerUrl() && typeof navigator !== "undefined" && navigator.onLine !== false) setTimeout(() => { if (configAberta) prepararGoogle(); }, 200);
+    if (workerUrl() && typeof navigator !== "undefined" && navigator.onLine !== false && typeof setTimeout === "function") setTimeout(() => { if (configAberta) prepararGoogle(); }, 200);
     document.getElementById("cf_ok").onclick = async () => {
       localStorage.setItem(LS.tk, document.getElementById("cf_tk").value.trim());
       localStorage.setItem(LS.gm, document.getElementById("cf_gm").value.trim());

@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### Não lançado
+
+- fix(flashcards): resolve IDs fundidos em fcLotesQuestoes para nao travar lotes concluidos em 0/1
+
 ### 1.82.0 — 03/12/2026
 
 - busca 1.82.0: Ctrl+P universal (subpaginas R3 com trilha, Banco de Laudos, Preliminares, questoes e flashcards)

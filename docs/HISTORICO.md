@@ -1,8 +1,9 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
-### Não lançado
+### 1.83.0 — 04/12/2026
 
+- auth 1.83.0: login com Google + proxy via Worker (sem token GitHub no navegador)
 - fix(flashcards): resolve IDs fundidos em fcLotesQuestoes para nao travar lotes concluidos em 0/1
 
 ### 1.82.0 — 03/12/2026

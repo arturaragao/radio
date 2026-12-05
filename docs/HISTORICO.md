@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### Não lançado
+
+- layout: barra das Notas compacta e em 1 fileira no celular (some ao rolar)
+
 ### 1.83.2 — 05/12/2026
 
 - Radio 1.83.2 — corrige sobreposicao da barra lateral e safe-area no celular

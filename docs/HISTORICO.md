@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.85.0 — 05/12/2026
+
+- ﻿Radio 1.85.0: topo e abas no estilo do Pato
+
 ### 1.84.0 — 05/12/2026
 
 - celular: abas embaixo (com Mais), topo compacto, busca, Continuar estudando, + flutuante, formatação acima do teclado — v1.84.0

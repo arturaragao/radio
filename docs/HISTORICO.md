@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.83.2 — 05/12/2026
+
+- Radio 1.83.2 — corrige sobreposicao da barra lateral e safe-area no celular
+
 ### 1.83.1 — 04/12/2026
 
 - auth 1.83.1: URL padrao do Worker para login Google em 1 clique

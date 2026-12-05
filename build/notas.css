@@ -398,3 +398,20 @@ main:has(.nt.larga){max-width:100%}
 .nt-cp-x:hover{background:var(--card2);color:var(--tx)}
 /* 1.79: botão ← Voltar (pilha de navegação entre páginas inteiras) */
 .nt-volta{white-space:nowrap;flex:none}
+
+/* 1.1.2: barra das Notas justa aos botoes; no celular, uma fileira so, translucida e some ao rolar para baixo */
+.nt-topo{padding:3px 0;margin-bottom:4px;gap:6px}
+.nt-topo .b{padding:5px 10px}
+.nt-barra-l{padding:0}
+.nt-barra button{min-width:32px;min-height:32px}
+@media(max-width:600px){
+  .nt-topo{flex-wrap:nowrap;gap:2px;padding:2px 0;background:color-mix(in srgb,var(--bg) 84%,transparent);border-bottom:1px solid color-mix(in srgb,var(--bd) 70%,transparent);transition:transform .2s ease,opacity .2s ease}
+  @supports((backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px))){.nt-topo{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}}
+  .nt-topo h2{flex:0 1 auto;min-width:0}
+  .nt-topo .b{padding:0;min-width:32px;min-height:32px;font-size:.8rem}
+  .nt-inicio{min-width:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;padding:6px 4px}
+  .nt-barra-slot{order:0;flex:1 1 0;min-width:0}
+  .nt-barra-l{justify-content:flex-start;gap:0}
+  .nt-barra button{min-width:30px;min-height:32px;padding:0 5px;font-size:.9rem}
+  .nt-topo.nt-oculta{transform:translateY(-100%);opacity:0;pointer-events:none}
+}

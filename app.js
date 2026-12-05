@@ -1,4 +1,4 @@
-// Banco CBR app 1.83.2 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.83.3 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -4898,6 +4898,8 @@ document.addEventListener('pointerdown',e=>{
 window.addEventListener('beforeunload',()=>ntAntes());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ntAntes()});
 
+/* 1.1.2: no celular a barra das Notas some ao rolar para baixo e volta ao rolar para cima (sem mexer enquanto edita) */
+(function(){let y=window.scrollY||0,q=0;window.addEventListener('scroll',()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;const t=document.querySelector('.nt-topo'),n=window.scrollY||0,d=n-y;if(!t||!window.matchMedia('(max-width:600px)').matches){y=n;return}if(Math.abs(d)<6)return;y=n;const ed=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.nt-ed,[contenteditable="true"]');t.classList.toggle('nt-oculta',d>0&&n>80&&!ed)})},{passive:true})})();
 
 // Notas 1.42 (depois de notas.js, mesmo escopo): busca na página (Ctrl+F), seleção de blocos por retângulo, lembretes "@", histórico de versões
 // pelo GitHub e frases-padrão. Tudo que é só de tela (retângulo, busca, janelas) fica fora do documento, do histórico do editor e do sync.

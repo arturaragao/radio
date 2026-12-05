@@ -2121,3 +2121,6 @@ document.addEventListener('pointerdown',e=>{
 });
 window.addEventListener('beforeunload',()=>ntAntes());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ntAntes()});
+
+/* 1.1.2: no celular a barra das Notas some ao rolar para baixo e volta ao rolar para cima (sem mexer enquanto edita) */
+(function(){let y=window.scrollY||0,q=0;window.addEventListener('scroll',()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;const t=document.querySelector('.nt-topo'),n=window.scrollY||0,d=n-y;if(!t||!window.matchMedia('(max-width:600px)').matches){y=n;return}if(Math.abs(d)<6)return;y=n;const ed=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.nt-ed,[contenteditable="true"]');t.classList.toggle('nt-oculta',d>0&&n>80&&!ed)})},{passive:true})})();

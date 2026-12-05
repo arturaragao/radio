@@ -123,4 +123,30 @@ function lyTemaCor(){
 lyTemaCor();
 new MutationObserver(lyTemaCor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 if(typeof matchMedia==='function')matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',lyTemaCor);
-render();
+// 1.84.0: celular (<=600px) — a barra inferior mostra Notas, Tarefas, Flashcards e Questoes; o resto vai em "Mais". Os botoes sao os MESMOS do #nav
+// (so ganham a classe nav-extra); o painel do "Mais" copia o onclick de cada um, sem logica nova de navegacao.
+(function(){
+  if(typeof matchMedia!=='function'||typeof MutationObserver!=='function')return;
+  const n=document.getElementById('nav');if(!n)return;
+  const mq=matchMedia('(max-width:600px)'),PREF=['notas','tarefas','fc','questoes'],MAX=4;
+  const fecha=()=>{document.getElementById('nav_mais')?.remove();n.querySelector('.nav-mais')?.classList.remove('aberto')};
+  const abre=()=>{
+    if(document.getElementById('nav_mais')){fecha();return}
+    const s=document.createElement('div');s.id='nav_mais';s.setAttribute('role','menu');
+    n.querySelectorAll('button.nav-extra').forEach(b=>{const c=document.createElement('button');c.type='button';c.dataset.k=b.dataset.k;c.textContent=b.textContent;if(b.classList.contains('on'))c.className='on';c.setAttribute('onclick',b.getAttribute('onclick'));c.addEventListener('click',fecha);s.appendChild(c)});
+    document.body.appendChild(s);n.querySelector('.nav-mais')?.classList.add('aberto');
+  };
+  const mo=new MutationObserver(()=>ajusta());
+  function ajusta(){
+    mo.disconnect();fecha();
+    n.querySelectorAll('.nav-mais').forEach(x=>x.remove());
+    const bs=[...n.querySelectorAll('button[data-k]')],vis=new Set(bs.filter(b=>PREF.includes(b.dataset.k)));
+    bs.forEach(b=>{if(vis.size<MAX&&!vis.has(b))vis.add(b)});
+    bs.forEach(b=>b.classList.toggle('nav-extra',mq.matches&&bs.length>MAX&&!vis.has(b)));
+    if(mq.matches&&bs.length>MAX){const m=document.createElement('button');m.type='button';m.className='nav-mais'+(bs.some(b=>b.classList.contains('nav-extra')&&b.classList.contains('on'))?' on':'');m.setAttribute('aria-haspopup','true');m.textContent='Mais';m.onclick=abre;n.appendChild(m)}
+    mo.observe(n,{childList:true});
+  }
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#nav_mais,.nav-mais'))fecha()});
+  mq.addEventListener?.('change',ajusta);
+  ajusta();
+})();render();

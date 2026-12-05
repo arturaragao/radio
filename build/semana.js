@@ -994,9 +994,9 @@ window.addEventListener('keydown',e=>{
   qaTecla(e);
 },true);
 // botão flutuante "+" (celular e mouse) nas abas Hoje e Semana — chamado a cada render
-function qaBotao(){let b=document.getElementById('qa_fab');const ver=['hoje','semana','tarefas','notas'].includes(tela);
-  if(!b){b=document.createElement('button');b.id='qa_fab';b.className='qa-fab';b.textContent='+';b.onclick=()=>tela==='notas'&&typeof ntAbre==='function'?ntAbre():qaAbre();document.body.appendChild(b)}
-  const nome=tela==='notas'?'Nova nota (Alt+A)':'Nova tarefa (Alt+A)';b.title=nome;b.setAttribute('aria-label',nome);   // na aba Notas o + cria nota (05/11/2026)
+function qaBotao(){let b=document.getElementById('qa_fab');const fcMov=tela==='fc'&&matchMedia('(max-width:600px)').matches,ver=['hoje','semana','tarefas','notas'].includes(tela)||fcMov;   // 1.84.0: no celular o + também cria flashcard (abre "Adicionar cartão")
+  if(!b){b=document.createElement('button');b.id='qa_fab';b.className='qa-fab';b.textContent='+';b.onclick=()=>tela==='fc'?(fcSec.add=true,render(),document.getElementById('fc_t')?.closest('details')?.scrollIntoView({behavior:'smooth',block:'start'})):tela==='notas'&&typeof ntAbre==='function'?ntAbre():qaAbre();document.body.appendChild(b)}
+  const nome=tela==='fc'?'Novo flashcard':tela==='notas'?'Nova nota (Alt+A)':'Nova tarefa (Alt+A)';b.title=nome;b.setAttribute('aria-label',nome);   // na aba Notas o + cria nota (05/11/2026)
   b.style.display=ver?'':'none'}
 
 // Tab = próxima aba (à direita), Shift+Tab = anterior (à esquerda), em volta. Pedido do Artur, 22/10/2026.

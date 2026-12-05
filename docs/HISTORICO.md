@@ -1,8 +1,9 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
-### Não lançado
+### 1.84.0 — 05/12/2026
 
+- celular: abas embaixo (com Mais), topo compacto, busca, Continuar estudando, + flutuante, formatação acima do teclado — v1.84.0
 - layout: barra das Notas compacta e em 1 fileira no celular (some ao rolar)
 
 ### 1.83.2 — 05/12/2026

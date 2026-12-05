@@ -415,3 +415,8 @@ main:has(.nt.larga){max-width:100%}
   .nt-barra button{min-width:30px;min-height:32px;padding:0 5px;font-size:.9rem}
   .nt-topo.nt-oculta{transform:translateY(-100%);opacity:0;pointer-events:none}
 }
+/* 1.85.0: barra das Notas mais fina (botao da lateral + formatacao alinhados a ~30px), no computador e no celular; modo foco do celular segue com alvos de 44px */
+body:not(.ed-foco) .nt-topo{padding:2px 0;margin-bottom:4px;gap:4px;align-items:center}
+body:not(.ed-foco) .nt-topo .b,body:not(.ed-foco) .nt-topo .nt-inicio,body:not(.ed-foco) .nt-topo .nt-busca-bt{min-height:30px;min-width:30px;padding-top:0;padding-bottom:0;line-height:1.1;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+body:not(.ed-foco) .nt-barra button{min-height:30px;min-width:30px;padding-top:0;padding-bottom:0}
+body:not(.ed-foco) .nt-barra-l{padding:0}

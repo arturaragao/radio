@@ -128,13 +128,14 @@ if(typeof matchMedia==='function')matchMedia('(prefers-color-scheme: dark)').add
 (function(){
   if(typeof matchMedia!=='function'||typeof MutationObserver!=='function')return;
   const n=document.getElementById('nav');if(!n)return;
-  const mq=matchMedia('(max-width:600px)'),PREF=['notas','tarefas','fc','questoes'],MAX=4;
+  const mq=matchMedia('(max-width:600px)'),PREF=['notas','tarefas','fc','questoes'],MAX=4,MAISD=['estudar','banco','hoje','painel'];
   const fecha=()=>{document.getElementById('nav_mais')?.remove();n.querySelector('.nav-mais')?.classList.remove('aberto')};
   const abre=()=>{
     if(document.getElementById('nav_mais')){fecha();return}
     const s=document.createElement('div');s.id='nav_mais';s.setAttribute('role','menu');
     n.querySelectorAll('button.nav-extra').forEach(b=>{const c=document.createElement('button');c.type='button';c.dataset.k=b.dataset.k;c.textContent=b.textContent;if(b.classList.contains('on'))c.className='on';c.setAttribute('onclick',b.getAttribute('onclick'));c.addEventListener('click',fecha);s.appendChild(c)});
-    document.body.appendChild(s);n.querySelector('.nav-mais')?.classList.add('aberto');
+    document.body.appendChild(s);const mb=n.querySelector('.nav-mais');mb?.classList.add('aberto');
+    if(!mq.matches&&mb){const r=mb.getBoundingClientRect();s.style.top=Math.round(r.bottom+6)+'px';s.style.left=Math.max(8,Math.min(Math.round(r.left),innerWidth-s.offsetWidth-8))+'px'}
   };
   const mo=new MutationObserver(()=>ajusta());
   function ajusta(){
@@ -142,11 +143,33 @@ if(typeof matchMedia==='function')matchMedia('(prefers-color-scheme: dark)').add
     n.querySelectorAll('.nav-mais').forEach(x=>x.remove());
     const bs=[...n.querySelectorAll('button[data-k]')],vis=new Set(bs.filter(b=>PREF.includes(b.dataset.k)));
     bs.forEach(b=>{if(vis.size<MAX&&!vis.has(b))vis.add(b)});
-    bs.forEach(b=>b.classList.toggle('nav-extra',mq.matches&&bs.length>MAX&&!vis.has(b)));
-    if(mq.matches&&bs.length>MAX){const m=document.createElement('button');m.type='button';m.className='nav-mais'+(bs.some(b=>b.classList.contains('nav-extra')&&b.classList.contains('on'))?' on':'');m.setAttribute('aria-haspopup','true');m.textContent='Mais';m.onclick=abre;n.appendChild(m)}
+    // 1.85.0: no computador, Estudar, Banco, Hoje e Painel saem da fileira e vao no menu "Mais" (dropdown); no celular vale a regra das 4 abas
+    bs.forEach(b=>b.classList.toggle('nav-extra',mq.matches?bs.length>MAX&&!vis.has(b):MAISD.includes(b.dataset.k)));
+    if(bs.some(b=>b.classList.contains('nav-extra'))){const m=document.createElement('button');m.type='button';m.className='nav-mais'+(bs.some(b=>b.classList.contains('nav-extra')&&b.classList.contains('on'))?' on':'');m.setAttribute('aria-haspopup','true');m.textContent='Mais';m.onclick=abre;n.appendChild(m)}
     mo.observe(n,{childList:true});
   }
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('#nav_mais,.nav-mais'))fecha()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()});
   mq.addEventListener?.('change',ajusta);
   ajusta();
-})();render();
+})();
+// 1.85.0: Configuracoes em painel flutuante (engrenagem no topo): fecha com Esc, clique fora ou X. O conteudo e o MESMO vConfig() da antiga aba;
+// render() repinta o painel (cfgPainelPinta), entao os botoes internos que chamam render() continuam funcionando.
+function cfgPainelAberto(){return !!document.getElementById('cfg_painel')}
+function cfgPainelAbre(){
+  if(cfgPainelAberto())return;
+  const bg=document.createElement('div');bg.id='cfg_painel';bg.className='cfg-bg';
+  bg.innerHTML='<div class="cfg-pn" role="dialog" aria-modal="true" aria-label="Configurações" tabindex="-1"><button type="button" class="cfg-x" aria-label="Fechar" title="Fechar (Esc)" onclick="cfgPainelFecha()">✕</button><h2 class="cfg-t">Configurações</h2><div id="cfg_corpo"></div></div>';
+  bg.addEventListener('pointerdown',e=>{if(e.target===bg)cfgPainelFecha()});
+  document.body.appendChild(bg);cfgPainelPinta();
+  document.getElementById('cfg_btn')?.classList.add('on');
+  bg.firstChild.focus({preventScroll:true});
+}
+function cfgPainelPinta(){
+  const c=document.getElementById('cfg_corpo');if(!c)return;
+  const pn=c.parentElement,y=pn.scrollTop;c.innerHTML=vConfig();pn.scrollTop=y;
+}
+function cfgPainelFecha(){document.getElementById('cfg_painel')?.remove();document.getElementById('cfg_btn')?.classList.remove('on')}
+function cfgPainelAlterna(){cfgPainelAberto()?cfgPainelFecha():cfgPainelAbre()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cfgPainelAberto()){e.preventDefault();cfgPainelFecha()}});
+render();

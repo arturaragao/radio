@@ -124,7 +124,7 @@ async function rdCfgSalvaChave(){
   window.BCBR?.limpaChaveErro?.();
   if(typeof toast==='function')toast('Chave salva — tentando sincronizar…');
   await rdTentarAgora();
-  if(typeof render==='function'&&typeof tela!=='undefined'&&tela==='config')render();
+  if(typeof render==='function'&&typeof cfgPainelAberto==='function'&&cfgPainelAberto())render();
 }
 async function rdCfgTestaChave(){
   const el=document.getElementById('cfg_gh_tk'),digitada=el?el.value.trim():'';

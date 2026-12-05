@@ -1,4 +1,4 @@
-html{background:var(--bg)}/* 1.49: faixas das áreas seguras com o mesmo fundo do tema */
+html{background:var(--bg)}/* 1.49: faixas das Ã¡reas seguras com o mesmo fundo do tema */
 .versao{font-size:.62rem;font-weight:500;opacity:.6;margin-left:6px;letter-spacing:.02em;vertical-align:middle}
 .hr #rd_sync{display:none;white-space:nowrap}
 .hr #rd_sync.rd-erro{color:#fecdd3;opacity:1}.hr #rd_sync.rd-pend{color:#fde68a;opacity:1}.hr #rd_sync.rd-ok{color:#bbf7d0}
@@ -28,7 +28,7 @@ html{background:var(--bg)}/* 1.49: faixas das áreas seguras com o mesmo fundo d
 .bq{border-bottom:1px solid var(--bd)}.bq:last-child{border-bottom:0}
 .bq>summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:flex-start;padding:10px 12px}
 .bq>summary::-webkit-details-marker{display:none}
-.bq>summary::before{content:"▸";color:var(--mut);transition:transform .15s;margin-top:2px}
+.bq>summary::before{content:"â–¸";color:var(--mut);transition:transform .15s;margin-top:2px}
 .bq[open]>summary::before{transform:rotate(90deg)}
 .bq[open]>summary{background:var(--card2)}
 .bn{font-weight:700;min-width:2.6em;font-variant-numeric:tabular-nums}
@@ -54,14 +54,14 @@ html{background:var(--bg)}/* 1.49: faixas das áreas seguras com o mesmo fundo d
 .gal .galt{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:2px}
 .gal .galt img{width:64px;height:48px;object-fit:cover;border-radius:6px;border:2px solid transparent;cursor:pointer;flex:0 0 auto;opacity:.7;margin:0}
 .gal .galt img.on{border-color:var(--pri);opacity:1}
-/* ===== layouts da questão (body.emquiz + body.lay-*) ===== */
+/* ===== layouts da questÃ£o (body.emquiz + body.lay-*) ===== */
 #focoBtn{position:fixed;bottom:14px;right:14px;z-index:20;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:99px;padding:8px 14px;font-size:.85rem;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-/* painel de questões e flashcards em faixa horizontal acima do cartão */
+/* painel de questÃµes e flashcards em faixa horizontal acima do cartÃ£o */
 body:is(.emfc,.emquiz:not(.lay-original)) .qlay{grid-template-columns:minmax(0,1fr)!important;gap:8px}
 body:is(.emfc,.emquiz:not(.lay-original)) .qlay>.qnav{order:-1;position:static;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;border-radius:12px}
 body:is(.emfc,.emquiz:not(.lay-original)) .qnav>.row{flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:0;font-size:.82rem;line-height:1.25}
 body:is(.emfc,.emquiz:not(.lay-original)) .qnav>.mut,body:is(.emfc,.emquiz:not(.lay-original)) .qnav>p,body:is(.emfc,.emquiz:not(.lay-original)) .qnav>.bar{display:none}
-/* números em até 2-3 fileiras compactas (se passar disso, rola dentro da faixa mantendo altura <= 90 px) */
+/* nÃºmeros em atÃ© 2-3 fileiras compactas (se passar disso, rola dentro da faixa mantendo altura <= 90 px) */
 body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qgrid{flex:1 1 300px;display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:2px 0;max-height:58px;overflow-y:auto;scrollbar-width:thin}
 body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qn{flex:0 0 32px;height:25px;font-size:.78rem}
 body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qn i{top:2px;right:3px;width:6px;height:6px}
@@ -87,12 +87,12 @@ body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qn i{top:2px;right:3px;width:6p
 .fc-av-box{margin-top:10px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card2);text-align:left}
 .fc-av-box input{width:100%;box-sizing:border-box}
 @media(max-width:520px){.fcwrap{gap:6px}.fcnav-bt{flex:0 0 34px;font-size:1.3rem}}
-/* "Ver por dificuldade" continua, compacto, à direita */
+/* "Ver por dificuldade" continua, compacto, Ã  direita */
 body.emquiz:not(.lay-original) .qnav>div:not(.row):not(.qgrid):not(.bar){flex:0 0 auto;margin:0!important;align-self:center}
 body.emquiz:not(.lay-original) .qnav>div:not(.row):not(.qgrid):not(.bar)>button{width:auto!important;padding:5px 10px!important}
 body.emquiz:not(.lay-original) .qnav>div:not(.row):not(.qgrid):not(.bar)>div{flex-direction:row!important;flex-wrap:wrap;gap:6px 14px!important}
 body.emquiz:not(.lay-original) .qlay .card{margin-bottom:56px}
-/* 1 compacto (e base do otimizado/grade/ajustada) — abas continuam visíveis no compacto */
+/* 1 compacto (e base do otimizado/grade/ajustada) â€” abas continuam visÃ­veis no compacto */
 body.emquiz:is(.lay-otimizado,.lay-grade,.lay-ajustada) #nav{display:none}
 body.emquiz:is(.lay-otimizado,.lay-grade,.lay-ajustada) header{padding:6px 12px}
 body.emquiz:is(.lay-compacto,.lay-otimizado,.lay-grade,.lay-ajustada,.lay-compfoco) main{padding:8px 10px 24px}
@@ -117,7 +117,7 @@ body.emquiz.lay-compfoco main{max-width:900px}
 body.emquiz:is(.lay-foco,.lay-compfoco) .qlay{grid-template-columns:minmax(0,1fr)!important}
 body.emquiz:is(.lay-foco,.lay-compfoco) .qlay>div:nth-child(2){display:none}
 body.emquiz.lay-foco .gal .galm>img{max-height:50vh}
-/* 4 alternativas em grade (curtas; no celular só as bem curtas) */
+/* 4 alternativas em grade (curtas; no celular sÃ³ as bem curtas) */
 @media(min-width:600px){
  body.emquiz:is(.lay-grade,.lay-otimizado) .qlay .card:has(>.alt):not(:has(>.alt:not(.curta))){display:flex;flex-direction:row;flex-wrap:wrap;column-gap:8px;align-content:flex-start}
  body.emquiz:is(.lay-grade,.lay-otimizado) .qlay .card:has(>.alt):not(:has(>.alt:not(.curta)))>*{flex:1 1 100%;min-width:0}
@@ -128,7 +128,7 @@ body.emquiz.lay-foco .gal .galm>img{max-height:50vh}
  body.emquiz:is(.lay-grade,.lay-otimizado) .qlay .card:has(>.alt):not(:has(>.alt:not(.curtinha)))>*{flex:1 1 100%;min-width:0}
  body.emquiz:is(.lay-grade,.lay-otimizado) .qlay .card:has(>.alt):not(:has(>.alt:not(.curtinha)))>.alt{flex:0 0 calc(50% - 4px);margin:3px 0}
 }
-/* 5 imagem ajustada à tela */
+/* 5 imagem ajustada Ã  tela */
 body.emquiz:is(.lay-ajustada,.lay-otimizado) .gal .galm>img{max-height:38vh}
 body.emquiz:is(.lay-ajustada,.lay-otimizado) .gal .galt{display:none}
 body.emquiz:is(.lay-ajustada,.lay-otimizado) .gal .galm{min-height:0}
@@ -169,7 +169,7 @@ body.emquiz:is(.lay-ajustada,.lay-otimizado) .gal .galm{min-height:0}
 .pr-percentual{white-space:nowrap;margin-left:.4em;font-weight:600}
 .pr-aviso{color:var(--warn);display:inline-block;margin:6px 0}
 .pr-prova{margin-left:.5em}
-/* Flashcards 1.63: filtros por tema/imagem, grupos e bloco diário de 100 */
+/* Flashcards 1.63: filtros por tema/imagem, grupos e bloco diÃ¡rio de 100 */
 .fc-filtros{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:8px 0 12px}
 .fc-fil-lbl{display:inline-flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0}
 .fc-fil-lbl select{flex:1;min-width:0;max-width:100%}
@@ -201,7 +201,31 @@ details.fc-col[open]>.fc-col-sum .fc-col-ic{transform:rotate(0deg)}
 @media(max-width:600px){.fcbar{flex-wrap:wrap}}
 @media(max-width:520px){.fc-img-seg button{padding:5px 8px;font-size:.78rem}}
 
-/* 1.84.0: celular (<=600px) — barra de abas no rodape, topo compacto, busca, "+" acima da barra, lista, editor e flashcards. Computador (>600px) nao muda. */
+/* 1.85.0: engrenagem de Configuracoes + painel flutuante; menu "Mais" do computador (dropdown) */
+.cfg-ic{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px;line-height:1}
+.cfg-ic.on{background:#fff;color:var(--band)}
+.cfg-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:980;display:flex;align-items:flex-start;justify-content:center;padding:calc(56px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.cfg-pn{position:relative;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;max-width:760px;width:100%;max-height:100%;overflow:auto;padding:18px 20px 20px;box-shadow:0 18px 42px rgba(0,0,0,.35);outline:0}
+.cfg-t{margin:0 36px 8px 0;font-size:1.15rem}
+.cfg-x{position:sticky;float:right;top:0;z-index:1;width:30px;height:30px;border:1px solid var(--bd);border-radius:99px;background:var(--card2);color:var(--tx);font-size:.9rem;line-height:1;cursor:pointer}
+header nav button.nav-extra{display:none}
+header nav .nav-mais::before{content:"\22EF  "}
+header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
+#nav_mais{position:fixed;z-index:955;min-width:170px;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--bd);box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;flex-direction:column}
+#nav_mais button{display:block;padding:9px 14px;border:0;border-radius:10px;background:none;color:var(--tx);font:600 .92rem var(--fb);text-align:left;cursor:pointer}
+#nav_mais button:hover{background:var(--card2)}
+#nav_mais button.on{background:color-mix(in srgb,var(--pri) 12%,transparent);color:var(--pri-tx);font-weight:800}
+/* 1.85.0: computador (>=1000px): cabecalho em uma fileira so (marca, abas em pilula, estado e botoes) */
+@media(min-width:1000px){
+  header{display:flex;align-items:center;gap:20px;min-height:56px;box-sizing:border-box;padding:calc(8px + env(safe-area-inset-top,0px)) max(16px,calc((100% - 1200px)/2)) 8px}
+  header .hb{display:contents}
+  header .brand{order:0}
+  header nav{order:1;flex:1 1 0;min-width:0;margin:0;max-width:none}
+  header nav button{margin-bottom:0;padding:7px 14px}
+  header .hr{order:2;margin-left:auto}
+  header .rd-topo{order:3}
+}
+/* 1.84.0: celular (<=600px) â€” barra de abas no rodape, topo compacto, busca, "+" acima da barra, lista, editor e flashcards. Computador (>600px) nao muda. */
 .nt-busca-bt,.nt-continua,.nt-pt-n{display:none}
 @media(max-width:600px){
   /* 1. barra inferior: os MESMOS botoes do #nav (mesmo onclick e arrastar para reordenar), so reposicionados */
@@ -232,7 +256,7 @@ details.fc-col[open]>.fc-col-sum .fc-col-ic{transform:rotate(0deg)}
   .nt-busca-bt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:44px;min-height:44px}
   .nt-topo .b{min-width:44px;min-height:44px}
   .nt-inicio{min-height:44px}
-  body .nt-titulo-wrap{margin-top:44px}   /* topo com alvos de 44px: mantem a folga entre a barra e o titulo */
+  body .nt-titulo-wrap{margin-top:34px}   /* topo com alvos de 44px: mantem a folga entre a barra e o titulo */
   /* 4. Continuar estudando (na lista de paginas) */
   .nt-continua{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:14px;border-radius:18px;background:var(--pri);color:var(--on-pri);text-decoration:none;min-height:56px}
   .nt-continua span{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -259,7 +283,7 @@ details.fc-col[open]>.fc-col-sum .fc-col-ic{transform:rotate(0deg)}
   .nt-img-wrap{width:100%!important}
   .nt-img{width:100%!important;max-width:100%}
 }
-/* 1.84.0: celular — "Mais" da barra inferior (abas alem das 4 principais) */
+/* 1.84.0: celular â€” "Mais" da barra inferior (abas alem das 4 principais) */
 @media(max-width:600px){
   header nav button.nav-extra{display:none}
   header nav .nav-mais{flex:1 1 0;min-width:0;min-height:48px;margin:6px 0;padding:4px 2px;border-radius:14px;background:none;color:var(--mut);font:600 12px/1.1 var(--fb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;cursor:pointer}

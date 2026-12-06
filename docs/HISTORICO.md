@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.86.0 — 05/12/2026
+
+- ﻿Radio 1.86.0: rodada celular profissional
+
 ### 1.85.0 — 05/12/2026
 
 - ﻿Radio 1.85.0: topo e abas no estilo do Pato

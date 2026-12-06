@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.89.0 — 06/12/2026
+
+- Radio 1.89.0: seletor de temas em cascata (hover abre temas e subtemas ao lado, clique marca vários sem fechar, toque abre e depois marca, folha inferior no celular, teclado) na Flashcards e na Estudar
+
 ### 1.88.0 — 06/12/2026
 
 - Radio 1.88.0: lupa à direita e barra das Notas compacta (Aa só no celular), sync só com a bolinha, Flashcards com a árvore da Estudar e seleção da grande área, painel do celular abre a página tocada, Mostrar resposta no fim do cartão, fila reenvia sozinha sem faixa de pendência, toggle alinhado no celular

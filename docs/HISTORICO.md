@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.87.0 — 05/12/2026
+
+- Radio 1.87.0: toggle alinhado, topo com folga, sem Continuar estudando, botoes das Notas numa fileira, painel fecha ao abrir pagina, barra de abas fixa (so some com teclado aberto) sem cobrir conteudo, Frente abaixo das notas, Flashcards com arvore Area > Tema > Subtema
+
 ### 1.86.0 — 05/12/2026
 
 - ﻿Radio 1.86.0: rodada celular profissional

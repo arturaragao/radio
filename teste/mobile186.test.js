@@ -55,9 +55,9 @@ test('Radio 1.86 a 390x844',{timeout:150000},async t=>{
     assert.equal(await ev("document.querySelector('.nt-barra-slot').getBoundingClientRect().height"),0,'nenhuma barra flutuante acima do teclado');
   });
 
-  await t.test('11: com campo focado (teclado) a barra inferior de abas some',async()=>{
-    await ev("document.querySelector('#nt_titulo').focus();0");await ate("document.body.classList.contains('kb-aberto')");
-    assert.equal(await ev("getComputedStyle(document.querySelector('header nav')).display"),'none');
+  await t.test('11: com campo focado e sem teclado a barra inferior de abas continua visivel (1.87.0: so o teclado aberto a esconde)',async()=>{
+    await ev("document.querySelector('#nt_titulo').focus();0");await new Promise(r=>setTimeout(r,400));assert.ok(!(await ev("document.body.classList.contains('kb-aberto')")),'foco sem teclado nao marca kb-aberto');
+    assert.equal(await ev("getComputedStyle(document.querySelector('header nav')).display"),'flex');
     await ev("document.activeElement.blur();0");await ate("!document.body.classList.contains('kb-aberto')&&!document.body.classList.contains('ed-foco')",3000);
     assert.notEqual(await ev("getComputedStyle(document.querySelector('header nav')).display"),'none');
   });

@@ -177,7 +177,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cfgPainelAberto()){
   if(typeof matchMedia!=='function'||typeof document==='undefined')return;
   const mq=matchMedia('(max-width:600px)'),vv=window.visualViewport;
   const txt=el=>!!(el&&el.matches&&el.matches('textarea,select,[contenteditable="true"],[contenteditable=""],input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file]):not([type=color])'));
-  const f=()=>{const kb=!!vv&&innerHeight-vv.height-vv.offsetTop>120;document.body.classList.toggle('kb-aberto',mq.matches&&(txt(document.activeElement)||kb))};
+  const f=()=>{const kb=!!vv&&innerHeight-vv.height-vv.offsetTop>120;document.body.classList.toggle('kb-aberto',mq.matches&&kb)   /* 1.87: so teclado aberto de verdade esconde a barra de abas e o +; foco sem teclado nao (a barra ficava presa sumida) */};
   let t=0;document.addEventListener('focusin',()=>{clearTimeout(t);f()});document.addEventListener('focusout',()=>{clearTimeout(t);t=setTimeout(f,200)});
   vv?.addEventListener('resize',f);mq.addEventListener?.('change',f);
 })();

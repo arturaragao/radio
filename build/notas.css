@@ -74,7 +74,7 @@ html:has(.nt){scrollbar-gutter:stable}
 @keyframes ntgiro{to{transform:rotate(360deg)}}
 /* toggle: ▶ gira para ▼; o conteúdo aparece recuado; o estado vive no DOM (classe is-open), nunca no documento */
 .nt-pm [data-type="details"]{display:flex;align-items:flex-start;gap:0;margin:1px 0}
-.nt-seta{flex:none;width:24px;height:28px;margin:0;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font-size:.62rem;line-height:28px;text-align:center;cursor:pointer;transition:transform .12s}
+.nt-seta{flex:none;width:24px;height:30px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font-size:.62rem;line-height:1;text-align:center;cursor:pointer;transition:transform .12s}
 .nt-seta:hover{background:var(--card2)}
 .is-open>.nt-seta{transform:rotate(90deg)}
 .nt-tgl-c{flex:1;min-width:0}

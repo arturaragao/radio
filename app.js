@@ -1,4 +1,4 @@
-// Banco CBR app 1.86.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.87.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -4729,7 +4729,9 @@ function ntPreCarrega(c){
 // 1.84.0: guarda também a página aberta antes desta ("Continuar estudando" no celular); a última continua em bcbr_ultima_pagina.
 function ntUltSalva(id){try{const u=localStorage.getItem('bcbr_ultima_pagina');if(u&&u!==id)localStorage.setItem('bcbr_pagina_anterior',u);localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}}
 function ntAbaAbre(id){ntAntes();window.open(ntAbaUrl(id),'_blank','noopener')}
-function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntPainelAbre(id);return false}
+function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntPainelAbre(id);return false}
+// 1.85.0: no celular, abrir uma pagina pelo painel de paginas fecha o painel (a pagina aparece por cima, sem o painel parado atras).
+function ntLateralFechaMovel(){if(typeof ntMovel==='function'&&ntMovel()&&NT.latMov)ntLateralAlterna()}
 function ntAbaIni(){if(NTA)go('notas')}
 setTimeout(ntAbaIni,0);
 
@@ -4855,9 +4857,7 @@ function ntLateralHtml(){
     return arr.map(x=>x.html).join('');
   };
   const pastas=[...ntPastas()].filter(f=>{const t=todas.filter(x=>ntPastaDa(x)===f.id);return !(t.length&&t.every(x=>x.oculta))}).sort(ntPgOrdem).map(p=>`<section class="nt-pt" data-pasta="${esc(p.id)}"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${!fechadas.includes(p.id)}" onclick="ntPastaAlterna('${esc(p.id)}')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(p.titulo)}</span><span class="nt-pt-n">${(n=>n===1?'1 página':n+' páginas')(todas.filter(x=>!x.oculta&&ntPastaDa(x)===p.id).length)}</span></button><button type="button" class="nt-pt-ic" title="Renomear pasta" aria-label="Renomear pasta" onclick="ntPastaForm('${esc(p.id)}','renomear')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.4 1.4 0 0 1 2 2L5.6 12l-2.8.8.8-2.8 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="nt-pt-ic nt-pt-del" title="Excluir pasta" aria-label="Excluir pasta" onclick="ntPastaForm('${esc(p.id)}','excluir')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 4.2h10.4M6 4.2V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.2m-5.8 0 .6 8.3a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.6-8.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${form(p.id)}<div class="nt-pg-lista" data-sec="pg" data-pasta="${esc(p.id)}"${fechadas.includes(p.id)?' hidden':''}>${itensDe(res.filter(x=>ntPastaDa(x)===p.id),p===pastaLaudos,p.id)||'<p class="mut nt-pg-vazio">Pasta vazia</p>'}</div></section>`).join('');
-  const ant=(()=>{try{return localStorage.getItem('bcbr_pagina_anterior')}catch(e){return null}})(),pa=ant&&ant!==NT.pagina&&ant!=='notas'?todas.find(p=>p.id===ant):null;
-  const cont=pa?`<a class="nt-continua" href="${esc(ntAbaUrl(pa.id))}" onclick="return ntPgClique(event,'${esc(pa.id)}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span><small>Continuar estudando</small><b>${esc(pa.titulo||'Sem título')}</b></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`:'';
-  return `<div class="nt-lat-topo"><b>Páginas</b><button type="button" class="nt-lat-x" onclick="ntLateralAlterna()" aria-label="Fechar lista de páginas" title="Fechar">✕</button></div>${cont}<div class="nt-lat-acoes"><button type="button" onclick="ntAbre()" title="Nova nota">+ Nota</button><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">Pasta</button><button type="button" class="nt-pg-novo" onclick="ntQuickSwitcher()" title="Ir para página (Alt+K)">Ir para…</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div>${form('')}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${itensDe(res.filter(p=>!ntPastaDa(p)),!pastaLaudos,'')}</div><div class="nt-pastas">${pastas}</div>`;
+  return `<div class="nt-lat-topo"><b>Páginas</b><button type="button" class="nt-lat-x" onclick="ntLateralAlterna()" aria-label="Fechar lista de páginas" title="Fechar">✕</button></div><div class="nt-lat-acoes"><button type="button" onclick="ntAbre()" title="Nova nota">+ Nota</button><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">+ Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">+ Pasta</button><button type="button" class="nt-pg-novo" onclick="ntQuickSwitcher()" title="Ir para página (Alt+K)">Ir para</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div>${form('')}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${itensDe(res.filter(p=>!ntPastaDa(p)),!pastaLaudos,'')}</div><div class="nt-pastas">${pastas}</div>`;
 }
 function ntLateralPinta(){
   if(NTD)return;const el=document.getElementById('nt_lat');if(!el)return;
@@ -4983,8 +4983,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)ntAntes()})
 typeof window!=='undefined'&&typeof matchMedia==='function'&&typeof document!=='undefined'&&document.documentElement&&(function(){
   const mq=matchMedia('(max-width:600px)'),vv=window.visualViewport,R=document.documentElement;
   const campo=el=>!!(el&&el.closest&&el.closest('.nt-ed,[contenteditable="true"],#nt_titulo'));
-  const kb=()=>{const k=mq.matches&&vv?Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)):0;R.style.setProperty('--kb',k+'px')};
-  const marca=()=>document.body.classList.toggle('ed-foco',mq.matches&&campo(document.activeElement)&&!document.activeElement.closest('.nt-pan'));
+  const kb=()=>{const k=mq.matches&&vv?Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)):0;R.style.setProperty('--kb',k+'px');R.style.setProperty('--navh',mq.matches&&!k?'calc(64px + env(safe-area-inset-bottom,0px))':'0px')};   // 1.85.0: a barra de abas nunca some; com o teclado do iOS (k>0) ela fica atras dele, no Android (k=0) a formatacao sobe acima dela
+
+  const marca=()=>document.body.classList.toggle('ed-foco',mq.matches&&campo(document.activeElement)&&document.body.contains(document.activeElement)&&!document.activeElement.closest('.nt-pan'));
   let t=0;
   document.addEventListener('focusin',()=>{clearTimeout(t);marca();kb()});
   document.addEventListener('focusout',()=>{clearTimeout(t);t=setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('.nt-barra'))return;marca();kb()},250)});
@@ -8762,7 +8763,7 @@ const cardBy=id=>cards.find(c=>c.id===id);
 const fcAtivos=()=>cards.filter(c=>!c.x&&!fst(c.id)[6]);
 const FC_HOJE_META=100,FC_BLOCO_TAM=25;
 const fcDKey=t=>typeof dKey==='function'?dKey(t):(()=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
-let fcTema='',fcImg='todos',fcGrpAberto=false,fcSec={tags:false,add:false,nav:false};var _fcMetaCache=null,_fcIncidCache=null;
+let fcTema='',fcTemas=new Set(),fcArvAb=new Set(),fcImg='todos',fcGrpAberto=false,fcSec={tags:false,add:false,nav:false};var _fcMetaCache=null,_fcIncidCache=null;
 function fcMetaLimpa(){_fcMetaCache=null;_fcIncidCache=null}
 const fcQCards=()=>{const x=typeof window!=='undefined'&&window.FC_QUESTOES;return Array.isArray(x)?x:(x&&Array.isArray(x.cards)?x.cards:[])};
 function fcMapaFundidos(){
@@ -8911,7 +8912,12 @@ function fcChaveLabel(p){
   if(p.s)parts.push(p.s);
   return parts.join(' › ')||p.aNome||'Sem tema';
 }
-function fcTemaOk(c,fil=fcTema){
+// 1.85.0: varios temas marcados na arvore (fcTemas) valem como OU; sem nenhum, vale o filtro unico antigo (fcTema)
+function fcTemaOk(c,fil){
+  if(fil===undefined){if(fcTemas.size)return [...fcTemas].some(k=>fcTemaOk1(c,k));fil=fcTema}
+  return fcTemaOk1(c,fil);
+}
+function fcTemaOk1(c,fil){
   if(!fil)return true;
   const p=fcChaveParts(fcMeta(c).chave);
   if(fil==='__sem__')return !p;
@@ -9379,7 +9385,7 @@ function fcStart(){
   const ids=cfg.fcNovosPrimeiro?novAll:[...rev,...novAll.slice(0,Math.max(0,cfg.fcNovos-c.nh))];
   if(!ids.length){toast(cfg.fcNovosPrimeiro?'Todos os cartões inéditos deste filtro já foram feitos!':'Nada para estudar agora.');return}
   const tgNomes=fcTags.size?[...new Set(A.flatMap(cTags).filter(t=>fcTags.has(norm(t))))].slice(0,3).join(', '):'';
-  const tmNome=fcTema?(fcTema==='__sem__'?'Sem tema':fcChaveLabel(fcChaveParts(fcTema))):'';
+  const nomeTema=k=>k==='__sem__'?'Sem tema':fcChaveLabel(fcChaveParts(k)),tmNome=fcTemas.size?[...fcTemas].slice(0,3).map(nomeTema).join(', ')+(fcTemas.size>3?'…':''):fcTema?nomeTema(fcTema):'';
   const imgNome=fcImg==='com'?'Com imagem':fcImg==='sem'?'Sem imagem':'';
   const tit=[tgNomes,tmNome,imgNome].filter(Boolean).join(' · ')||'Cartões de hoje';
   const b={id:'fc_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),rs:'',titulo:tit,ids,i:0,resp:{},fim:false,t0:now,u:now};
@@ -9673,8 +9679,8 @@ function vFcStudy(){
   <div class="fcwrap">
   <div class="card fcard">${r&&fq.shown?`<div class="fcresp ${r.ok?'ok':'bad'}">Resposta dada: ${FC_NOTAS[r.g]||''}</div>`:''}<div class="fcf">${f.f}${imgsF}</div>${fq.shown?`<hr><div class="fcf">${f.b||(!imgsV?'<span class="mut">(sem verso)</span>':'')}${imgsV}</div>`:''}${avHtml}</div>
   </div><div class="fcnavbar"><button type="button" class="fcnav-bt fcprev" onclick="fcIr(${fq.i-1})" ${fq.i<=0?'disabled':''} aria-label="Cartão anterior" title="Anterior (←)">‹</button><span class="fcnavbar-n">${fq.i+1} de ${n}</span><button type="button" class="fcnav-bt fcnext" onclick="fcIr(${fq.i+1})" ${fq.i>=n-1?'disabled':''} aria-label="Próximo cartão" title="Próximo (→)">›</button></div>
-  ${fq.shown?`<div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div><div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div>`
-   :`<div class="row" style="justify-content:center"><button class="b" style="min-width:260px;padding:14px" onclick="fq.shown=true;render()">Mostrar resposta <kbd>${keyLab('fcshow')}</kbd></button></div>`}
+  <div class="fc-acao">${fq.shown?`<div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div><div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div>`
+   :`<div class="row" style="justify-content:center"><button class="b" style="min-width:260px;padding:14px" onclick="fq.shown=true;render()">Mostrar resposta <kbd>${keyLab('fcshow')}</kbd></button></div>`}</div>
   <p class="mut fc-dicas" style="text-align:center;margin-top:14px;font-size:.8rem">← / →: anterior / próximo · ${keyLab('fcshow')}: virar · Enter: próximo · G: imagem · ${keyLab('fc1')}–${keyLab('fc4')}: nota · ${keyLab('fcundo')}: desfazer · Esc: sair</p>
   </div>${fcPainel()}</div>`;
 }
@@ -9714,22 +9720,22 @@ function fcBannerBlocos(){
   }).join('');
 }
 function fcAgrupaTemas(lista){
-  const areas=new Map(),sem={n:0,com:0,sem:0};
-  const inc=(o,img)=>{o.n++;if(img)o.com++;else o.sem++};
+  const areas=new Map(),sem={n:0,com:0,sem:0,ven:0,nov:0},agora=Date.now();
+  const inc=(o,img,c)=>{o.n++;if(img)o.com++;else o.sem++;const s=fcs[c.id];if(s&&s[6])return;if(!s||s[2]===0)o.nov++;else if(s[3]<=agora)o.ven++};
   lista.forEach(c=>{
     const img=fcTemImagem(c),p=fcChaveParts(fcMeta(c).chave);
-    if(!p){inc(sem,img);return}
+    if(!p){inc(sem,img,c);return}
     const ak=norm(p.a);
-    let ao=areas.get(ak);if(!ao){ao={k:p.areaK,a:p.a,label:p.aNome,n:0,com:0,sem:0,temas:new Map()};areas.set(ak,ao)}
-    inc(ao,img);
+    let ao=areas.get(ak);if(!ao){ao={k:p.areaK,a:p.a,label:p.aNome,nm:p.aNome,n:0,com:0,sem:0,ven:0,nov:0,temas:new Map()};areas.set(ak,ao)}
+    inc(ao,img,c);
     if(p.t){
       const tk=norm(p.a+'|'+p.t);
-      let to=ao.temas.get(tk);if(!to){to={k:p.temaK,label:fcChaveLabel({aNome:p.aNome,t:p.t,s:''}),n:0,com:0,sem:0,subs:new Map()};ao.temas.set(tk,to)}
-      inc(to,img);
+      let to=ao.temas.get(tk);if(!to){to={k:p.temaK,label:fcChaveLabel({aNome:p.aNome,t:p.t,s:''}),nm:p.t,n:0,com:0,sem:0,ven:0,nov:0,subs:new Map()};ao.temas.set(tk,to)}
+      inc(to,img,c);
       if(p.s){
         const sk=norm(p.fullK);
-        let so=to.subs.get(sk);if(!so){so={k:p.fullK,label:fcChaveLabel(p),n:0,com:0,sem:0};to.subs.set(sk,so)}
-        inc(so,img);
+        let so=to.subs.get(sk);if(!so){so={k:p.fullK,label:fcChaveLabel(p),nm:p.s,n:0,com:0,sem:0,ven:0,nov:0};to.subs.set(sk,so)}
+        inc(so,img,c);
       }
     }
   });
@@ -9769,6 +9775,26 @@ function fcGruposHtml(areas,sem){
   if(!linhas.length)return '';
   return `<div class="fc-grupos">${linhas.map(g=>`<button type="button" class="fc-grp ${fcTema===g.k?'on':''}" onclick="fcTemaSet(fcTema==='${esc(g.k.replace(/'/g,"\\'"))}'?'':'${esc(g.k.replace(/'/g,"\\'"))}')"><span class="fc-grp-nm">${esc(g.label)}</span><span class="fc-grp-ct">${g.n}${g.com?` · 🖼 ${g.com}`:''}${g.sem?` · ${g.sem} sem img`:''}</span></button>`).join('')}</div>`;
 }
+// 1.85.0: arvore Grande area > Tema > Subtema (mesma chave "area|tema|sub" do banco de questoes) com checkbox em qualquer nivel
+const fcNoCoberto=k=>[...fcTemas].some(a=>a!==k&&a.endsWith('|')&&k.startsWith(a));
+const fcNoSel=k=>fcTemas.has(k)||fcNoCoberto(k);
+function fcTemaMarca(k){
+  if(fcTemas.has(k))fcTemas.delete(k);
+  else if(!fcNoCoberto(k)){[...fcTemas].forEach(x=>{if(x!==k&&x.startsWith(k))fcTemas.delete(x)});fcTemas.add(k)}
+  render();
+}
+function fcArvTgl(k){fcArvAb.has(k)?fcArvAb.delete(k):fcArvAb.add(k);render()}
+function fcArvoreHtml(areas,sem){
+  const q=s=>esc(String(s).replace(/'/g,"\\'"));
+  const ct=g=>`${g.n} card${g.n===1?'':'s'}${g.ven?` · <b>${g.ven}</b> a rever`:''}${g.nov?` · ${g.nov} novo${g.nov===1?'':'s'}`:''}`;
+  const no=(g,nv,filhos)=>{
+    const sel=fcNoSel(g.k),cob=fcNoCoberto(g.k),ab=fcArvAb.has(g.k),kk=q(g.k);
+    return `<div class="fc-no fc-no-sub${ab?' aberto':''}" style="--nv:${nv}" data-k="${esc(g.k)}" role="treeitem" onclick="${filhos.length?`fcArvTgl('${kk}')`:`fcTemaMarca('${kk}')`}"><span class="fc-no-seta" aria-hidden="true">${filhos.length?'▸':''}</span><input type="checkbox" ${sel?'checked':''} ${cob?'disabled':''} aria-label="Selecionar ${esc(g.nm||g.label)}" onclick="event.stopPropagation();fcTemaMarca('${kk}')"><span class="fc-no-nm">${esc(g.nm||g.label)}</span><span class="fc-no-ct">${ct(g)}</span></div>${ab&&filhos.length?filhos.map(f=>f()).join(''):''}`;
+  };
+  const linhas=areas.map(ao=>no(ao,0,ao.temas.map(to=>()=>no(to,1,to.subs.map(so=>()=>no(so,2,[])))))); 
+  if(sem.n)linhas.push(no({k:'__sem__',label:'Sem tema',nm:'Sem tema',...sem},0,[]));
+  return linhas.length?`<div class="fc-arv-nos" role="tree">${linhas.join('')}</div>`:'<p class="mut">Nenhum cartão ainda.</p>';
+}
 function vFc(){
   if(fq?.fim)fq=null;
   fcTagsPoda();
@@ -9776,17 +9802,18 @@ function vFc(){
   const todos=cards.filter(x=>!x.x);
   const baseTema=todos.filter(x=>cTagOk(x)&&fcTemaOk(x));
   const nTodos=baseTema.length,nCom=baseTema.filter(fcTemImagem).length,nSem=nTodos-nCom;
-  const {ops:temaOps,areas,sem}=fcOpcoesTema(todos.filter(x=>cTagOk(x)&&fcImgOk(x)));
+  const {areas,sem}=fcAgrupaTemas(todos.filter(x=>cTagOk(x)&&fcImgOk(x)));
   const filtrados=todos.filter(fcFiltroOk);
   const lista=filtrados.filter(x=>!q||norm(fcTxt(x.f)+' '+fcTxt(x.v)+' '+(x.tg||'')+' '+fcMeta(x).tema).includes(q)).slice(0,60);
   const TG={};todos.forEach(x=>cTags(x).forEach(t=>{const k=norm(t);(TG[k]??={t,n:0}).n++}));
-  const nSel=fcAtivos().filter(fcFiltroOk).length,temFiltro=!!(fcTags.size||fcTema||fcImg!=='todos');
+  const nSel=fcAtivos().filter(fcFiltroOk).length,temFiltro=!!(fcTags.size||fcTema||fcTemas.size||fcImg!=='todos');
   const now=Date.now(),hFeitos=fcHojeEstado().feitos.length,hExtra=hFeitos>=FC_HOJE_META,hFila=fcHojeFila(FC_BLOCO_TAM,hExtra),hRest=hFila.length;
   const hBlocos=fcHojeBlocosDia(),hAberto=hBlocos.find(b=>!b.fim),hConc=hBlocos.filter(b=>b.fim).length;
   const hProxNum=hBlocos.length+1,hAbertoFeitas=hAberto?hAberto.ids.filter(id=>hAberto.resp?.[id]).length:0;
   const hBtnTxt=hAberto?`Continuar ${hAberto.titulo||'Bloco'} (${hAbertoFeitas}/${hAberto.ids.length})`:hExtra?`+ Novo bloco de ${hRest||FC_BLOCO_TAM} (extra)`:`Iniciar Bloco ${Math.min(4,hProxNum)}/4 (${hRest} cards)`;
   const temGrupos=areas.length>0||sem.n>0;
   return `<div class="card"><h2>Flashcards</h2>
+  <div class="fc-arv-cab"><span><b>${c.d}</b> a rever hoje · <b>${c.n}</b> novos <span class="mut">· ${c.m} maduros · ${c.hj} revisados hoje</span></span><button type="button" class="b" ${nSel?'':'disabled'} onclick="fcStart()">Estudar${temFiltro?` (${nSel})`:''}</button></div>
   <div class="fc-hoje-box fc-hoje-top">
     <div class="row" style="justify-content:space-between;align-items:center">
       <div><b>Hoje: 4 × 25 cards</b> <span class="pill" id="fc_hoje_cnt">${hFeitos}/${FC_HOJE_META}</span>
@@ -9795,18 +9822,16 @@ function vFc(){
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
   </div>${fcBannerBlocos()}
+  <section class="fc-arv" aria-label="Estudar por tema"><div class="kick">Estudar por tema</div>${fcArvoreHtml(areas,sem)}<p class="mut" style="font-size:.8rem;margin:6px 0 0">Marque um ou mais temas (marcar um tema marca tudo dentro dele) e toque em Estudar.</p></section>
   <div class="fc-filtros">
-    <label class="fc-fil-lbl">Tema <select id="fc_tema" aria-label="Filtrar por tema" onchange="fcTemaSet(this.value)">${temaOps}</select></label>
     <div class="seg fc-img-seg" role="group" aria-label="Filtrar por imagem">
       <button type="button" class="${fcImg==='todos'?'on':''}" onclick="fcImgSet('todos')">Todos (${nTodos})</button>
       <button type="button" class="${fcImg==='com'?'on':''}" onclick="fcImgSet('com')">Com imagem (${nCom})</button>
       <button type="button" class="${fcImg==='sem'?'on':''}" onclick="fcImgSet('sem')">Sem imagem (${nSem})</button>
     </div>
-    ${temFiltro?`<button type="button" class="b s" style="padding:5px 10px;font-size:.8rem" onclick="fcTags.clear();fcTema='';fcImg='todos';render()">Limpar filtros</button>`:''}
+    ${temFiltro?`<button type="button" class="b s" style="padding:5px 10px;font-size:.8rem" onclick="fcTags.clear();fcTema='';fcTemas.clear();fcImg='todos';render()">Limpar filtros</button>`:''}
   </div>
-  ${temGrupos?`<details class="fc-grp-det" ${fcGrpAberto?'open':''} ontoggle="fcGrpAberto=this.open"><summary class="mut" style="font-size:.84rem;cursor:pointer;margin-bottom:6px">Grupos por tema (${areas.length} ${areas.length===1?'área':'áreas'})</summary>${fcGruposHtml(areas,sem)}</details>`:''}
-  <div class="kpis"><div class="kpi"><b style="color:var(--pri-tx)">${c.n}</b><span class="mut">novos</span></div><div class="kpi"><b style="color:var(--ok)">${c.d}</b><span class="mut">a rever</span></div><div class="kpi"><b>${c.m}</b><span class="mut">maduros (21+ d)</span></div><div class="kpi"><b>${c.hj}</b><span class="mut">revisados hoje</span></div></div>
-  <div class="row" style="margin-top:14px"><button class="b" ${nSel?'':'disabled'} onclick="fcStart()">Estudar agora${temFiltro?` (${nSel})`:''}</button><span class="mut">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</span></div>
+  <p class="mut" style="margin:10px 0 0;font-size:.84rem">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</p>
   ${fcLotesHtml()}
   <label class="check" style="margin-top:10px;font-size:.86rem"><input type="checkbox" id="fc_novos_pri" ${cfg.fcNovosPrimeiro?'checked':''} onchange="cfg.fcNovosPrimeiro=this.checked;persist('_est');render()"> Novos primeiro (sem repetir errado na mesma sessão)</label></div>
   <details class="card fc-col" ${fcSec.tags?'open':''} ontoggle="fcSec.tags=this.open"><summary class="fc-col-sum"><h3>Selecionar por tags</h3><span class="fc-col-ic" aria-hidden="true">▾</span></summary><div class="fc-col-body">${Object.keys(TG).length?`<div>${Object.entries(TG).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<button class="tag ${fcTags.has(k)?'on':''}" style="cursor:pointer" onclick="fcTog('${k.replace(/'/g,"\\'")}')">${esc(x.t)} · ${x.n}</button>`).join('')}</div>
@@ -10720,7 +10745,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cfgPainelAberto()){
   if(typeof matchMedia!=='function'||typeof document==='undefined')return;
   const mq=matchMedia('(max-width:600px)'),vv=window.visualViewport;
   const txt=el=>!!(el&&el.matches&&el.matches('textarea,select,[contenteditable="true"],[contenteditable=""],input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file]):not([type=color])'));
-  const f=()=>{const kb=!!vv&&innerHeight-vv.height-vv.offsetTop>120;document.body.classList.toggle('kb-aberto',mq.matches&&(txt(document.activeElement)||kb))};
+  const f=()=>{const kb=!!vv&&innerHeight-vv.height-vv.offsetTop>120;document.body.classList.toggle('kb-aberto',mq.matches&&kb)   /* 1.87: so teclado aberto de verdade esconde a barra de abas e o +; foco sem teclado nao (a barra ficava presa sumida) */};
   let t=0;document.addEventListener('focusin',()=>{clearTimeout(t);f()});document.addEventListener('focusout',()=>{clearTimeout(t);t=setTimeout(f,200)});
   vv?.addEventListener('resize',f);mq.addEventListener?.('change',f);
 })();

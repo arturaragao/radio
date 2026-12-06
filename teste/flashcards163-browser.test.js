@@ -12,7 +12,7 @@ test('Radio 1.63.0: Flashcards atalhos, filtros tema/imagem, questoes.json e blo
   // 1) Tolerância à ausência de flashcards/questoes.json (404 no servidor simulado padrão)
   await t.test('abre normalmente quando flashcards/questoes.json está ausente (404)',async()=>{
     await C.abre('fc');
-    await ate("typeof fcHojeStart==='function'&&document.getElementById('fc_tema')");
+    await ate("typeof fcHojeStart==='function'&&document.querySelector('.fc-arv')");
     assert.equal(await ev("window.FC_QUESTOES??null"),null);
     assert.equal(await ev("!!document.getElementById('fc_hoje_btn')"),true);
   });
@@ -60,22 +60,25 @@ test('Radio 1.63.0: Flashcards atalhos, filtros tema/imagem, questoes.json e blo
   await ate("!!window.FC_QUESTOES&&cards.some(c=>c.id==='fq_tor_img')&&cards.some(c=>c.id==='rz_pan_01')",10000);
 
   await t.test('carregamento de flashcards/questoes.json ("Questões do banco") + filtros tema/imagem com contagens',async()=>{
-    assert.equal(await ev("Boolean(document.querySelector('.fc-grp-det')?.open)"),false,'Grupos por tema inicia fechado');
+    assert.equal(await ev("!!document.querySelector('.fc-arv-nos')"),true,'1.85.0: arvore de temas no lugar do select e dos grupos');
     // Contagens no filtro de imagem (Todos=4, Com imagem=2, Sem imagem=2) e tag Questões do banco
     const txt=await ev("document.querySelector('#app').textContent");
     assert.match(txt,/Questões do banco · 3/);
     assert.match(txt,/Resumo Abdome · 1/);
     assert.match(await ev("document.querySelector('.fc-img-seg').textContent"),/Todos \(4\)[\s\S]*Com imagem \(2\)[\s\S]*Sem imagem \(2\)/);
 
-    // Opções do Tema ▾ com contagens (área|tema|subtema)
-    const opts=await ev("[...document.querySelectorAll('#fc_tema option')].map(o=>({v:o.value,t:o.textContent.trim()}))");
-    assert.ok(opts.some(o=>o.v===''&&o.t.includes('Todos os temas (4)')));
-    assert.ok(opts.some(o=>o.v==='tor|'&&o.t.includes('(2)')));
-    assert.ok(opts.some(o=>o.v==='tor|Infecções|Pneumonia'&&o.t.includes('(1)')));
-    assert.ok(opts.some(o=>o.v==='dig|Fígado|Esteatose'&&o.t.includes('(1)')));
+    // 1.85.0: arvore area > tema > subtema com contagens; abre tor| e Infecções para ver os subtemas
+    const nos=async()=>ev("[...document.querySelectorAll('.fc-no')].map(o=>({k:o.dataset.k,t:o.textContent.trim()}))");
+    let ks=await nos();
+    assert.ok(ks.some(o=>o.k==='tor|'&&o.t.includes('2 cards')));
+    assert.ok(ks.some(o=>o.k==='dig|'&&o.t.includes('2 cards')));
+    await ev("fcArvTgl('tor|');0");await ate("document.querySelector('.fc-no[data-k=\"tor|Infecções|\"]')");
+    await ev("fcArvTgl('tor|Infecções|');0");await ate("document.querySelector('.fc-no[data-k=\"tor|Infecções|Pneumonia\"]')");
+    ks=await nos();
+    assert.ok(ks.some(o=>o.k==='tor|Infecções|Pneumonia'&&o.t.includes('1 card')));
 
     // Seleciona tema Tórax -> contagens atualizam para 2 (1 com img, 1 sem img)
-    await ev("document.getElementById('fc_tema').value='tor|';document.getElementById('fc_tema').dispatchEvent(new Event('change'))");
+    await ev("fcTemaMarca('tor|');0");
     await ate("document.querySelector('.fc-img-seg').textContent.includes('Todos (2)')");
     assert.match(await ev("document.querySelector('.fc-img-seg').textContent"),/Com imagem \(1\)[\s\S]*Sem imagem \(1\)/);
     assert.match(await ev("document.querySelector('#app').textContent"),/Navegar \(2 de 4\)/);
@@ -92,7 +95,7 @@ test('Radio 1.63.0: Flashcards atalhos, filtros tema/imagem, questoes.json e blo
     assert.doesNotMatch(await ev("document.querySelector('#app .tw').textContent"),/Frente Pneumonia/);
 
     // Limpar filtros restaura os 4
-    await ev("fcTags.clear();fcTema='';fcImg='todos';render();0");
+    await ev("fcTags.clear();fcTema='';fcTemas.clear();fcImg='todos';render();0");
     await ate("document.querySelector('.fc-img-seg').textContent.includes('Todos (4)')");
   });
 

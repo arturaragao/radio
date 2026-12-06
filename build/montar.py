@@ -2,7 +2,7 @@
 Uso: python build/montar.py  -> gera index.html e app.js na raiz. Não editar index.html/app.js à mão: editar aqui ou em fonte/."""
 import os, re
 R = os.path.join(os.path.dirname(__file__), "..")
-VERSAO = "1.89.0"
+VERSAO = "1.89.1"
 # 1.65.0: sincronização durável em IndexedDB (Notas, Progresso, Semana), reenvio automático 30s/online/aba/abertura com backoff 403/429, merge 409 no progresso, aviso claro / faixa fixa >10 min ou erro de chave / detalhes / exportar pendências / beforeunload, e migração de flashcards fundidos (v:2 + resumos/fundidos.json)
 # 1.64.0: Preliminares fechados por padrão (lembra abertos); botão offline clean com check verde nítido e anel/barra %; aviso sem texto; flashcards HTML sanitizado/formatado + painel <= 90 px + imagens (caminhos/acentos/cache); 403/429 com espera e mensagem sem "sem conexão"
 # 1.63.0: Flashcards — atalhos (Espaço vira/volta, Enter próximo, G abre/fecha imagem), filtros/grupos por tema e com/sem imagem, flashcards/questoes.json, bloco diário de 100 ("Hoje: 100 cards"); Notas: cursor no fim do texto colado
@@ -185,12 +185,14 @@ troca("$('#app').innerHTML=f();", "qPinta(f());if(typeof cfgPainelPinta==='funct
 # 1.85.0: Configurações vira botão (engrenagem) com painel flutuante, em vez de aba; go('config') abre o painel
 troca("['banco','Banco'],['config','Config']];", "['banco','Banco']];")
 troca("function go(t,s){", "function go(t,s){if(t==='config'){cfgPainelAbre();return}")
+troca("tela=t;sub=s??null;render();scrollTo(0,0)}", "tela=t;sub=s??null;if(typeof telaSalva==='function')telaSalva();render();scrollTo(0,0)}")   # 1.89.1: lembra a aba para o F5
 # atalhos do zoom configuráveis (Config > Atalhos)
 troca("if(e.key==='Escape')zClose();else if(e.key==='ArrowRight')zStep(1);else if(e.key==='ArrowLeft')zStep(-1);else if(e.key==='+'||e.key==='=')zScale(1.4);else if(e.key==='-')zScale(1/1.4);else if(e.key==='0')zFit();return}",
       "if(e.key==='Escape')zClose();else if(keyIs(e,'znext'))zStep(1);else if(keyIs(e,'zprev'))zStep(-1);else if(keyIs(e,'zin')||(KEY('zin')==='+'&&e.key==='='))zScale(1.4);else if(keyIs(e,'zout'))zScale(1/1.4);else if(keyIs(e,'zfit'))zFit();return}")
 js = open(f"{R}/build/personalrad.js", encoding="utf8").read() + "\n\n" + open(f"{R}/build/foco.js", encoding="utf8").read() + "\n\n" + js
 js = js + "\n\n" + open(f"{R}/build/questoes.js", encoding="utf8").read()
 js = js + "\n\n" + open(f"{R}/build/cascata.js", encoding="utf8").read()   # 1.89.0: seletor em cascata (Estudar e Flashcards)
+js = js + "\n\n" + open(f"{R}/build/retoma-tela.js", encoding="utf8").read()   # 1.89.1: F5 volta para a aba onde estava
 # reordenar cartões arrastando (22/10/2026): botões de restaurar em Config + arrastar/segurar (build/layout.js)
 troca("${layoutUI()}${pesosUI()}", "${layoutUI()}${ordemUI()}${pesosUI()}")
 js = js + "\n\n" + open(f"{R}/build/layout.js", encoding="utf8").read()

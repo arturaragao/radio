@@ -1,4 +1,4 @@
-// Banco CBR app 1.89.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.89.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -8230,7 +8230,7 @@ function tabsOrdenadas(){const base=TABS.map(t=>t[0]),o=(cfg.tabs||[]).filter(k=
 
 // ===== telas =====
 const TABS=[['hoje','Hoje'],['semana','Calendário'],['tarefas','Tarefas'],['notas','Notas'],['questoes','Questões'],['estudar','Estudar'],['fc','Flashcards'],['painel','Painel'],['banco','Banco']];
-function go(t,s){if(t==='config'){cfgPainelAbre();return}if(tela==='notas'&&typeof ntAntes==='function')ntAntes();if(tela==='notas'&&t!=='notas'&&typeof ntLaudosDesmonta==='function')ntLaudosDesmonta();if(t==='preliminares'){ntPrelAbre();return}if(t==='banco-laudos'){ntLaudosAbre();return}if(t==='questoes'&&qAbre())return;if(t==='fc'&&!s&&fcAbre())return;if(t==='tarefas')smkIni();tela=t;sub=s??null;render();scrollTo(0,0)}
+function go(t,s){if(t==='config'){cfgPainelAbre();return}if(tela==='notas'&&typeof ntAntes==='function')ntAntes();if(tela==='notas'&&t!=='notas'&&typeof ntLaudosDesmonta==='function')ntLaudosDesmonta();if(t==='preliminares'){ntPrelAbre();return}if(t==='banco-laudos'){ntLaudosAbre();return}if(t==='questoes'&&qAbre())return;if(t==='fc'&&!s&&fcAbre())return;if(t==='tarefas')smkIni();tela=t;sub=s??null;if(typeof telaSalva==='function')telaSalva();render();scrollTo(0,0)}
 function render(){aplicaLayout();aplicaTema();
   const ativa=tela==='quiz'?'questoes':tela==='fim'?'':tela==='rt'?'hoje':tela==='fcstudy'?'fc':tela;
   $('#nav').innerHTML=tabsOrdenadas().map(([k,n])=>`<button data-k="${k}" class="${ativa===k?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
@@ -9596,6 +9596,8 @@ function fcFormataCard(html){
     ||pegaPeg(/(?:<br>\s*|\s)*<i>\s*(Pegadinha\s*:?)([\s\S]*?)<\/i>([\s\S]*)$/i)
     ||pegaPeg(/(?:<br>\s*|\s)*<b>\s*(Pegadinha\s*:?)\s*<\/b>([\s\S]*)$/i)
     ||pegaPeg(/(?:<br>\s*|\s)*(Pegadinha\s*:)([\s\S]*)$/i);
+  // itens "— X"/"- X" (depois de <br>) viram itens de lista; **x** vira <b>x</b>
+  const sepDash=x=>String(x).split(/(?:\s*<br>\s*)+(?=[—–-]\s)/i).map(p=>p.replace(/^(?:\s*<br>\s*)+/i,'').replace(/^[—–-]\s+/,'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').trim()).filter(Boolean);
   const montaSecoes=(cab,itens)=>{
     const temSecao=itens.some(x=>/^\s*(?:<b>)?\s*(?:Na imagem(?: da frente)?|Diferenciais cobrados|Na discursiva|Imagem comparativa)\b/i.test(x));
     if(!temSecao)return (cab?`<div class="fc-dx">${cab}</div>`:'')+`<ul>${itens.map(x=>`<li>${x}</li>`).join('')}</ul>`;
@@ -9608,7 +9610,7 @@ function fcFormataCard(html){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
       }else if((m=it.match(/^\s*<b>\s*Diferenciais cobrados\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
-        fechaDifs();fechaComuns();emDif=true;if(m[1].trim())difs.push(m[1].trim());
+        fechaDifs();fechaComuns();emDif=true;difs.push(...sepDash(m[1]));
       }else if((m=it.match(/^\s*<b>\s*Na discursiva\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-disc"><div class="fc-sec-t">Na discursiva</div><div>${m[1].trim()}</div></div>`;
@@ -9616,9 +9618,9 @@ function fcFormataCard(html){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
       }else if(emDif){
-        difs.push(it);
+        difs.push(...sepDash(it));
       }else{
-        comuns.push(it);
+        comuns.push(...sepDash(it));
       }
     }
     fechaDifs();fechaComuns();
@@ -10192,17 +10194,14 @@ function pesosUI(){
 }
 
 // ===== layouts da tela da questão =====
-const LAYOUTS=[['compacto','Compacto (padrão) — abas em cima, painel de questões em faixa acima da questão'],['compfoco','Compacto + Foco — igual, sem cabeçalho (botão ⤢ Foco na questão)'],['otimizado','Otimizado — combina os outros conforme a tela'],['lado','2 · Lado a lado — imagem fixa à esquerda (PC/tablet)'],['foco','3 · Foco — tela cheia, sem cabeçalho nem painel'],['grade','4 · Alternativas em grade — curtas em 2 colunas'],['ajustada','5 · Imagem ajustada à tela — imagem ocupa só o espaço que sobra'],['original','Original do artefato']];
+const LAYOUTS=[['compacto','Compacto (padrão) — abas em cima, painel de questões em faixa acima da questão'],['otimizado','Otimizado — combina os outros conforme a tela'],['lado','2 · Lado a lado — imagem fixa à esquerda (PC/tablet)'],['grade','4 · Alternativas em grade — curtas em 2 colunas'],['ajustada','5 · Imagem ajustada à tela — imagem ocupa só o espaço que sobra'],['original','Original do artefato']];
+// layouts removidos (Foco, 06/12/2026) ou desconhecidos caem no padrão
+const layoutAtual=()=>LAYOUTS.some(x=>x[0]===cfg.layout)?cfg.layout:'compacto';
 function aplicaLayout(){if(typeof qaBotao==="function")qaBotao();
-  const b=document.body,l=cfg.layout||'compacto';
+  const b=document.body,l=layoutAtual();
   b.classList.toggle('emquiz',tela==='quiz');
   b.classList.toggle('emfc',tela==='fcstudy');
   LAYOUTS.forEach(([k])=>b.classList.toggle('lay-'+k,k===l));
-  let fb=document.getElementById('focoBtn');const foco=l==='foco'||l==='compfoco';
-  if(tela==='quiz'&&l!=='original'){if(!fb){fb=document.createElement('button');fb.id='focoBtn';b.appendChild(fb)}
-    fb.textContent=foco?'⤡ Sair do foco':'⤢ Foco';fb.title=foco?'Mostrar o cabeçalho e as abas':'Esconder o cabeçalho e as abas';
-    fb.onclick=()=>{cfg.layout=foco?(l==='foco'?'otimizado':'compacto'):'compfoco';persist('_est');render()}}
-  else if(fb)fb.remove();
   if(tela==='quiz'||tela==='fcstudy')setTimeout(qCentraNum,0);
 }
 // 1.37.0: centraliza o número atual só dentro da faixa que rola na horizontal; nunca rola a página (pedido do Artur, 06/11/2026:
@@ -10216,7 +10215,7 @@ function qCentraNum(){
 }
 function layoutUI(){
   return `<h3>Layout da questão</h3><p class="mut">Como a questão aparece quando você está respondendo. Muda na hora.</p>
-  <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:12px">${LAYOUTS.map(([k,n])=>`<label class="check"><input type="radio" name="lay" ${ (cfg.layout||'compacto')===k?'checked':''} onchange="cfg.layout='${k}';persist('_est');render()"> ${n}</label>`).join('')}</div>`;
+  <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:12px">${LAYOUTS.map(([k,n])=>`<label class="check"><input type="radio" name="lay" ${ layoutAtual()===k?'checked':''} onchange="cfg.layout='${k}';persist('_est');render()"> ${n}</label>`).join('')}</div>`;
 }
 
 // ===== MODO PRÉ-PROVA (pedido do Artur, 20/10/2026 — vale até a prova) =====
@@ -10686,6 +10685,24 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function'&
   document.addEventListener('keydown',casTecla,true);
   window.addEventListener('resize',()=>casAjusta());
 }
+
+
+// 1.89.1: ao recarregar (F5/reabrir o PWA) volta para a aba onde estava (Questões/Flashcards retomam o bloco em andamento, que já fica salvo em cfg).
+const TELA_LS='bcbr_tela';
+let telaPronta=false,telaMexida=false,telaBoot=true;setTimeout(()=>{telaBoot=false},0);   // o go('notas') de ntAbaIni (setTimeout 0, na carga) não conta como navegação
+const telaChave=t=>t==='quiz'?'questoes':t==='fcstudy'?'fc':t;
+function telaSalva(){if(!telaBoot)telaMexida=true;if(!telaPronta&&tela==='notas')return;try{localStorage.setItem(TELA_LS,telaChave(tela))}catch(e){}}   // antes de restaurar, o 'notas' inicial não apaga o salvo; qualquer go() antes dos dados cancela a restauração
+function telaAlvoOk(a){return a==='questoes'?(!!sess&&!sess.fim)||qBlocos().length>0:a==='fc'?(!!fq&&!fq.fim)||fcBlocosAbertos().length>0:!['notas','config','quiz','fcstudy','preliminares','banco-laudos'].includes(a)&&TABS.some(x=>x[0]===a)}
+(function(){
+  let alvo=null;try{alvo=localStorage.getItem(TELA_LS)}catch(e){}
+  if(!alvo||alvo==='notas'){telaPronta=true;return}
+  let n=0;const t=setInterval(()=>{
+    if(telaMexida||tela!=='notas'||++n>100){clearInterval(t);telaPronta=true;return}   // usuário já navegou, ou 20 s sem dados: desiste
+    if(typeof SM==='undefined'||!SM.ok||primeiro)return;
+    clearInterval(t);telaPronta=true;
+    if(telaAlvoOk(alvo))go(alvo);
+  },200);
+})();
 
 
 // ===== Reordenar cartões arrastando (pedido do Artur, 22/10/2026) =====

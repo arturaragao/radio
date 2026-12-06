@@ -816,6 +816,8 @@ function fcFormataCard(html){
     ||pegaPeg(/(?:<br>\s*|\s)*<i>\s*(Pegadinha\s*:?)([\s\S]*?)<\/i>([\s\S]*)$/i)
     ||pegaPeg(/(?:<br>\s*|\s)*<b>\s*(Pegadinha\s*:?)\s*<\/b>([\s\S]*)$/i)
     ||pegaPeg(/(?:<br>\s*|\s)*(Pegadinha\s*:)([\s\S]*)$/i);
+  // itens "— X"/"- X" (depois de <br>) viram itens de lista; **x** vira <b>x</b>
+  const sepDash=x=>String(x).split(/(?:\s*<br>\s*)+(?=[—–-]\s)/i).map(p=>p.replace(/^(?:\s*<br>\s*)+/i,'').replace(/^[—–-]\s+/,'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').trim()).filter(Boolean);
   const montaSecoes=(cab,itens)=>{
     const temSecao=itens.some(x=>/^\s*(?:<b>)?\s*(?:Na imagem(?: da frente)?|Diferenciais cobrados|Na discursiva|Imagem comparativa)\b/i.test(x));
     if(!temSecao)return (cab?`<div class="fc-dx">${cab}</div>`:'')+`<ul>${itens.map(x=>`<li>${x}</li>`).join('')}</ul>`;
@@ -828,7 +830,7 @@ function fcFormataCard(html){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
       }else if((m=it.match(/^\s*<b>\s*Diferenciais cobrados\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
-        fechaDifs();fechaComuns();emDif=true;if(m[1].trim())difs.push(m[1].trim());
+        fechaDifs();fechaComuns();emDif=true;difs.push(...sepDash(m[1]));
       }else if((m=it.match(/^\s*<b>\s*Na discursiva\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-disc"><div class="fc-sec-t">Na discursiva</div><div>${m[1].trim()}</div></div>`;
@@ -836,9 +838,9 @@ function fcFormataCard(html){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
       }else if(emDif){
-        difs.push(it);
+        difs.push(...sepDash(it));
       }else{
-        comuns.push(it);
+        comuns.push(...sepDash(it));
       }
     }
     fechaDifs();fechaComuns();

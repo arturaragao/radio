@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.89.1 — 06/12/2026
+
+- Radio 1.89.1: sem layout Foco nas questões, F5 volta à aba onde estava, Diferenciais cobrados com '—' viram lista
+
 ### 1.89.0 — 06/12/2026
 
 - Radio 1.89.0: seletor de temas em cascata (hover abre temas e subtemas ao lado, clique marca vários sem fechar, toque abre e depois marca, folha inferior no celular, teclado) na Flashcards e na Estudar

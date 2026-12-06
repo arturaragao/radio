@@ -2,7 +2,7 @@ html{background:var(--bg)}/* 1.49: faixas das Ã¡reas seguras com o mesmo fundo
 .versao{font-size:.62rem;font-weight:500;opacity:.6;margin-left:6px;letter-spacing:.02em;vertical-align:middle}
 .hr #rd_sync{display:none;white-space:nowrap}
 .hr #rd_sync.rd-erro{color:#fecdd3;opacity:1}.hr #rd_sync.rd-pend{color:#fde68a;opacity:1}.hr #rd_sync.rd-ok{color:#bbf7d0}
-#sync{cursor:pointer}#sync.pend{color:#fde68a;opacity:1}#sync.pend i{background:#fbbf24}#sync.err{color:#fecdd3;opacity:1}
+#sync{cursor:pointer;min-width:0;max-width:none}#sync span{display:none}#sync.pend{color:#fde68a;opacity:1}#sync.pend i{background:#fbbf24}#sync.err{color:#fecdd3;opacity:1}
 .rd-faixa{max-width:960px;margin:6px auto 0;padding:7px 12px;border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:.84rem;font-weight:600;line-height:1.35}
 .rd-faixa.rd-fx-aviso{background:#fef3c7;color:#78350f;border:1px solid #f59e0b}
 .rd-faixa.rd-fx-erro{background:#ffe4e6;color:#881337;border:1px solid #f43f5e}
@@ -323,17 +323,7 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
 .fc-acao{margin-top:8px}
 .fc-arv{margin:12px 0}
 .fc-arv-cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px}
-.fc-arv-nos{border:1px solid var(--bd);border-radius:12px;background:var(--card);overflow:hidden}
-.fc-no{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border-top:1px solid var(--bd);cursor:pointer}
-.fc-no:first-child{border-top:0}
-.fc-no-sub{padding-left:calc(10px + var(--nv,0)*18px)}
-.fc-no input{flex:none;width:20px;height:20px;accent-color:var(--pri)}
-.fc-no-seta{flex:none;width:24px;text-align:center;color:var(--mut);transition:transform .12s}
-.fc-no.aberto>.fc-no-seta{transform:rotate(90deg)}
-.fc-no-nm{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
-.fc-no-ct{flex:none;font-size:.78rem;color:var(--mut);white-space:nowrap}
-.fc-no-ct b{color:var(--pri-tx)}
-.fc-no-folha{margin-left:24px}
+.fc-arv-nos{margin-top:6px}
 @media(max-width:600px){
   /* topo: botoes centralizados com folga embaixo (4-6 px), alinhados ao titulo */
   body header{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px}
@@ -350,7 +340,10 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
   body.ed-foco main{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px) + 80px + var(--kb,0px))}
   html{scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom,0px) + 12px)}
   body.ed-foco .nt-barra-slot{bottom:calc(var(--kb,0px) + var(--navh,0px) + 8px)}
-  /* flashcard em revisao: notas (e Mostrar resposta) sempre visiveis acima da barra */
-  .fc-acao{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px) + 6px);z-index:3;padding:6px 0 4px;background:linear-gradient(to top,var(--bg) 80%,transparent)}
-  .fc-no{min-height:48px}
+  /* flashcard em revisao: notas (botoes de nota) sempre visiveis acima da barra; Mostrar resposta fica parado no fim do cartao (1.88.0) */
+  .fc-acao.fc-grade{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px) + 6px);z-index:3;padding:6px 0 4px;background:linear-gradient(to top,var(--bg) 80%,transparent)}
 }
+
+/* 1.88.0: selecao da grande area (circulo sutil depois da contagem), estado parcial, sync so bolinha */
+.trw.ar .ck{border-color:rgba(255,255,255,.75);opacity:.75}.trw.ar .ck.on{background:#fff;border-color:#fff;opacity:1}.trw.ar .ck.on::after{border-color:var(--pri)}.trw.ar .ct+.ck{margin-left:2px}
+.ck.part{border-color:var(--pri);opacity:1}.ck.part::after{content:"";position:absolute;left:2px;right:2px;top:50%;height:0;border-top:1.5px solid var(--pri)}.trw.ar .ck.part{border-color:#fff}.trw.ar .ck.part::after{border-top-color:#fff}

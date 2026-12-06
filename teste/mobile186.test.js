@@ -72,8 +72,9 @@ test('Radio 1.86 a 390x844',{timeout:150000},async t=>{
     await ev("window.scrollTo(0,0);document.activeElement.blur();0");await espera(300);
     const gap=await ev("document.querySelector('.nt-pm').firstElementChild.getBoundingClientRect().top-document.getElementById('nt_titulo').getBoundingClientRect().bottom");
     assert.ok(gap<=16,'espaco titulo-bloco '+gap);
-    const g=await ev("(()=>{const d=document.querySelector('.nt-pm [data-type=details]'),sm=d.querySelector('summary'),r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()],u=rs[rs.length-1],s=d.querySelector('.nt-seta').getBoundingClientRect();return {y:u.top+u.height/2,xt:u.left+4,xv:Math.min(u.right+90,innerWidth-24),aberto:d.classList.contains('is-open'),seta:[s.width,s.height]}})()");
+    const g=await ev("(()=>{const d=document.querySelector('.nt-pm [data-type=details]'),sm=d.querySelector('summary'),r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()],u=rs[rs.length-1],s=d.querySelector('.nt-seta').getBoundingClientRect();return {y:u.top+u.height/2,xt:u.left+4,xv:Math.min(u.right+90,innerWidth-24),aberto:d.classList.contains('is-open'),seta:[s.width,s.height],sy:s.top+s.height/2}})()");
     assert.ok(g.seta[0]>=44&&g.seta[1]>=44,'alvo do triangulo '+g.seta);
+    assert.ok(Math.abs(g.sy-g.y)<=4,'1.88.0 (8): seta centrada na 1a linha do texto '+JSON.stringify(g));
     const aberto=()=>ev("document.querySelector('.nt-pm [data-type=details]').classList.contains('is-open')");
     const toque=async x=>{await C.mouse('mouseMoved',x,g.y);await C.mouse('mousePressed',x,g.y);await C.mouse('mouseReleased',x,g.y);await espera(250)};
     await toque(g.xv);assert.equal(await aberto(),!g.aberto,'area vazia da linha alterna o toggle');
@@ -97,7 +98,16 @@ test('Radio 1.86 a 390x844',{timeout:150000},async t=>{
     assert.ok(g.w>=350&&g.h>=700,JSON.stringify(g));
     await click('.nt-lat-x');await ate("!!document.querySelector('.nt-corpo.lat-off')");
   });
-
+  await t.test('1.88.0 (5): tocar numa pagina do painel abre ESSA pagina e fecha o painel (antes voltava a pagina inicial pelo history.back assincrono)',async()=>{
+    const antes=await ev("NT.pagina");
+    const outro=await ev("ntPaginaCria()");
+    await ev(`pgMuda(l=>{l.find(p=>p.id===${JSON.stringify(outro)}).titulo='R3 ficticia'})`);
+    assert.notEqual(outro,antes);    await ev("ntLateralAlterna();0");await ate("!!document.querySelector('.nt-corpo:not(.lat-off) .nt-lat')");
+    await ev(`[...document.querySelectorAll('.nt-lat .nt-pg-it')].find(e=>e.dataset.pg===${JSON.stringify(outro)}).querySelector('.nt-pg-nome').click();0`);
+    await ate(`NT.pagina===${JSON.stringify(outro)}&&!NT.carregando&&!!NT.ed`,8000);await espera(800);   // espera o popstate que o back antigo disparava
+    assert.equal(await ev("NT.pagina"),outro,'continua na pagina tocada');
+    assert.equal(await ev("!!document.querySelector('.nt-corpo.lat-off')"),true,'painel fechado');
+  });
   await t.test('17: imagem selecionada + Enter/colar substitui a imagem (sem perder texto)',async()=>{
     const img=id=>({type:'image',attrs:{src:'./img/ficticia.png'}});
     const prepara=async()=>{await reset(par('antes','a1'),img(),par('depois','a2'));await ev(`(()=>{let pos=-1;NT.ed.state.doc.descendants((n,p)=>{if(n.type.name==='image'&&pos<0)pos=p});NT.ed.commands.focus();NT.ed.commands.setNodeSelection(pos);return pos})()`);await espera(200)};

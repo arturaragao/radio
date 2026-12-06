@@ -248,6 +248,7 @@
     let r;
     try { r = await fetch(url, {
       ...opt, cache: "no-store",
+      signal: opt.signal || (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(opt.body ? 300000 : 90000) : undefined),   // 1.88.0 (PUT com corpo/imagem: 5 min; resto 90 s): sem isto um fetch pendurado prendia a fila de sincronizacao por horas
       headers: { Authorization: "Bearer " + cred, Accept: opt.accept === "raw" ? "application/vnd.github.raw" : opt.accept || "application/vnd.github+json", ...(opt.body ? { "Content-Type": "application/json" } : {}), ...(opt.etag ? { "If-None-Match": opt.etag } : {}) },
     }); } catch (e) { window.BCBR.semRede = true; avisaSyncEstado(); throw e; }   // 1.42: falha de rede (mesmo com navigator.onLine verdadeiro) alimenta o indicador offline
     window.BCBR.semRede = false;

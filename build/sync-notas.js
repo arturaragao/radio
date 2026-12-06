@@ -262,19 +262,23 @@ function criarSyncNotas(o){
   // Remove legado só depois de reler cada arquivo e achar todos os ids de bloco.
   async function confirmaBlocos(p){const f=await ler(caminho(p.id)),ids=new Set(blocosDe(f.d?.doc).map(chaveB));
     if(!blocosDe(p.doc).every(b=>docVazio({blocos:[b]})||ids.has(chaveB(b))))throw Error('Migração incompleta; plano preservado.')}
+  let gerEnvio=0;   // 1.88.0: envio abandonado pelo vigia não mexe mais em `erro`
   async function enviar(){
-    clearTimeout(timer);if(voo)return voo;
+    clearTimeout(timer);if(voo)return voo;const g=++gerEnvio;
     const executar=async()=>{await hidratarFila();await filaWrites;carregarFila();if(!pend.size)return true;if(o.podeEnviar&&!o.podeEnviar())return false;try{
       // Snapshot: edição durante PUT tem outro rev e nunca é retirada por esta confirmação.
       for(const e of [...pend.values()].sort((a,b)=>a.em-b.em||a.rev.localeCompare(b.rev))){
-        const confirmado=await gravar(clone(e.p));ultima=Date.now();erro='';
+        const confirmado=await gravar(clone(e.p));ultima=Date.now();if(g===gerEnvio)erro='';
         if(pend.get(e.k)?.rev===e.rev){pend.delete(e.k);try{if(JSON.parse(o.storage?.getItem(e.k)||'null')?.rev===e.rev)o.storage.removeItem(e.k)}catch(x){}
           removeFilaIdb(e.k);
           if(e.p.excluida)abertas.delete(e.p.id);else if((abertas.has(e.p.id)||e.p.doc)&&confirmado?.d)abertas.set(e.p.id,clone(confirmado.d));
           if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});}
       }return true;
-    }catch(e){erro=msgErro(e);o.aoFalhar?.(e);return false}};
-    voo=(o.trava?o.trava(executar):executar()).finally(()=>{voo=null;mudou();if(pend.size&&!erro&&(!o.podeEnviar||o.podeEnviar())){clearTimeout(timer);timer=setTimeout(enviar,0)}});return voo;
+    }catch(e){if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}return false}};
+    // 1.88.0: vigia — um PUT/lock pendurado nunca mais prende a fila (antes `voo` ficava preso e nada reenviava por horas).
+    const exec=o.trava?o.trava(executar):executar();let tmV=null;
+    const vigia=new Promise(ok=>{if(typeof setTimeout!=='function')return;tmV=setTimeout(()=>{erro='Envio demorou demais; nova tentativa automática.';try{o.aoFalhar?.(Object.assign(Error(erro),{timeout:true}))}catch(x){}gerEnvio++;ok(false)},o.limiteEnvioMs||360000);if(typeof tmV?.unref==='function')tmV.unref()});
+    voo=Promise.race([exec.finally(()=>clearTimeout(tmV)),vigia]).finally(()=>{voo=null;mudou();if(pend.size&&!erro&&(!o.podeEnviar||o.podeEnviar())){clearTimeout(timer);timer=setTimeout(enviar,0)}});return voo;
   }
   // Versões: commits do arquivo da página; {plano:true} lê o histórico anterior à 1.48 (notasDoc / notasPaginas em semana/plano.json).
   async function versoes(id,opt={}){

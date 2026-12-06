@@ -2,7 +2,11 @@
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
   const DB_NOME = 'bcbr-fila', STORE = 'fila', LS_META = 'bcbr_fila_meta', LS_PROG = 'bcbr_fila_prog';
-  const DEZ_MIN = 10 * 60 * 1000, IDB_MS = 2500;
+  const CINCO_MIN = 5 * 60 * 1000, IDB_MS = 2500;
+  // 1.88.0: backoff do reenvio automatico 30 s -> 60 s -> 2 min -> 4 min -> 5 min (teto).
+  const atrasoBackoff = (falhas) => Math.min(300000, 30000 * Math.pow(2, Math.max(0, Math.min(4, (falhas || 1) - 1))));
+  // Falha que exige acao (nao some sozinha com mais tentativas): a unica que ainda mostra a faixa discreta.
+  const erroPermanente = (msg) => /alteração preservada|Migração incompleta|Página ocupada|^GitHub 4(?!29)\d\d/.test(String(msg || ''));
   const clone = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
   const fmtHora = (ms) => {
     const d = new Date(ms);
@@ -295,7 +299,7 @@
     if (!e) return '';
     if (e.chave || e.status === 401 || (e.status === 403 && !e.limite)) return 'Chave do GitHub inválida ou vencida → Config › Sincronização';
     if (e.limite || e.status === 429) return e.ate ? ('Limite do GitHub, tenta às ' + fmtHora(e.ate)) : 'Limite do GitHub';
-    if ((typeof navigator !== 'undefined' && navigator.onLine === false) || (!e.status && (e.name === 'TypeError' || /fetch|network|offline|conex/i.test(e.message || '')))) return 'Sem internet';
+    if ((typeof navigator !== 'undefined' && navigator.onLine === false) || (!e.status && (e.name === 'TypeError' || /fetch|network|offline|conex|timeout|aborted/i.test(e.message || '')))) return 'Sem internet';
     return String(e.message || 'Erro de sincronização');
   }
 
@@ -322,13 +326,9 @@
       mostrarFaixa = true;
       faixaTexto = texto + (n ? ` (${n} ${n === 1 ? 'pendente — salva neste PC' : 'pendentes — salvas neste PC'})` : '');
     } else if (limite) {
-      cls = 'err';
+      cls = 'pend';   // 1.88.0: limite do GitHub e temporario (a fila reenvia sozinha): so a bolinha amarela, sem faixa
       curto = 'Limite GitHub';
       texto = b.limiteMsg || ('Limite do GitHub, tenta às ' + fmtHora(b.pausaAte));
-      if (n > 0 && idade >= DEZ_MIN) {
-        mostrarFaixa = true;
-        faixaTexto = `${basePend} · ${texto}`;
-      }
     } else if (volatil) {
       cls = 'err';
       curto = 'Pendente';
@@ -340,10 +340,10 @@
       const semRedeErr = erroRaw && /^Sem internet/i.test(erroRaw);
       curto = enviando ? 'Salvando…' : (n === 1 ? '1 pendente' : `${n} pendentes`);
       texto = offline ? `${basePend} · Sem internet` : enviando ? 'Salvando…' : (erroRaw && !semRedeErr ? `${basePend} · ${erroRaw}` : basePend);
-      if (idade >= DEZ_MIN) {
+      // 1.88.0: sem faixa de pendencia (a fila reenvia sozinha; o unico sinal e a bolinha amarela). Faixa so para falha permanente.
+      if (!offline && !enviando && idade >= CINCO_MIN && erroPermanente(erroRaw)) {
         mostrarFaixa = true;
-        const mins = Math.max(10, Math.floor(idade / 60000));
-        faixaTexto = `${basePend} (há ${mins} min)` + (offline ? ' · Sem internet' : erroRaw ? ' · ' + erroRaw : '');
+        faixaTexto = `Uma alteração não pôde ser enviada (${erroRaw}); continua salva neste PC.`;
       }
     } else if (offline) {
       cls = 'pend';
@@ -396,6 +396,7 @@
     if (el) {
       el.className = est.cls;
       el.title = est.texto;
+      el.setAttribute('aria-label', est.texto);   // 1.88.0: so a bolinha fica visivel; o texto fica para leitor de tela/title
       const sp = el.querySelector('span');
       const lbl = est.curto || est.texto;
       if (sp && sp.textContent !== lbl) sp.textContent = lbl;
@@ -430,8 +431,8 @@
       const espera = Math.max(1000, (b.pausaAte || Date.now() + 60000) - Date.now() + 500);
       agendaRetry(espera);
     } else if (!(e?.chave || e?.status === 401 || e?.status === 403)) {
-      const espera = e?.status >= 500 ? Math.min(300000, 30000 * Math.pow(2, Math.min(3, falhasSeguidas - 1))) : 30000;
-      if (e?.status >= 500) backoffAte = Date.now() + espera;
+      const espera = atrasoBackoff(falhasSeguidas);
+      backoffAte = Date.now() + espera;
       agendaRetry(espera);
     }
     atualizaUI();
@@ -676,6 +677,7 @@
     registraHidratador, registraDrenador, exportarObjeto,
     conectaProgresso, persisteProgresso, confirmaProgresso, revProgresso,
     estadoSnap, estadoMudou, marcaEstadoLimpo, reconciliaRemoto,
+    atrasoBackoff, erroPermanente,
     _mem: memMap,
   };
 
@@ -689,6 +691,7 @@
     });
     window.addEventListener('offline', atualizaUI);
     window.addEventListener('pageshow', () => { if (contar()) tentarAgora('pageshow'); });
+    window.addEventListener('focus', () => { if (contar()) tentarAgora('pageshow'); });   // 1.88.0: ao focar a janela
     window.addEventListener('beforeunload', (e) => {
       if (typeof ntAntes === 'function') ntAntes();
       if (temPendencia()) {

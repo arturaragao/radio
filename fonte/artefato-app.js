@@ -585,6 +585,7 @@ function vRT(){
 // ---- estudar ----
 let fl={area:'',etapa:'',status:'novas',dif:'',n:20,modo:'misto',sel:{m:[],o:[],t:[],p:[],g:[],c:[]},tagq:'',open:{},tagEd:false,op:null,opv:''};
 function setSel(d,v){const a=fl.sel[d],k=a.indexOf(v);k<0?a.push(v):a.splice(k,1);render()}
+function setSelC(v){fl.sel.c=selToggle(fl.sel.c,v);render()}
 const nSel=()=>Object.values(fl.sel).reduce((a,b)=>a+b.length,0);
 const pk=q=>q._a+'|'+(q.cl||[]).join('|')+'|';
 const selOk=q=>(!fl.sel.c||!fl.sel.c.length||fl.sel.c.some(k=>pk(q).startsWith(k)))&&DIMS.every(([d])=>!fl.sel[d].length||fl.sel[d].some(v=>q._x[d].includes(v)))&&(!fl.sel.g.length||fl.sel.g.some(v=>{const [a,o]=v.split('|');return areasDe(q).includes(a)&&(o===''?!q._x.o.length:q._x.o.includes(o))}));
@@ -630,24 +631,35 @@ function trOpsO(o){return fl.tagEd?`<span class="tgo" role="button" tabindex="0"
 function selBar(){
   const lab=(d,v)=>d==='c'?v.split('|').filter(Boolean).map((s,i)=>i?s:AREA_BY[s].nome).join(' › '):d==='g'?AREA_BY[v.split('|')[0]].nome+' · outros temas':d==='o'?dn('o',v):v,L=[...DIMS.map(x=>x[0]),'g','c'].flatMap(d=>fl.sel[d].map(v=>[d,v]));if(!L.length)return '';
   return `<div class="selbar"><span class="mut">Filtros:</span>${L.map(([d,v])=>`<span class="tag on">${esc(lab(d,v))}<span class="tgx" role="button" tabindex="0" title="Tirar filtro" onclick="setSel('${d}',${ek(v)})">${XSVG}</span></span>`).join('')}</div>`}
+// ===== árvore compartilhada (1.88.0): Estudar e Flashcards usam o mesmo HTML/CSS (.arv/.trw/.ck); seleção por prefixo de chave "area|tema|sub|" =====
+// estado de um nó: 'on' (ele ou um ancestral marcado), 'part' (só descendentes marcados) ou ''
+function selEstado(sel,k){let parc=false;for(const x of sel){if(k.startsWith(x))return 'on';if(x.startsWith(k))parc=true}return parc?'part':''}
+// marcar um nó (a grande área inclusive) marca tudo dentro e absorve filhos já marcados; já coberto por ancestral: não muda
+function selToggle(sel,k){return sel.includes(k)?sel.filter(x=>x!==k):sel.some(x=>k.startsWith(x))?sel.slice():[...sel.filter(x=>!x.startsWith(k)),k]}
+function arvNos(raiz,o){
+  const arg=o.arg||ek,qn=o.qn||'',mt=(n,d)=>!!qn&&norm(o.nm(n,d)).includes(qn);
+  const hit=(n,d)=>mt(n,d)||o.kids(n).some(c=>hit(c,d+1));
+  const node=(n,d,anc)=>{const me=mt(n,d);if(qn&&!anc&&!hit(n,d))return '';
+    const kids=o.kids(n),leaf=!kids.length,k=o.key(n),key=arg(k),est=o.est(k),on=est==='on';
+    const open=qn?true:o.open(n),ops=o.ops?o.ops(n,d,key):'';
+    const ck=`<span class="ck ${est}" role="checkbox" aria-checked="${on?'true':est==='part'?'mixed':'false'}" title="Filtrar por este tema" onclick="stp(event);${o.selJs(key)}"></span>`;
+    if(leaf&&d>0)return `<div class="trw lf ${on?'on':''}" role="button" tabindex="0" data-k="${esc(k)}" onclick="${o.selJs(key)}">${ck}<span class="nm">${esc(o.nm(n,d))}</span>${ops}<span class="ct">${o.ct(n)}</span></div>`;
+    const cls=d===0?'ar':d===1?'og':'sg';
+    return `<div class="trw ${cls} ${open?'op':''}" role="button" tabindex="0" data-k="${esc(k)}" onclick="${o.tglJs(key,leaf)}"><i>▸</i><span class="nm">${esc(o.nm(n,d))}</span>${ops}<span class="ct">${o.ct(n)}</span>${ck}</div>`+
+      (open?`<div class="${d===0?'trb':'trl'}">${kids.map(c=>node(c,d+1,anc||me)).join('')||'<span class="mut">Sem temas.</span>'}</div>`:'')};
+  return raiz.map(n=>node(n,0,false)).join('');
+}
 // ---- árvore: grande área > tema > subtema > assunto (campo "cl" de cada questão) ----
 function arvoreTags(){
   const qn=norm(fl.tagq||''),R={};
   Q.forEach(q=>{if(!q.gab)return;const a=q._a;if(a==='usg'||!AREA_BY[a]?.nome||fl.area&&a!==fl.area)return;
     let N=R,k='';[a,...(q.cl&&q.cl.length?q.cl:['Sem classificação'])].forEach(s=>{k+=s+'|';const n=N[s]??={k,s,ids:new Set(),c:{}};n.ids.add(q.id);N=n.c})});
-  const nm=(n,d)=>d===0?AREA_BY[n.s].nome:n.s,mt=(n,d)=>!!qn&&norm(nm(n,d)).includes(qn);
-  const hit=(n,d)=>mt(n,d)||Object.values(n.c).some(c=>hit(c,d+1));
-  const node=(n,d,anc)=>{const me=mt(n,d);if(qn&&!anc&&!hit(n,d))return '';
-    const kids=Object.values(n.c).sort((x,y)=>y.ids.size-x.ids.size||x.s.localeCompare(y.s)),leaf=!kids.length;
-    const open=qn?true:!!fl.open[n.k],on=fl.sel.c.includes(n.k),key=ek(n.k);
-    const ck=`<span class="ck ${on?'on':''}" role="checkbox" aria-checked="${on}" title="Filtrar por este tema" onclick="stp(event);setSel('c',${key})"></span>`;
-    const ops=!fl.tagEd?'':d===0?(n.s!=='sem'?`<span class="tgo" role="button" tabindex="0" title="Renomear grande área" onclick="stp(event);labOp('a','${n.s}')">✎</span>`:''):`<span class="tgo" role="button" tabindex="0" title="Renomear em todas as questões" onclick="stp(event);clOp(${key})">✎</span>`;
-    if(leaf&&d>0)return `<div class="trw lf ${on?'on':''}" role="button" tabindex="0" onclick="setSel('c',${key})">${ck}<span class="nm">${esc(n.s)}</span>${ops}<span class="ct">${n.ids.size}</span></div>`;
-    const cls=d===0?'ar':d===1?'og':'sg';
-    return `<div class="trw ${cls} ${open?'op':''}" role="button" tabindex="0" onclick="tgl(${key})"><i>▸</i><span class="nm">${esc(nm(n,d))}</span>${ops}<span class="ct">${n.ids.size}</span>${d>0?ck:''}</div>`+
-      (open?`<div class="${d===0?'trb':'trl'}">${kids.map(c=>node(c,d+1,anc||me)).join('')||'<span class="mut">Sem temas.</span>'}</div>`:'')};
+  const nm=(n,d)=>d===0?AREA_BY[n.s].nome:n.s;
   const pos=a=>{const i=ORDEM_AREAS_ESTUDAR.indexOf(a);return i<0?ORDEM_AREAS_ESTUDAR.length:i};
-  const html=Object.values(R).sort((x,y)=>pos(x.s)-pos(y.s)||y.ids.size-x.ids.size).map(n=>node(n,0,false)).join('');
+  const raiz=Object.values(R).sort((x,y)=>pos(x.s)-pos(y.s)||y.ids.size-x.ids.size);
+  const html=arvNos(raiz,{qn,nm,kids:n=>Object.values(n.c).sort((x,y)=>y.ids.size-x.ids.size||x.s.localeCompare(y.s)),ct:n=>n.ids.size,open:n=>!!fl.open[n.k],key:n=>n.k,
+    tglJs:key=>`tgl(${key})`,selJs:key=>`setSelC(${key})`,est:k=>selEstado(fl.sel.c,k),
+    ops:(n,d,key)=>!fl.tagEd?'':d===0?(n.s!=='sem'?`<span class="tgo" role="button" tabindex="0" title="Renomear grande área" onclick="stp(event);labOp('a','${n.s}')">✎</span>`:''):`<span class="tgo" role="button" tabindex="0" title="Renomear em todas as questões" onclick="stp(event);clOp(${key})">✎</span>`});
   return `${opPainel()}${selBar()}<div class="arv">${html||'<p class="mut">Nenhum tema encontrado.</p>'}</div>`}
 const clParse=s=>String(s||'').split('>').map(x=>x.trim()).filter(Boolean);
 function clOp(k){fl.op={k:'cl',v:k};fl.opv=k.split('|').filter(Boolean).pop();render();setTimeout(()=>{const e=$('#op_in');if(e){e.focus();e.select()}},0)}

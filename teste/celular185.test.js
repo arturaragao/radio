@@ -16,11 +16,13 @@ const linha = re => { const m = app.match(re); assert.ok(m, 'linha ausente: ' + 
 
 test('painel de paginas: abrir uma pagina no celular fecha o painel', () => {
   const chamadas = [];
-  const ctx = { NT: { latMov: true }, ntMovel: () => ctx.movel, movel: true, ntLateralAlterna: () => { chamadas.push('alterna'); ctx.NT.latMov = false }, ntPainelAbre: id => chamadas.push('abre:' + id), ntAntes: () => chamadas.push('antes') };
+  const el = { classList: { remove() {}, add() { chamadas.push('fecha') } }, setAttribute() {} };
+  const ctx = { NT: { latMov: true, latHist: true }, document: { querySelector: () => el, getElementById: () => el }, ntMovel: () => ctx.movel, movel: true, ntLateralAlterna: () => { chamadas.push('alterna') }, ntPainelAbre: id => chamadas.push('abre:' + id), ntAntes: () => chamadas.push('antes') };
   vm.runInNewContext(fn('ntLateralFechaMovel') + fn('ntPgClique') + ';ctx.f=ntPgClique', Object.assign(ctx, { ctx }));
   assert.equal(ctx.f({}, 'r3'), false);
-  assert.deepEqual(chamadas, ['alterna', 'abre:r3']);
-  // painel ja fechado: nao alterna de novo
+  assert.deepEqual(chamadas, ['fecha', 'abre:r3'], '1.88.0: fecha sem passar por ntLateralAlterna (que fazia history.back)');
+  assert.equal(ctx.NT.latMov, false); assert.equal(ctx.NT.latHist, false);
+  // painel ja fechado: nao fecha de novo
   chamadas.length = 0; ctx.f({}, 'r3');
   assert.deepEqual(chamadas, ['abre:r3']);
   // no computador o painel fixo nao fecha
@@ -29,11 +31,11 @@ test('painel de paginas: abrir uma pagina no celular fecha o painel', () => {
 });
 
 function ctxFlash(cards, fcs = {}) {
-  const ctx = { fcs, fcTema: '', fcTemas: new Set(), fcArvAb: new Set(), render() {}, AREA_BY: {}, esc: s => String(s ?? '').replaceAll('"', '&quot;').replaceAll("'", '&#39;'), norm: s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() };
+  const ctx = { fcs, fcTema: '', fcTemas: new Set(), fcArvAb: new Set(), fcArvQ: '', stp() {}, ek: s => JSON.stringify(s), render() {}, AREA_BY: {}, esc: s => String(s ?? '').replaceAll('"', '&quot;').replaceAll("'", '&#39;'), norm: s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() };
   ctx.fcMeta = c => ({ chave: c.chave, comImagem: false });
   ctx.fcTemImagem = () => false;
-  const src = ['fcChaveParts', 'fcChaveLabel', 'fcAgrupaTemas', 'fcTemaOk1', 'fcTemaOk', 'fcTemaMarca', 'fcArvTgl', 'fcArvoreHtml'].map(fn).join('\n')
-    + '\n' + linha(/const fcNoCoberto=.*;/) + '\n' + linha(/const fcNoSel=.*;/) + ';ctx.api={fcAgrupaTemas,fcTemaOk,fcTemaMarca,fcArvTgl,fcArvoreHtml}';
+  const src = ['fcChaveParts', 'fcChaveLabel', 'fcAgrupaTemas', 'fcTemaOk1', 'fcTemaOk', 'fcTemaMarca', 'fcArvTgl', 'fcArvoreHtml', 'fcArvLabel', 'selEstado', 'selToggle', 'arvNos'].map(fn).join('\n')
+    + ';ctx.api={fcAgrupaTemas,fcTemaOk,fcTemaMarca,fcArvTgl,fcArvoreHtml}';
   vm.runInNewContext(src, Object.assign(ctx, { ctx }));
   return ctx;
 }
@@ -54,7 +56,7 @@ test('arvore de temas dos flashcards: agrupa area/tema/subtema, conta cards e ve
   assert.equal(inf.ven, 1, 'Tuberculose vencida'); assert.equal(inf.nov, 1, 'Pneumonia nova');
   assert.equal(tor.temas.find(t => t.nm === 'Nodulo').ven, 0);
   const html = x.api.fcArvoreHtml(areas, sem);
-  assert.match(html, /data-k="tor\|"/); assert.match(html, /Sem tema/); assert.match(html, /3 cards/);
+  assert.match(html, /data-k="tor\|"/); assert.match(html, /Sem tema/); assert.match(html, /<span class="ct">3<\/span>/);
   assert.doesNotMatch(html, /data-k="tor\|Infeccoes\|Pneumonia"/, 'subtema so aparece com o tema aberto');
   x.fcArvAb.add('tor|'); x.fcArvAb.add('tor|Infeccoes|');
   assert.match(x.api.fcArvoreHtml(areas, sem), /data-k="tor\|Infeccoes\|Pneumonia"/);
@@ -78,8 +80,9 @@ test('flashcard em revisao: "Frente" vem depois dos 4 botoes e o bloco de notas 
   const i = app.indexOf('function vFcStudy('), v = app.slice(i, app.indexOf('function cardHoje(', i));
   const g4 = v.indexOf('class="g4'), fr = v.indexOf('fc-frente');
   assert.ok(g4 > 0 && fr > g4, 'botao Frente depois do Facil no HTML');
-  assert.match(v, /<div class="fc-acao">/);
-  assert.match(css, /\.fc-acao\{position:sticky;bottom:calc\(64px/);
+  assert.match(v, /<div class="fc-acao\$\{fq\.shown\?' fc-grade':''\}">/);
+  assert.match(css, /\.fc-acao\.fc-grade\{position:sticky;bottom:calc\(64px/);
+  assert.doesNotMatch(css, /\.fc-acao\{position:sticky/, '1.88.0: Mostrar resposta nao fica sticky');
 });
 
 test('barra de abas inferior: nunca escondida e conteudo com folga embaixo', () => {

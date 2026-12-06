@@ -68,14 +68,14 @@ test('Radio 1.63.0: Flashcards atalhos, filtros tema/imagem, questoes.json e blo
     assert.match(await ev("document.querySelector('.fc-img-seg').textContent"),/Todos \(4\)[\s\S]*Com imagem \(2\)[\s\S]*Sem imagem \(2\)/);
 
     // 1.85.0: arvore area > tema > subtema com contagens; abre tor| e Infecções para ver os subtemas
-    const nos=async()=>ev("[...document.querySelectorAll('.fc-no')].map(o=>({k:o.dataset.k,t:o.textContent.trim()}))");
+    const nos=async()=>ev("[...document.querySelectorAll('.fc-arv-nos .trw')].map(o=>({k:o.dataset.k,t:o.querySelector('.ct').textContent.trim()}))");
     let ks=await nos();
-    assert.ok(ks.some(o=>o.k==='tor|'&&o.t.includes('2 cards')));
-    assert.ok(ks.some(o=>o.k==='dig|'&&o.t.includes('2 cards')));
-    await ev("fcArvTgl('tor|');0");await ate("document.querySelector('.fc-no[data-k=\"tor|Infecções|\"]')");
-    await ev("fcArvTgl('tor|Infecções|');0");await ate("document.querySelector('.fc-no[data-k=\"tor|Infecções|Pneumonia\"]')");
+    assert.ok(ks.some(o=>o.k==='tor|'&&o.t==='2'));
+    assert.ok(ks.some(o=>o.k==='dig|'&&o.t==='2'));
+    await ev("fcArvTgl('tor|');0");await ate("document.querySelector('.fc-arv-nos .trw[data-k=\"tor|Infecções|\"]')");
+    await ev("fcArvTgl('tor|Infecções|');0");await ate("document.querySelector('.fc-arv-nos .trw[data-k=\"tor|Infecções|Pneumonia\"]')");
     ks=await nos();
-    assert.ok(ks.some(o=>o.k==='tor|Infecções|Pneumonia'&&o.t.includes('1 card')));
+    assert.ok(ks.some(o=>o.k==='tor|Infecções|Pneumonia'&&o.t==='1'));
 
     // Seleciona tema Tórax -> contagens atualizam para 2 (1 com img, 1 sem img)
     await ev("fcTemaMarca('tor|');0");

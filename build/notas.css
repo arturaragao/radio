@@ -450,7 +450,7 @@ body .nt-barra-l{padding:0}
   .nt-busca-bt{order:3}.nt-pg-opcoes{order:4}
   body .nt-topo .nt-aba-bt{display:none}
   .nt-topo h2{display:none}
-  .nt-seta{width:44px;height:44px;line-height:44px;font-size:.85rem}
+  .nt-seta{width:44px;height:44px;line-height:44px;font-size:.85rem;margin:-7px 0}   /* 1.88.0: area de toque de 44 px centrada na 1a linha do texto (30 px de altura), como no computador */
   .nt-pm [data-type="details"]{margin:3px 0}
 }
 /* 1.86.0: o titulo nao herda o min-height:90px do textarea global (sobrava ~50 px entre o titulo e o primeiro bloco) */
@@ -466,3 +466,11 @@ body .nt-barra-l{padding:0}
 @keyframes nt-fade{from{opacity:.35}to{opacity:1}}
 .nt-conteudo.nt-troca{animation:nt-fade .15s ease-out}
 @media(prefers-reduced-motion:reduce){.nt-conteudo.nt-troca{animation:none}}
+/* 1.88.0: Notas, computador — fileira do topo na altura dos icones; "Aa" so existe no celular e a barra de formatacao fica sempre visivel */
+@media(min-width:601px){
+  body .nt-topo{padding:0;margin-bottom:2px;gap:4px}
+  body .nt-topo .b,body .nt-topo .nt-inicio,body .nt-topo .nt-busca-bt{min-height:28px;min-width:28px;padding-top:0;padding-bottom:0}
+  body .nt-barra button{min-height:28px;min-width:28px}
+  .nt-aa-bt{display:none!important}
+  .nt-barra-slot{display:block!important}
+}

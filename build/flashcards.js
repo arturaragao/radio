@@ -4,7 +4,7 @@ const cardBy=id=>cards.find(c=>c.id===id);
 const fcAtivos=()=>cards.filter(c=>!c.x&&!fst(c.id)[6]);
 const FC_HOJE_META=100,FC_BLOCO_TAM=25;
 const fcDKey=t=>typeof dKey==='function'?dKey(t):(()=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
-let fcTema='',fcTemas=new Set(),fcArvAb=new Set(),fcImg='todos',fcGrpAberto=false,fcSec={tags:false,add:false,nav:false};var _fcMetaCache=null,_fcIncidCache=null;
+let fcTema='',fcTemas=new Set(),fcArvAb=new Set(),fcArvQ='',fcImg='todos',fcGrpAberto=false,fcSec={tags:false,add:false,nav:false};var _fcMetaCache=null,_fcIncidCache=null;
 function fcMetaLimpa(){_fcMetaCache=null;_fcIncidCache=null}
 const fcQCards=()=>{const x=typeof window!=='undefined'&&window.FC_QUESTOES;return Array.isArray(x)?x:(x&&Array.isArray(x.cards)?x.cards:[])};
 function fcMapaFundidos(){
@@ -920,7 +920,7 @@ function vFcStudy(){
   <div class="fcwrap">
   <div class="card fcard">${r&&fq.shown?`<div class="fcresp ${r.ok?'ok':'bad'}">Resposta dada: ${FC_NOTAS[r.g]||''}</div>`:''}<div class="fcf">${f.f}${imgsF}</div>${fq.shown?`<hr><div class="fcf">${f.b||(!imgsV?'<span class="mut">(sem verso)</span>':'')}${imgsV}</div>`:''}${avHtml}</div>
   </div><div class="fcnavbar"><button type="button" class="fcnav-bt fcprev" onclick="fcIr(${fq.i-1})" ${fq.i<=0?'disabled':''} aria-label="Cartão anterior" title="Anterior (←)">‹</button><span class="fcnavbar-n">${fq.i+1} de ${n}</span><button type="button" class="fcnav-bt fcnext" onclick="fcIr(${fq.i+1})" ${fq.i>=n-1?'disabled':''} aria-label="Próximo cartão" title="Próximo (→)">›</button></div>
-  <div class="fc-acao">${fq.shown?`<div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div><div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div>`
+  <div class="fc-acao${fq.shown?' fc-grade':''}">${fq.shown?`<div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div><div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div>`
    :`<div class="row" style="justify-content:center"><button class="b" style="min-width:260px;padding:14px" onclick="fq.shown=true;render()">Mostrar resposta <kbd>${keyLab('fcshow')}</kbd></button></div>`}</div>
   <p class="mut fc-dicas" style="text-align:center;margin-top:14px;font-size:.8rem">← / →: anterior / próximo · ${keyLab('fcshow')}: virar · Enter: próximo · G: imagem · ${keyLab('fc1')}–${keyLab('fc4')}: nota · ${keyLab('fcundo')}: desfazer · Esc: sair</p>
   </div>${fcPainel()}</div>`;
@@ -1016,27 +1016,28 @@ function fcGruposHtml(areas,sem){
   if(!linhas.length)return '';
   return `<div class="fc-grupos">${linhas.map(g=>`<button type="button" class="fc-grp ${fcTema===g.k?'on':''}" onclick="fcTemaSet(fcTema==='${esc(g.k.replace(/'/g,"\\'"))}'?'':'${esc(g.k.replace(/'/g,"\\'"))}')"><span class="fc-grp-nm">${esc(g.label)}</span><span class="fc-grp-ct">${g.n}${g.com?` · 🖼 ${g.com}`:''}${g.sem?` · ${g.sem} sem img`:''}</span></button>`).join('')}</div>`;
 }
-// 1.85.0: arvore Grande area > Tema > Subtema (mesma chave "area|tema|sub" do banco de questoes) com checkbox em qualquer nivel
+// 1.85.0: arvore Grande area > Tema > Subtema (mesma chave "area|tema|sub" do banco de questoes); 1.88.0: mesmo HTML/CSS da aba Estudar (arvNos), selecao em qualquer nivel inclusive a grande area
 const fcNoCoberto=k=>[...fcTemas].some(a=>a!==k&&a.endsWith('|')&&k.startsWith(a));
 const fcNoSel=k=>fcTemas.has(k)||fcNoCoberto(k);
 function fcTemaMarca(k){
-  if(fcTemas.has(k))fcTemas.delete(k);
-  else if(!fcNoCoberto(k)){[...fcTemas].forEach(x=>{if(x!==k&&x.startsWith(k))fcTemas.delete(x)});fcTemas.add(k)}
+  const novo=selToggle([...fcTemas],k);fcTemas.clear();novo.forEach(x=>fcTemas.add(x));
   render();
 }
 function fcArvTgl(k){fcArvAb.has(k)?fcArvAb.delete(k):fcArvAb.add(k);render()}
-function fcArvoreHtml(areas,sem){
+function fcArvLabel(k){return k==='__sem__'?'Sem tema':String(k).split('|').filter(Boolean).map((s,i)=>i?s:(typeof AREA_BY!=='undefined'&&AREA_BY[s]?.nome)||s).join(' › ')}
+function fcArvSelBar(){
+  if(!fcTemas.size)return '';
   const q=s=>esc(String(s).replace(/'/g,"\\'"));
-  const ct=g=>`${g.n} card${g.n===1?'':'s'}${g.ven?` · <b>${g.ven}</b> a rever`:''}${g.nov?` · ${g.nov} novo${g.nov===1?'':'s'}`:''}`;
-  const no=(g,nv,filhos)=>{
-    const sel=fcNoSel(g.k),cob=fcNoCoberto(g.k),ab=fcArvAb.has(g.k),kk=q(g.k);
-    return `<div class="fc-no fc-no-sub${ab?' aberto':''}" style="--nv:${nv}" data-k="${esc(g.k)}" role="treeitem" onclick="${filhos.length?`fcArvTgl('${kk}')`:`fcTemaMarca('${kk}')`}"><span class="fc-no-seta" aria-hidden="true">${filhos.length?'▸':''}</span><input type="checkbox" ${sel?'checked':''} ${cob?'disabled':''} aria-label="Selecionar ${esc(g.nm||g.label)}" onclick="event.stopPropagation();fcTemaMarca('${kk}')"><span class="fc-no-nm">${esc(g.nm||g.label)}</span><span class="fc-no-ct">${ct(g)}</span></div>${ab&&filhos.length?filhos.map(f=>f()).join(''):''}`;
-  };
-  const linhas=areas.map(ao=>no(ao,0,ao.temas.map(to=>()=>no(to,1,to.subs.map(so=>()=>no(so,2,[])))))); 
-  if(sem.n)linhas.push(no({k:'__sem__',label:'Sem tema',nm:'Sem tema',...sem},0,[]));
-  return linhas.length?`<div class="fc-arv-nos" role="tree">${linhas.join('')}</div>`:'<p class="mut">Nenhum cartão ainda.</p>';
+  return `<div class="selbar"><span class="mut">Filtros:</span>${[...fcTemas].map(k=>`<span class="tag on">${esc(fcArvLabel(k))}<span class="tgx" role="button" tabindex="0" title="Tirar filtro" onclick="fcTemaMarca('${q(k)}')"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg></span></span>`).join('')}</div>`;
 }
-function vFc(){
+function fcArvoreHtml(areas,sem){
+  const q=s=>esc(String(s).replace(/'/g,"\\'")),qn=norm(fcArvQ||'');
+  const raiz=areas.map(ao=>({...ao,kids:ao.temas.map(to=>({...to,kids:to.subs.map(so=>({...so,kids:[]}))}))}));
+  if(sem.n)raiz.push({k:'__sem__',label:'Sem tema',nm:'Sem tema',...sem,kids:[]});
+  const html=arvNos(raiz,{qn,nm:n=>n.nm||n.label,kids:n=>n.kids,ct:n=>n.n,open:n=>fcArvAb.has(n.k),key:n=>n.k,arg:k=>`'${q(k)}'`,
+    tglJs:(key,leaf)=>leaf?`fcTemaMarca(${key})`:`fcArvTgl(${key})`,selJs:key=>`fcTemaMarca(${key})`,est:k=>selEstado([...fcTemas],k)});
+  return html?`<div class="arv fc-arv-nos" role="tree">${html}</div>`:'<p class="mut">Nenhum tema encontrado.</p>';
+}function vFc(){
   if(fq?.fim)fq=null;
   fcTagsPoda();
   const c=fcContagem(),q=norm(fcBusca||'');
@@ -1063,16 +1064,19 @@ function vFc(){
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
   </div>${fcBannerBlocos()}
-  <section class="fc-arv" aria-label="Estudar por tema"><div class="kick">Estudar por tema</div>${fcArvoreHtml(areas,sem)}<p class="mut" style="font-size:.8rem;margin:6px 0 0">Marque um ou mais temas (marcar um tema marca tudo dentro dele) e toque em Estudar.</p></section>
   <div class="fc-filtros">
     <div class="seg fc-img-seg" role="group" aria-label="Filtrar por imagem">
       <button type="button" class="${fcImg==='todos'?'on':''}" onclick="fcImgSet('todos')">Todos (${nTodos})</button>
       <button type="button" class="${fcImg==='com'?'on':''}" onclick="fcImgSet('com')">Com imagem (${nCom})</button>
       <button type="button" class="${fcImg==='sem'?'on':''}" onclick="fcImgSet('sem')">Sem imagem (${nSem})</button>
     </div>
+
     ${temFiltro?`<button type="button" class="b s" style="padding:5px 10px;font-size:.8rem" onclick="fcTags.clear();fcTema='';fcTemas.clear();fcImg='todos';render()">Limpar filtros</button>`:''}
   </div>
-  <p class="mut" style="margin:10px 0 0;font-size:.84rem">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</p>
+  <section class="fc-arv" aria-label="Temas e subtemas"><h3 style="margin-top:14px">Temas e subtemas</h3>
+  <div class="row"><input id="fc_arvq" placeholder="Buscar (ex.: rim, BI-RADS, endometriose)" value="${esc(fcArvQ)}" onchange="fcArvQ=this.value;render()" style="flex:1;min-width:200px">${fcTemas.size?`<button type="button" class="b s" onclick="fcTemas.clear();render()">Limpar (${fcTemas.size})</button>`:''}</div>
+  ${fcArvSelBar()}${fcArvoreHtml(areas,sem)}<p class="mut" style="font-size:.8rem;margin:6px 0 0">Dentro dos temas vale qualquer item marcado (marcar a grande área ou um tema marca tudo dentro dele); entre os filtros de imagem e de tags, todos precisam combinar.</p></section>
+  <p style="margin:10px 0 0"><button type="button" class="b" ${nSel?'':'disabled'} onclick="fcStart()">Começar</button> <span class="mut" style="font-size:.84rem">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</span></p>
   ${fcLotesHtml()}
   <label class="check" style="margin-top:10px;font-size:.86rem"><input type="checkbox" id="fc_novos_pri" ${cfg.fcNovosPrimeiro?'checked':''} onchange="cfg.fcNovosPrimeiro=this.checked;persist('_est');render()"> Novos primeiro (sem repetir errado na mesma sessão)</label></div>
   <details class="card fc-col" ${fcSec.tags?'open':''} ontoggle="fcSec.tags=this.open"><summary class="fc-col-sum"><h3>Selecionar por tags</h3><span class="fc-col-ic" aria-hidden="true">▾</span></summary><div class="fc-col-body">${Object.keys(TG).length?`<div>${Object.entries(TG).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<button class="tag ${fcTags.has(k)?'on':''}" style="cursor:pointer" onclick="fcTog('${k.replace(/'/g,"\\'")}')">${esc(x.t)} · ${x.n}</button>`).join('')}</div>

@@ -252,15 +252,11 @@ test('Radio 1.65.0: sincronização que nunca perde nada (navegador, GitHub simu
       }
     })()`);
     await call('Page.navigate', { url: C.URL_ });
-    await ate("typeof RadioFila!=='undefined'&&!document.getElementById('rd_faixa').hidden", 15000);
-
-    const fx = await ev("({txt:document.getElementById('rd_faixa').textContent,temTentar:!![...document.querySelectorAll('#rd_faixa button')].find(b=>b.textContent==='Tentar agora'),temDet:!![...document.querySelectorAll('#rd_faixa button')].find(b=>b.textContent==='Ver detalhes')})");
-    assert.equal(fx.temTentar, true);
-    assert.equal(fx.temDet, true);
-    assert.match(fx.txt, /pendente/i);
-
+    await ate("typeof RadioFila!=='undefined'&&RadioFila.contar()>=1&&['pend','saving'].some(c=>document.getElementById('sync').classList.contains(c))", 15000);
+    // 1.88.0: pendencia antiga NAO mostra mais a faixa "N alteracao pendente ... Tentar agora"; so a bolinha amarela (o detalhe abre ao tocar nela)
+    assert.equal(await ev("document.getElementById('rd_faixa').hidden"), true, 'sem faixa de pendencia');
     // Abre Ver detalhes e testa Exportar pendências
-    await ev("[...document.querySelectorAll('#rd_faixa button')].find(b=>b.textContent==='Ver detalhes').click();0");
+    await ev("document.getElementById('sync').click();0");
     await ate("document.getElementById('rd_det_box')");
     const det = await ev(`(()=>{
       const box=document.getElementById('rd_det_box');
@@ -281,7 +277,7 @@ test('Radio 1.65.0: sincronização que nunca perde nada (navegador, GitHub simu
     // Fecha modal, volta online e clica Tentar agora na faixa fixa
     await click('.nt-modal .nt-x');
     await ev("localStorage.removeItem('__off165');0");
-    await ev("[...document.querySelectorAll('#rd_faixa button')].find(b=>b.textContent==='Tentar agora').click();0");
+    await ev("rdTentarAgora();0");
     await ate("RadioFila.contar()===0&&document.getElementById('rd_faixa').hidden&&document.getElementById('sync').classList.contains('ok')", 15000);
   });
 

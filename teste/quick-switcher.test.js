@@ -17,7 +17,7 @@ test('Quick Switcher presente em notas.js, notas2.js e app.js gerado', () => {
 });
 
 test('Barra das Notas centralizada, menu ⋯ na direita com Historico/Atalhos e lateral sem icones', () => {
-  assert.match(notas, /<div class="nt-barra-slot" id="nt_barra"><\/div><button type="button" class="b s nt-pg-opcoes"/);
+  assert.match(notas, /<div class="nt-barra-slot" id="nt_barra"><\/div><button type="button" class="b s nt-busca-bt"[^`]*?<\/svg><\/button><button type="button" class="b s nt-pg-opcoes"/);   // 1.88.0: a lupa fica a direita da formatacao, ao lado do menu
   assert.match(notas, /data-hist>Histórico<\/button><button type="button" role="menuitem" data-atalhos>Atalhos<\/button>/);
   assert.doesNotMatch(notas, />📄 \$\{esc\(p\.titulo/);
   assert.doesNotMatch(notas, /▼'\} 📁 \$\{esc\(p\.titulo/);

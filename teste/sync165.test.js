@@ -237,7 +237,7 @@ test('1.65.0: fcMigraFundidos migra progresso (fcs), votos (fcAv) e vistos (fcHo
   assert.ok(persistCalls.includes('_est'));
 });
 
-test('1.65.0: RadioFila faixa fixa >10 min, exportação JSON e reconciliaRemoto para annulments/fcs/pon', () => {
+test('1.65.0: RadioFila sem faixa de pendência (1.88.0), exportação JSON e reconciliaRemoto para annulments/fcs/pon', () => {
   const agora = Date.now();
   const res = RadioFila.estadoResumo(agora);
   assert.equal(res.mostrarFaixa, false);
@@ -249,7 +249,8 @@ test('1.65.0: RadioFila faixa fixa >10 min, exportação JSON e reconciliaRemoto
   });
   const est = RadioFila.estadoResumo(agora);
   assert.equal(est.pendentes, 1);
-  assert.equal(est.mostrarFaixa, true, 'pendente > 10 min ativa faixa fixa');
+  assert.equal(est.mostrarFaixa, false, '1.88.0: pendente > 10 min NAO mostra mais faixa (a fila reenvia sozinha; so a bolinha amarela)');
+  assert.equal(est.cls, 'pend');
   assert.match(est.texto, /1 alteração pendente — salva neste PC/);
 
   const exp = RadioFila.exportarObjeto();

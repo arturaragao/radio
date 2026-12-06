@@ -1,9 +1,13 @@
-// Banco CBR app 1.87.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.88.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
   const DB_NOME = 'bcbr-fila', STORE = 'fila', LS_META = 'bcbr_fila_meta', LS_PROG = 'bcbr_fila_prog';
-  const DEZ_MIN = 10 * 60 * 1000, IDB_MS = 2500;
+  const CINCO_MIN = 5 * 60 * 1000, IDB_MS = 2500;
+  // 1.88.0: backoff do reenvio automatico 30 s -> 60 s -> 2 min -> 4 min -> 5 min (teto).
+  const atrasoBackoff = (falhas) => Math.min(300000, 30000 * Math.pow(2, Math.max(0, Math.min(4, (falhas || 1) - 1))));
+  // Falha que exige acao (nao some sozinha com mais tentativas): a unica que ainda mostra a faixa discreta.
+  const erroPermanente = (msg) => /alteração preservada|Migração incompleta|Página ocupada|^GitHub 4(?!29)\d\d/.test(String(msg || ''));
   const clone = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
   const fmtHora = (ms) => {
     const d = new Date(ms);
@@ -296,7 +300,7 @@
     if (!e) return '';
     if (e.chave || e.status === 401 || (e.status === 403 && !e.limite)) return 'Chave do GitHub inválida ou vencida → Config › Sincronização';
     if (e.limite || e.status === 429) return e.ate ? ('Limite do GitHub, tenta às ' + fmtHora(e.ate)) : 'Limite do GitHub';
-    if ((typeof navigator !== 'undefined' && navigator.onLine === false) || (!e.status && (e.name === 'TypeError' || /fetch|network|offline|conex/i.test(e.message || '')))) return 'Sem internet';
+    if ((typeof navigator !== 'undefined' && navigator.onLine === false) || (!e.status && (e.name === 'TypeError' || /fetch|network|offline|conex|timeout|aborted/i.test(e.message || '')))) return 'Sem internet';
     return String(e.message || 'Erro de sincronização');
   }
 
@@ -323,13 +327,9 @@
       mostrarFaixa = true;
       faixaTexto = texto + (n ? ` (${n} ${n === 1 ? 'pendente — salva neste PC' : 'pendentes — salvas neste PC'})` : '');
     } else if (limite) {
-      cls = 'err';
+      cls = 'pend';   // 1.88.0: limite do GitHub e temporario (a fila reenvia sozinha): so a bolinha amarela, sem faixa
       curto = 'Limite GitHub';
       texto = b.limiteMsg || ('Limite do GitHub, tenta às ' + fmtHora(b.pausaAte));
-      if (n > 0 && idade >= DEZ_MIN) {
-        mostrarFaixa = true;
-        faixaTexto = `${basePend} · ${texto}`;
-      }
     } else if (volatil) {
       cls = 'err';
       curto = 'Pendente';
@@ -341,10 +341,10 @@
       const semRedeErr = erroRaw && /^Sem internet/i.test(erroRaw);
       curto = enviando ? 'Salvando…' : (n === 1 ? '1 pendente' : `${n} pendentes`);
       texto = offline ? `${basePend} · Sem internet` : enviando ? 'Salvando…' : (erroRaw && !semRedeErr ? `${basePend} · ${erroRaw}` : basePend);
-      if (idade >= DEZ_MIN) {
+      // 1.88.0: sem faixa de pendencia (a fila reenvia sozinha; o unico sinal e a bolinha amarela). Faixa so para falha permanente.
+      if (!offline && !enviando && idade >= CINCO_MIN && erroPermanente(erroRaw)) {
         mostrarFaixa = true;
-        const mins = Math.max(10, Math.floor(idade / 60000));
-        faixaTexto = `${basePend} (há ${mins} min)` + (offline ? ' · Sem internet' : erroRaw ? ' · ' + erroRaw : '');
+        faixaTexto = `Uma alteração não pôde ser enviada (${erroRaw}); continua salva neste PC.`;
       }
     } else if (offline) {
       cls = 'pend';
@@ -397,6 +397,7 @@
     if (el) {
       el.className = est.cls;
       el.title = est.texto;
+      el.setAttribute('aria-label', est.texto);   // 1.88.0: so a bolinha fica visivel; o texto fica para leitor de tela/title
       const sp = el.querySelector('span');
       const lbl = est.curto || est.texto;
       if (sp && sp.textContent !== lbl) sp.textContent = lbl;
@@ -431,8 +432,8 @@
       const espera = Math.max(1000, (b.pausaAte || Date.now() + 60000) - Date.now() + 500);
       agendaRetry(espera);
     } else if (!(e?.chave || e?.status === 401 || e?.status === 403)) {
-      const espera = e?.status >= 500 ? Math.min(300000, 30000 * Math.pow(2, Math.min(3, falhasSeguidas - 1))) : 30000;
-      if (e?.status >= 500) backoffAte = Date.now() + espera;
+      const espera = atrasoBackoff(falhasSeguidas);
+      backoffAte = Date.now() + espera;
       agendaRetry(espera);
     }
     atualizaUI();
@@ -677,6 +678,7 @@
     registraHidratador, registraDrenador, exportarObjeto,
     conectaProgresso, persisteProgresso, confirmaProgresso, revProgresso,
     estadoSnap, estadoMudou, marcaEstadoLimpo, reconciliaRemoto,
+    atrasoBackoff, erroPermanente,
     _mem: memMap,
   };
 
@@ -690,6 +692,7 @@
     });
     window.addEventListener('offline', atualizaUI);
     window.addEventListener('pageshow', () => { if (contar()) tentarAgora('pageshow'); });
+    window.addEventListener('focus', () => { if (contar()) tentarAgora('pageshow'); });   // 1.88.0: ao focar a janela
     window.addEventListener('beforeunload', (e) => {
       if (typeof ntAntes === 'function') ntAntes();
       if (temPendencia()) {
@@ -983,19 +986,23 @@ function criarSyncNotas(o){
   // Remove legado só depois de reler cada arquivo e achar todos os ids de bloco.
   async function confirmaBlocos(p){const f=await ler(caminho(p.id)),ids=new Set(blocosDe(f.d?.doc).map(chaveB));
     if(!blocosDe(p.doc).every(b=>docVazio({blocos:[b]})||ids.has(chaveB(b))))throw Error('Migração incompleta; plano preservado.')}
+  let gerEnvio=0;   // 1.88.0: envio abandonado pelo vigia não mexe mais em `erro`
   async function enviar(){
-    clearTimeout(timer);if(voo)return voo;
+    clearTimeout(timer);if(voo)return voo;const g=++gerEnvio;
     const executar=async()=>{await hidratarFila();await filaWrites;carregarFila();if(!pend.size)return true;if(o.podeEnviar&&!o.podeEnviar())return false;try{
       // Snapshot: edição durante PUT tem outro rev e nunca é retirada por esta confirmação.
       for(const e of [...pend.values()].sort((a,b)=>a.em-b.em||a.rev.localeCompare(b.rev))){
-        const confirmado=await gravar(clone(e.p));ultima=Date.now();erro='';
+        const confirmado=await gravar(clone(e.p));ultima=Date.now();if(g===gerEnvio)erro='';
         if(pend.get(e.k)?.rev===e.rev){pend.delete(e.k);try{if(JSON.parse(o.storage?.getItem(e.k)||'null')?.rev===e.rev)o.storage.removeItem(e.k)}catch(x){}
           removeFilaIdb(e.k);
           if(e.p.excluida)abertas.delete(e.p.id);else if((abertas.has(e.p.id)||e.p.doc)&&confirmado?.d)abertas.set(e.p.id,clone(confirmado.d));
           if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});}
       }return true;
-    }catch(e){erro=msgErro(e);o.aoFalhar?.(e);return false}};
-    voo=(o.trava?o.trava(executar):executar()).finally(()=>{voo=null;mudou();if(pend.size&&!erro&&(!o.podeEnviar||o.podeEnviar())){clearTimeout(timer);timer=setTimeout(enviar,0)}});return voo;
+    }catch(e){if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}return false}};
+    // 1.88.0: vigia — um PUT/lock pendurado nunca mais prende a fila (antes `voo` ficava preso e nada reenviava por horas).
+    const exec=o.trava?o.trava(executar):executar();let tmV=null;
+    const vigia=new Promise(ok=>{if(typeof setTimeout!=='function')return;tmV=setTimeout(()=>{erro='Envio demorou demais; nova tentativa automática.';try{o.aoFalhar?.(Object.assign(Error(erro),{timeout:true}))}catch(x){}gerEnvio++;ok(false)},o.limiteEnvioMs||360000);if(typeof tmV?.unref==='function')tmV.unref()});
+    voo=Promise.race([exec.finally(()=>clearTimeout(tmV)),vigia]).finally(()=>{voo=null;mudou();if(pend.size&&!erro&&(!o.podeEnviar||o.podeEnviar())){clearTimeout(timer);timer=setTimeout(enviar,0)}});return voo;
   }
   // Versões: commits do arquivo da página; {plano:true} lê o histórico anterior à 1.48 (notasDoc / notasPaginas em semana/plano.json).
   async function versoes(id,opt={}){
@@ -4381,7 +4388,7 @@ function vNotas(){
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
   const lat=ntLateralAberta(),trilha=ntTrilhaHtml(),navHtml=ntNavLatHtml(),latTrilha=(trilha||navHtml)?`<div class="nt-lat-trilha">${trilha}${navHtml}</div>`:'';
-  return `<div class="nt${NT.fmt?' nt-fmt-on':''}${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><button type="button" class="b s nt-aa-bt" id="nt_aa_bt" aria-label="Formatação" title="Mostrar/esconder a barra de formatação" aria-pressed="${!!NT.fmt}" onclick="ntFmtAlterna()">Aa</button><button type="button" class="b s nt-busca-bt" aria-label="Buscar" title="Buscar" onclick="bgAbre()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<textarea id="nt_titulo" class="nt-pagina-titulo" rows="1" aria-label="Título da página" placeholder="Sem título" maxlength="200" oninput="ntTituloAuto(this);ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}">${esc(NT.paginaDados?.titulo||'')}</textarea>${ntApareceBtnHtml()}</div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
+  return `<div class="nt${NT.fmt?' nt-fmt-on':''}${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><button type="button" class="b s nt-aa-bt" id="nt_aa_bt" aria-label="Formatação" title="Mostrar/esconder a barra de formatação" aria-pressed="${!!NT.fmt}" onclick="ntFmtAlterna()">Aa</button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-busca-bt" aria-label="Buscar" title="Buscar" onclick="bgAbre()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<textarea id="nt_titulo" class="nt-pagina-titulo" rows="1" aria-label="Título da página" placeholder="Sem título" maxlength="200" oninput="ntTituloAuto(this);ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}">${esc(NT.paginaDados?.titulo||'')}</textarea>${ntApareceBtnHtml()}</div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====
@@ -4644,7 +4651,7 @@ async function ntPainelAbre(id,bloco,op={}){
   if(sai&&!op.restaura&&!op.semPilha){
     NTN.pilha.push(sai);NTN.fut.length=0;NTN.seq++;
     try{if(history.state?.ntPeek||history.state?.ntLat){NT.latHist=false;history.replaceState({ntSeq:NTN.seq},'',ntAbaUrl(id))}else history.pushState({ntSeq:NTN.seq},'',ntAbaUrl(id))}catch(e){}
-  }
+  }else if(history.state?.ntLat){try{NT.latHist=false;history.replaceState({ntSeq:NTN.seq},'',location.href)}catch(e){}}
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
   const jaNotas=typeof tela!=='undefined'&&tela==='notas'&&!NT.prel&&!NT.laudos&&!!document.querySelector('.nt-conteudo #nt_titulo');
   try{
@@ -4731,7 +4738,8 @@ function ntUltSalva(id){try{const u=localStorage.getItem('bcbr_ultima_pagina');i
 function ntAbaAbre(id){ntAntes();window.open(ntAbaUrl(id),'_blank','noopener')}
 function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntPainelAbre(id);return false}
 // 1.85.0: no celular, abrir uma pagina pelo painel de paginas fecha o painel (a pagina aparece por cima, sem o painel parado atras).
-function ntLateralFechaMovel(){if(typeof ntMovel==='function'&&ntMovel()&&NT.latMov)ntLateralAlterna()}
+// 1.88.0: fecha SEM history.back(): o back assíncrono desfazia a navegação para a página tocada (popstate voltava à página anterior); a entrada ntLat é trocada por replaceState em ntPainelAbre.
+function ntLateralFechaMovel(){if(typeof ntMovel==='function'&&ntMovel()&&NT.latMov){NT.latMov=false;NT.latHist=false;const c=document.querySelector('.nt-corpo');c?.classList.remove('lat-hover');c?.classList.add('lat-off');document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded','false')}}
 function ntAbaIni(){if(NTA)go('notas')}
 setTimeout(ntAbaIni,0);
 
@@ -8339,6 +8347,7 @@ function vRT(){
 // ---- estudar ----
 let fl={area:'',etapa:'',status:'novas',dif:'',n:20,modo:'misto',sel:{m:[],o:[],t:[],p:[],g:[],c:[]},tagq:'',open:{},tagEd:false,op:null,opv:''};
 function setSel(d,v){const a=fl.sel[d],k=a.indexOf(v);k<0?a.push(v):a.splice(k,1);render()}
+function setSelC(v){fl.sel.c=selToggle(fl.sel.c,v);render()}
 const nSel=()=>Object.values(fl.sel).reduce((a,b)=>a+b.length,0);
 const pk=q=>q._a+'|'+(q.cl||[]).join('|')+'|';
 const selOk=q=>(!fl.sel.c||!fl.sel.c.length||fl.sel.c.some(k=>pk(q).startsWith(k)))&&DIMS.every(([d])=>!fl.sel[d].length||fl.sel[d].some(v=>q._x[d].includes(v)))&&(!fl.sel.g.length||fl.sel.g.some(v=>{const [a,o]=v.split('|');return areasDe(q).includes(a)&&(o===''?!q._x.o.length:q._x.o.includes(o))}));
@@ -8384,24 +8393,35 @@ function trOpsO(o){return fl.tagEd?`<span class="tgo" role="button" tabindex="0"
 function selBar(){
   const lab=(d,v)=>d==='c'?v.split('|').filter(Boolean).map((s,i)=>i?s:AREA_BY[s].nome).join(' › '):d==='g'?AREA_BY[v.split('|')[0]].nome+' · outros temas':d==='o'?dn('o',v):v,L=[...DIMS.map(x=>x[0]),'g','c'].flatMap(d=>fl.sel[d].map(v=>[d,v]));if(!L.length)return '';
   return `<div class="selbar"><span class="mut">Filtros:</span>${L.map(([d,v])=>`<span class="tag on">${esc(lab(d,v))}<span class="tgx" role="button" tabindex="0" title="Tirar filtro" onclick="setSel('${d}',${ek(v)})">${XSVG}</span></span>`).join('')}</div>`}
+// ===== árvore compartilhada (1.88.0): Estudar e Flashcards usam o mesmo HTML/CSS (.arv/.trw/.ck); seleção por prefixo de chave "area|tema|sub|" =====
+// estado de um nó: 'on' (ele ou um ancestral marcado), 'part' (só descendentes marcados) ou ''
+function selEstado(sel,k){let parc=false;for(const x of sel){if(k.startsWith(x))return 'on';if(x.startsWith(k))parc=true}return parc?'part':''}
+// marcar um nó (a grande área inclusive) marca tudo dentro e absorve filhos já marcados; já coberto por ancestral: não muda
+function selToggle(sel,k){return sel.includes(k)?sel.filter(x=>x!==k):sel.some(x=>k.startsWith(x))?sel.slice():[...sel.filter(x=>!x.startsWith(k)),k]}
+function arvNos(raiz,o){
+  const arg=o.arg||ek,qn=o.qn||'',mt=(n,d)=>!!qn&&norm(o.nm(n,d)).includes(qn);
+  const hit=(n,d)=>mt(n,d)||o.kids(n).some(c=>hit(c,d+1));
+  const node=(n,d,anc)=>{const me=mt(n,d);if(qn&&!anc&&!hit(n,d))return '';
+    const kids=o.kids(n),leaf=!kids.length,k=o.key(n),key=arg(k),est=o.est(k),on=est==='on';
+    const open=qn?true:o.open(n),ops=o.ops?o.ops(n,d,key):'';
+    const ck=`<span class="ck ${est}" role="checkbox" aria-checked="${on?'true':est==='part'?'mixed':'false'}" title="Filtrar por este tema" onclick="stp(event);${o.selJs(key)}"></span>`;
+    if(leaf&&d>0)return `<div class="trw lf ${on?'on':''}" role="button" tabindex="0" data-k="${esc(k)}" onclick="${o.selJs(key)}">${ck}<span class="nm">${esc(o.nm(n,d))}</span>${ops}<span class="ct">${o.ct(n)}</span></div>`;
+    const cls=d===0?'ar':d===1?'og':'sg';
+    return `<div class="trw ${cls} ${open?'op':''}" role="button" tabindex="0" data-k="${esc(k)}" onclick="${o.tglJs(key,leaf)}"><i>▸</i><span class="nm">${esc(o.nm(n,d))}</span>${ops}<span class="ct">${o.ct(n)}</span>${ck}</div>`+
+      (open?`<div class="${d===0?'trb':'trl'}">${kids.map(c=>node(c,d+1,anc||me)).join('')||'<span class="mut">Sem temas.</span>'}</div>`:'')};
+  return raiz.map(n=>node(n,0,false)).join('');
+}
 // ---- árvore: grande área > tema > subtema > assunto (campo "cl" de cada questão) ----
 function arvoreTags(){
   const qn=norm(fl.tagq||''),R={};
   Q.forEach(q=>{if(!q.gab)return;const a=q._a;if(a==='usg'||!AREA_BY[a]?.nome||fl.area&&a!==fl.area)return;
     let N=R,k='';[a,...(q.cl&&q.cl.length?q.cl:['Sem classificação'])].forEach(s=>{k+=s+'|';const n=N[s]??={k,s,ids:new Set(),c:{}};n.ids.add(q.id);N=n.c})});
-  const nm=(n,d)=>d===0?AREA_BY[n.s].nome:n.s,mt=(n,d)=>!!qn&&norm(nm(n,d)).includes(qn);
-  const hit=(n,d)=>mt(n,d)||Object.values(n.c).some(c=>hit(c,d+1));
-  const node=(n,d,anc)=>{const me=mt(n,d);if(qn&&!anc&&!hit(n,d))return '';
-    const kids=Object.values(n.c).sort((x,y)=>y.ids.size-x.ids.size||x.s.localeCompare(y.s)),leaf=!kids.length;
-    const open=qn?true:!!fl.open[n.k],on=fl.sel.c.includes(n.k),key=ek(n.k);
-    const ck=`<span class="ck ${on?'on':''}" role="checkbox" aria-checked="${on}" title="Filtrar por este tema" onclick="stp(event);setSel('c',${key})"></span>`;
-    const ops=!fl.tagEd?'':d===0?(n.s!=='sem'?`<span class="tgo" role="button" tabindex="0" title="Renomear grande área" onclick="stp(event);labOp('a','${n.s}')">✎</span>`:''):`<span class="tgo" role="button" tabindex="0" title="Renomear em todas as questões" onclick="stp(event);clOp(${key})">✎</span>`;
-    if(leaf&&d>0)return `<div class="trw lf ${on?'on':''}" role="button" tabindex="0" onclick="setSel('c',${key})">${ck}<span class="nm">${esc(n.s)}</span>${ops}<span class="ct">${n.ids.size}</span></div>`;
-    const cls=d===0?'ar':d===1?'og':'sg';
-    return `<div class="trw ${cls} ${open?'op':''}" role="button" tabindex="0" onclick="tgl(${key})"><i>▸</i><span class="nm">${esc(nm(n,d))}</span>${ops}<span class="ct">${n.ids.size}</span>${d>0?ck:''}</div>`+
-      (open?`<div class="${d===0?'trb':'trl'}">${kids.map(c=>node(c,d+1,anc||me)).join('')||'<span class="mut">Sem temas.</span>'}</div>`:'')};
+  const nm=(n,d)=>d===0?AREA_BY[n.s].nome:n.s;
   const pos=a=>{const i=ORDEM_AREAS_ESTUDAR.indexOf(a);return i<0?ORDEM_AREAS_ESTUDAR.length:i};
-  const html=Object.values(R).sort((x,y)=>pos(x.s)-pos(y.s)||y.ids.size-x.ids.size).map(n=>node(n,0,false)).join('');
+  const raiz=Object.values(R).sort((x,y)=>pos(x.s)-pos(y.s)||y.ids.size-x.ids.size);
+  const html=arvNos(raiz,{qn,nm,kids:n=>Object.values(n.c).sort((x,y)=>y.ids.size-x.ids.size||x.s.localeCompare(y.s)),ct:n=>n.ids.size,open:n=>!!fl.open[n.k],key:n=>n.k,
+    tglJs:key=>`tgl(${key})`,selJs:key=>`setSelC(${key})`,est:k=>selEstado(fl.sel.c,k),
+    ops:(n,d,key)=>!fl.tagEd?'':d===0?(n.s!=='sem'?`<span class="tgo" role="button" tabindex="0" title="Renomear grande área" onclick="stp(event);labOp('a','${n.s}')">✎</span>`:''):`<span class="tgo" role="button" tabindex="0" title="Renomear em todas as questões" onclick="stp(event);clOp(${key})">✎</span>`});
   return `${opPainel()}${selBar()}<div class="arv">${html||'<p class="mut">Nenhum tema encontrado.</p>'}</div>`}
 const clParse=s=>String(s||'').split('>').map(x=>x.trim()).filter(Boolean);
 function clOp(k){fl.op={k:'cl',v:k};fl.opv=k.split('|').filter(Boolean).pop();render();setTimeout(()=>{const e=$('#op_in');if(e){e.focus();e.select()}},0)}
@@ -8763,7 +8783,7 @@ const cardBy=id=>cards.find(c=>c.id===id);
 const fcAtivos=()=>cards.filter(c=>!c.x&&!fst(c.id)[6]);
 const FC_HOJE_META=100,FC_BLOCO_TAM=25;
 const fcDKey=t=>typeof dKey==='function'?dKey(t):(()=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
-let fcTema='',fcTemas=new Set(),fcArvAb=new Set(),fcImg='todos',fcGrpAberto=false,fcSec={tags:false,add:false,nav:false};var _fcMetaCache=null,_fcIncidCache=null;
+let fcTema='',fcTemas=new Set(),fcArvAb=new Set(),fcArvQ='',fcImg='todos',fcGrpAberto=false,fcSec={tags:false,add:false,nav:false};var _fcMetaCache=null,_fcIncidCache=null;
 function fcMetaLimpa(){_fcMetaCache=null;_fcIncidCache=null}
 const fcQCards=()=>{const x=typeof window!=='undefined'&&window.FC_QUESTOES;return Array.isArray(x)?x:(x&&Array.isArray(x.cards)?x.cards:[])};
 function fcMapaFundidos(){
@@ -9679,7 +9699,7 @@ function vFcStudy(){
   <div class="fcwrap">
   <div class="card fcard">${r&&fq.shown?`<div class="fcresp ${r.ok?'ok':'bad'}">Resposta dada: ${FC_NOTAS[r.g]||''}</div>`:''}<div class="fcf">${f.f}${imgsF}</div>${fq.shown?`<hr><div class="fcf">${f.b||(!imgsV?'<span class="mut">(sem verso)</span>':'')}${imgsV}</div>`:''}${avHtml}</div>
   </div><div class="fcnavbar"><button type="button" class="fcnav-bt fcprev" onclick="fcIr(${fq.i-1})" ${fq.i<=0?'disabled':''} aria-label="Cartão anterior" title="Anterior (←)">‹</button><span class="fcnavbar-n">${fq.i+1} de ${n}</span><button type="button" class="fcnav-bt fcnext" onclick="fcIr(${fq.i+1})" ${fq.i>=n-1?'disabled':''} aria-label="Próximo cartão" title="Próximo (→)">›</button></div>
-  <div class="fc-acao">${fq.shown?`<div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div><div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div>`
+  <div class="fc-acao${fq.shown?' fc-grade':''}">${fq.shown?`<div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div><div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div>`
    :`<div class="row" style="justify-content:center"><button class="b" style="min-width:260px;padding:14px" onclick="fq.shown=true;render()">Mostrar resposta <kbd>${keyLab('fcshow')}</kbd></button></div>`}</div>
   <p class="mut fc-dicas" style="text-align:center;margin-top:14px;font-size:.8rem">← / →: anterior / próximo · ${keyLab('fcshow')}: virar · Enter: próximo · G: imagem · ${keyLab('fc1')}–${keyLab('fc4')}: nota · ${keyLab('fcundo')}: desfazer · Esc: sair</p>
   </div>${fcPainel()}</div>`;
@@ -9775,27 +9795,28 @@ function fcGruposHtml(areas,sem){
   if(!linhas.length)return '';
   return `<div class="fc-grupos">${linhas.map(g=>`<button type="button" class="fc-grp ${fcTema===g.k?'on':''}" onclick="fcTemaSet(fcTema==='${esc(g.k.replace(/'/g,"\\'"))}'?'':'${esc(g.k.replace(/'/g,"\\'"))}')"><span class="fc-grp-nm">${esc(g.label)}</span><span class="fc-grp-ct">${g.n}${g.com?` · 🖼 ${g.com}`:''}${g.sem?` · ${g.sem} sem img`:''}</span></button>`).join('')}</div>`;
 }
-// 1.85.0: arvore Grande area > Tema > Subtema (mesma chave "area|tema|sub" do banco de questoes) com checkbox em qualquer nivel
+// 1.85.0: arvore Grande area > Tema > Subtema (mesma chave "area|tema|sub" do banco de questoes); 1.88.0: mesmo HTML/CSS da aba Estudar (arvNos), selecao em qualquer nivel inclusive a grande area
 const fcNoCoberto=k=>[...fcTemas].some(a=>a!==k&&a.endsWith('|')&&k.startsWith(a));
 const fcNoSel=k=>fcTemas.has(k)||fcNoCoberto(k);
 function fcTemaMarca(k){
-  if(fcTemas.has(k))fcTemas.delete(k);
-  else if(!fcNoCoberto(k)){[...fcTemas].forEach(x=>{if(x!==k&&x.startsWith(k))fcTemas.delete(x)});fcTemas.add(k)}
+  const novo=selToggle([...fcTemas],k);fcTemas.clear();novo.forEach(x=>fcTemas.add(x));
   render();
 }
 function fcArvTgl(k){fcArvAb.has(k)?fcArvAb.delete(k):fcArvAb.add(k);render()}
-function fcArvoreHtml(areas,sem){
+function fcArvLabel(k){return k==='__sem__'?'Sem tema':String(k).split('|').filter(Boolean).map((s,i)=>i?s:(typeof AREA_BY!=='undefined'&&AREA_BY[s]?.nome)||s).join(' › ')}
+function fcArvSelBar(){
+  if(!fcTemas.size)return '';
   const q=s=>esc(String(s).replace(/'/g,"\\'"));
-  const ct=g=>`${g.n} card${g.n===1?'':'s'}${g.ven?` · <b>${g.ven}</b> a rever`:''}${g.nov?` · ${g.nov} novo${g.nov===1?'':'s'}`:''}`;
-  const no=(g,nv,filhos)=>{
-    const sel=fcNoSel(g.k),cob=fcNoCoberto(g.k),ab=fcArvAb.has(g.k),kk=q(g.k);
-    return `<div class="fc-no fc-no-sub${ab?' aberto':''}" style="--nv:${nv}" data-k="${esc(g.k)}" role="treeitem" onclick="${filhos.length?`fcArvTgl('${kk}')`:`fcTemaMarca('${kk}')`}"><span class="fc-no-seta" aria-hidden="true">${filhos.length?'▸':''}</span><input type="checkbox" ${sel?'checked':''} ${cob?'disabled':''} aria-label="Selecionar ${esc(g.nm||g.label)}" onclick="event.stopPropagation();fcTemaMarca('${kk}')"><span class="fc-no-nm">${esc(g.nm||g.label)}</span><span class="fc-no-ct">${ct(g)}</span></div>${ab&&filhos.length?filhos.map(f=>f()).join(''):''}`;
-  };
-  const linhas=areas.map(ao=>no(ao,0,ao.temas.map(to=>()=>no(to,1,to.subs.map(so=>()=>no(so,2,[])))))); 
-  if(sem.n)linhas.push(no({k:'__sem__',label:'Sem tema',nm:'Sem tema',...sem},0,[]));
-  return linhas.length?`<div class="fc-arv-nos" role="tree">${linhas.join('')}</div>`:'<p class="mut">Nenhum cartão ainda.</p>';
+  return `<div class="selbar"><span class="mut">Filtros:</span>${[...fcTemas].map(k=>`<span class="tag on">${esc(fcArvLabel(k))}<span class="tgx" role="button" tabindex="0" title="Tirar filtro" onclick="fcTemaMarca('${q(k)}')"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg></span></span>`).join('')}</div>`;
 }
-function vFc(){
+function fcArvoreHtml(areas,sem){
+  const q=s=>esc(String(s).replace(/'/g,"\\'")),qn=norm(fcArvQ||'');
+  const raiz=areas.map(ao=>({...ao,kids:ao.temas.map(to=>({...to,kids:to.subs.map(so=>({...so,kids:[]}))}))}));
+  if(sem.n)raiz.push({k:'__sem__',label:'Sem tema',nm:'Sem tema',...sem,kids:[]});
+  const html=arvNos(raiz,{qn,nm:n=>n.nm||n.label,kids:n=>n.kids,ct:n=>n.n,open:n=>fcArvAb.has(n.k),key:n=>n.k,arg:k=>`'${q(k)}'`,
+    tglJs:(key,leaf)=>leaf?`fcTemaMarca(${key})`:`fcArvTgl(${key})`,selJs:key=>`fcTemaMarca(${key})`,est:k=>selEstado([...fcTemas],k)});
+  return html?`<div class="arv fc-arv-nos" role="tree">${html}</div>`:'<p class="mut">Nenhum tema encontrado.</p>';
+}function vFc(){
   if(fq?.fim)fq=null;
   fcTagsPoda();
   const c=fcContagem(),q=norm(fcBusca||'');
@@ -9822,16 +9843,19 @@ function vFc(){
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
   </div>${fcBannerBlocos()}
-  <section class="fc-arv" aria-label="Estudar por tema"><div class="kick">Estudar por tema</div>${fcArvoreHtml(areas,sem)}<p class="mut" style="font-size:.8rem;margin:6px 0 0">Marque um ou mais temas (marcar um tema marca tudo dentro dele) e toque em Estudar.</p></section>
   <div class="fc-filtros">
     <div class="seg fc-img-seg" role="group" aria-label="Filtrar por imagem">
       <button type="button" class="${fcImg==='todos'?'on':''}" onclick="fcImgSet('todos')">Todos (${nTodos})</button>
       <button type="button" class="${fcImg==='com'?'on':''}" onclick="fcImgSet('com')">Com imagem (${nCom})</button>
       <button type="button" class="${fcImg==='sem'?'on':''}" onclick="fcImgSet('sem')">Sem imagem (${nSem})</button>
     </div>
+
     ${temFiltro?`<button type="button" class="b s" style="padding:5px 10px;font-size:.8rem" onclick="fcTags.clear();fcTema='';fcTemas.clear();fcImg='todos';render()">Limpar filtros</button>`:''}
   </div>
-  <p class="mut" style="margin:10px 0 0;font-size:.84rem">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</p>
+  <section class="fc-arv" aria-label="Temas e subtemas"><h3 style="margin-top:14px">Temas e subtemas</h3>
+  <div class="row"><input id="fc_arvq" placeholder="Buscar (ex.: rim, BI-RADS, endometriose)" value="${esc(fcArvQ)}" onchange="fcArvQ=this.value;render()" style="flex:1;min-width:200px">${fcTemas.size?`<button type="button" class="b s" onclick="fcTemas.clear();render()">Limpar (${fcTemas.size})</button>`:''}</div>
+  ${fcArvSelBar()}${fcArvoreHtml(areas,sem)}<p class="mut" style="font-size:.8rem;margin:6px 0 0">Dentro dos temas vale qualquer item marcado (marcar a grande área ou um tema marca tudo dentro dele); entre os filtros de imagem e de tags, todos precisam combinar.</p></section>
+  <p style="margin:10px 0 0"><button type="button" class="b" ${nSel?'':'disabled'} onclick="fcStart()">Começar</button> <span class="mut" style="font-size:.84rem">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</span></p>
   ${fcLotesHtml()}
   <label class="check" style="margin-top:10px;font-size:.86rem"><input type="checkbox" id="fc_novos_pri" ${cfg.fcNovosPrimeiro?'checked':''} onchange="cfg.fcNovosPrimeiro=this.checked;persist('_est');render()"> Novos primeiro (sem repetir errado na mesma sessão)</label></div>
   <details class="card fc-col" ${fcSec.tags?'open':''} ontoggle="fcSec.tags=this.open"><summary class="fc-col-sum"><h3>Selecionar por tags</h3><span class="fc-col-ic" aria-hidden="true">▾</span></summary><div class="fc-col-body">${Object.keys(TG).length?`<div>${Object.entries(TG).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<button class="tag ${fcTags.has(k)?'on':''}" style="cursor:pointer" onclick="fcTog('${k.replace(/'/g,"\\'")}')">${esc(x.t)} · ${x.n}</button>`).join('')}</div>

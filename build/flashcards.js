@@ -1074,7 +1074,7 @@ function fcArvoreHtml(areas,sem){
     ${temFiltro?`<button type="button" class="b s" style="padding:5px 10px;font-size:.8rem" onclick="fcTags.clear();fcTema='';fcTemas.clear();fcImg='todos';render()">Limpar filtros</button>`:''}
   </div>
   <section class="fc-arv" aria-label="Temas e subtemas"><h3 style="margin-top:14px">Temas e subtemas</h3>
-  <div class="row"><input id="fc_arvq" placeholder="Buscar (ex.: rim, BI-RADS, endometriose)" value="${esc(fcArvQ)}" onchange="fcArvQ=this.value;render()" style="flex:1;min-width:200px">${fcTemas.size?`<button type="button" class="b s" onclick="fcTemas.clear();render()">Limpar (${fcTemas.size})</button>`:''}</div>
+  <div class="row">${casHtml('fc',casCfgFc(areas,sem))}<input id="fc_arvq" placeholder="Buscar (ex.: rim, BI-RADS, endometriose)" value="${esc(fcArvQ)}" onchange="fcArvQ=this.value;render()" style="flex:1;min-width:200px">${fcTemas.size?`<button type="button" class="b s" onclick="fcTemas.clear();render()">Limpar (${fcTemas.size})</button>`:''}</div>
   ${fcArvSelBar()}${fcArvoreHtml(areas,sem)}<p class="mut" style="font-size:.8rem;margin:6px 0 0">Dentro dos temas vale qualquer item marcado (marcar a grande área ou um tema marca tudo dentro dele); entre os filtros de imagem e de tags, todos precisam combinar.</p></section>
   <p style="margin:10px 0 0"><button type="button" class="b" ${nSel?'':'disabled'} onclick="fcStart()">Começar</button> <span class="mut" style="font-size:.84rem">${nSel} cartões${temFiltro?` no filtro (de ${c.tot})`:''} · ${cfg.fcNovosPrimeiro?'novos primeiro (sem limite diário)':`${cfg.fcNovos} novos e ${cfg.fcMax} revisões por dia`}</span></p>
   ${fcLotesHtml()}

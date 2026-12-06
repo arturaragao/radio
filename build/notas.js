@@ -97,8 +97,9 @@ function ntSalvaDoc(c=NT){   // c: contexto do editor (NT = página principal; N
 }
 function ntTituloAuto(el){
   if(!el)return;
-  el.style.height='auto';
-  el.style.height=el.scrollHeight+'px';
+  const aj=()=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
+  aj();
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(el.isConnected)aj()});   // 1.86.0: remede depois do layout (evita altura de ~90 px no celular)
 }
 if(typeof window!=='undefined')window.addEventListener('resize',()=>ntTituloAuto(document.getElementById('nt_titulo')));
 function ntTituloSalva(){
@@ -745,6 +746,60 @@ function ntEscolheImagem(c=NT){
     i.addEventListener('change',ok);i.addEventListener('input',()=>{if(i.files[0])ok()})}
   i._c=c;i.click();
 }
+// 1.86.0: celular — toque na imagem abre o visualizador (zoom por pinca, arrastar, fechar com X/deslizar); a selecao da imagem continua normal
+function ntImgToque(c,e){
+  if(!window.matchMedia?.('(max-width:600px)').matches||e.button||typeof zoom!=='function')return;
+  const img=e.target.closest?.('img.nt-img');if(!img)return;
+  const u=img.currentSrc||img.src;let lista=[],idx=0;
+  try{lista=ntImgsPagina(c);const nome=img.closest('.nt-img-wrap')?.dataset?.img||'';idx=lista.findIndex(x=>(nome&&x.nome===nome)||x.src===u)}catch(x){lista=[]}
+  zoom(u,lista.length?lista:null,idx>=0?idx:0);
+}
+// 1.86.0: com uma imagem selecionada (NodeSelection), Enter e colar SUBSTITUEM a imagem por um paragrafo vazio (Ctrl+Z desfaz); devolve true se substituiu
+function ntImgSelSubstitui(v){
+  const st=v.state,s=st.selection;
+  if(!s.node||s.node.type.name!=='image')return false;
+  const tr=st.tr.replaceSelectionWith(st.schema.nodes.paragraph.create());
+  try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,s.from+1))}catch(x){}
+  v.dispatch(tr.scrollIntoView());return true;
+}
+// 1.86.0: pre-carrega (decodifica em segundo plano) as imagens da pagina aberta; os nos da imagem usam o mesmo arquivo ja em cache
+const NT_PRE_IMGS=new Set();
+function ntPreImgs(c){
+  try{
+    let n=0;for(const x of ntImgsPagina(c)){
+      if(!x.src||NT_PRE_IMGS.has(x.src))continue;NT_PRE_IMGS.add(x.src);
+      const i=new Image();i.decoding='async';try{i.fetchPriority=n<4?'high':'low'}catch(e){}i.src=x.src;if(++n>=12)break;
+    }
+  }catch(e){}
+}// 1.86.0: celular — tocar na area vazia da linha do toggle (a direita do texto) abre/fecha; tocar no texto continua editando
+function ntTglToque(e){
+  if(e.button||!window.matchMedia?.('(max-width:600px)').matches)return false;
+  const sm=e.target.closest?.('summary');if(!sm)return false;
+  const seta=sm.closest('[data-type="details"]')?.querySelector(':scope>.nt-seta');if(!seta)return false;
+  const r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()].filter(x=>x.width>0),ult=rs[rs.length-1];
+  const livre=!ult||(e.clientX>ult.right+12&&e.clientY>=ult.top-6&&e.clientY<=ult.bottom+6);
+  if(!livre)return false;
+  e.preventDefault();seta.click();return true;
+}
+// 1.86.0: em tempo ocioso (poucas por vez), pre-carrega as imagens das paginas filhas (blocos-link) e das 2 seguintes na lista, lendo SO o cache local das paginas
+const NT_PRE_PGS=new Set();
+function ntPreVizinhas(){
+  if(typeof requestIdleCallback!=='function'||typeof SyncNotas==='undefined'||!SyncNotas.lerCachePagina)return;
+  const atual=NT.pagina;if(!atual)return;
+  let ids=[...document.querySelectorAll('[data-type="pagina-link"]')].map(e=>e.getAttribute('data-pagina')).filter(Boolean);
+  try{const l=ntPaginasMeta().filter(p=>!p.oculta).sort(ntPgOrdem),i=l.findIndex(p=>p.id===atual);if(i>=0)ids.push(...l.slice(i+1,i+3).map(p=>p.id))}catch(e){}
+  ids=[...new Set(ids)].filter(id=>id!==atual&&!NT_PRE_PGS.has(id)).slice(0,6);
+  const um=()=>requestIdleCallback(async()=>{
+    const id=ids.shift();if(!id||NT.pagina!==atual)return;NT_PRE_PGS.add(id);
+    try{
+      const c=await SyncNotas.lerCachePagina(id),srcs=[],anda=o=>{if(!o||typeof o!=='object')return;if(o.type==='image'&&o.attrs?.src)srcs.push(o.attrs.src);for(const v of Array.isArray(o)?o:Object.values(o))anda(v)};
+      anda(c?.p?.doc);let n=0;
+      for(const s of srcs){const nome=ntNomeImg(s),u=(nome&&window.BCBR?.imgPronta?.(nome))||s;if(!u||NT_PRE_IMGS.has(u))continue;NT_PRE_IMGS.add(u);const i=new Image();i.decoding='async';try{i.fetchPriority='low'}catch(e){}i.src=u;if(++n>=6)break}
+    }catch(e){}
+    if(ids.length)um();
+  },{timeout:4000});
+  um();
+}
 function ntImgsPagina(c){
   const out=[],pilha=[],txt=n=>!n?'':n.type==='text'?(n.text||''):(n.content||[]).map(txt).join('');
   const anda=n=>{
@@ -778,10 +833,15 @@ function ntImagem(){
       const wrap=document.createElement('div');wrap.className='nt-img-wrap';
       const img=document.createElement('img');img.className='nt-img';img.alt='Imagem da nota';img.draggable=false;img.loading='lazy';img.decoding='async';
       wrap.appendChild(img);
-      const pinta=n=>{
+      // 1.86.0: enquanto carrega, bloco neutro com brilho (nunca o icone de imagem quebrada); em erro, aviso discreto com toque para tentar de novo
+      const er=document.createElement('span');er.className='nt-img-erro';er.contentEditable='false';er.textContent='Imagem não carregou · tocar para tentar de novo';er.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();wrap.classList.remove('erro');wrap.classList.add('carregando');pinta(atual,true)});wrap.appendChild(er);
+      img.addEventListener('load',()=>wrap.classList.remove('carregando','erro'));
+      img.addEventListener('error',()=>{if(img.getAttribute('src')){wrap.classList.remove('carregando');wrap.classList.add('erro')}});
+      const pinta=(n,again)=>{
         const nome=ntNomeImg(n.attrs.src);
         wrap.dataset.img=nome;
-        img.src=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';
+        const srcN=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';
+        if(again||img.getAttribute('src')!==srcN){wrap.classList.remove('erro');img.removeAttribute('src');img.src=srcN;if(!img.complete||!srcN)wrap.classList.add('carregando')}
         wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';
         img.style.width=n.attrs.largura?'100%':'';
         const env=!!(nome&&NT_IMG_ENVIANDO.has(nome));
@@ -790,7 +850,7 @@ function ntImagem(){
         if(env&&!ph){const el=document.createElement('span');el.className='nt-img-ph';el.innerHTML='<span class="nt-giro"></span>Salvando…';wrap.appendChild(el)}
         else if(!env&&ph)ph.remove();
       };
-      pinta(node);let atual=node,limpaArrasto=null;
+      let atual=node,limpaArrasto=null;pinta(node);
       for(const c of ['nw','ne','sw','se']){
         const h=document.createElement('span');h.className='nt-img-h';h.dataset.c=c;h.contentEditable='false';
         h.addEventListener('pointerdown',e=>{
@@ -1296,13 +1356,14 @@ function ntEditor(c,blocos,aoMudar){
       },
       handlePaste:(v,e)=>{
         const cd=e.clipboardData;if(!cd)return false;
+        ntImgSelSubstitui(v);   // 1.86.0: imagem selecionada + colar = a imagem e substituida (como em qualquer editor)
         if(/data-nt-src="\.\/img\//.test(cd.getData('text/html')||''))return false;   // 1.56: cópia das próprias Notas (com imagens): o HTML recria os blocos de imagem
         const texto=cd.getData('text/plain'),arq=[...(cd.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type))?.getAsFile()||[...(cd.files||[])].find(f=>/^image\//.test(f.type));
         if(arq&&texto&&texto.trim()){e.preventDefault();v.pasteText(texto);return true}   // Excel/Word trazem imagem + texto: cola o texto
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
-      handleKeyDown:(v,e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
-      handleDOMEvents:{click:(v,e)=>{const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(b.p)}return true},   // 1.79.1: link para página abre como página normal (com Voltar/Avançar); Ctrl/Shift/meio = nova aba
+      handleKeyDown:(v,e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&ntImgSelSubstitui(v)){e.preventDefault();return true}if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
+      handleDOMEvents:{click:(v,e)=>{ntImgToque(c,e);if(ntTglToque(e))return true;const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(b.p)}return true},   // 1.79.1: link para página abre como página normal (com Voltar/Avançar); Ctrl/Shift/meio = nova aba
         copy:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false)},cut:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true)},dragstart:()=>{ntLazySel(c);return false},
         dblclick:(v,e)=>{   // 1.80: duplo clique na imagem abre o visualizador com todas as imagens da página e legenda do toggle
           const img=e.target.closest?.('img.nt-img');if(!img||typeof zoom!=='function')return false;
@@ -1422,7 +1483,7 @@ async function ntMonta(){
   const slot=document.getElementById('nt_barra');if(slot&&NT.barra)slot.replaceChildren(NT.barra);
   if(NT.focoTitulo){NT.focoTitulo=false;document.getElementById('nt_titulo')?.focus()}
   else if(NT.eraFoco){NT.eraFoco=false;NT.ed.commands.focus(null,{scrollIntoView:false})}
-  ntDrenaImgsPendentes();
+  ntDrenaImgsPendentes();ntPreImgs(NT);ntPreVizinhas();
 }
 // Botão + e Alt+A: novo toggle no topo da página (ou da página aberta no painel), já com o cursor no título.
 function ntAbre(){
@@ -1544,7 +1605,7 @@ function vNotas(){
   NT.eraFoco=!!NT.ed&&!!NT.el&&NT.el.contains(document.activeElement);   // a aba é redesenhada: devolve o foco ao editor
   setTimeout(ntMonta,0);
   const lat=ntLateralAberta(),trilha=ntTrilhaHtml(),navHtml=ntNavLatHtml(),latTrilha=(trilha||navHtml)?`<div class="nt-lat-trilha">${trilha}${navHtml}</div>`:'';
-  return `<div class="nt${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><button type="button" class="b s nt-busca-bt" aria-label="Buscar" title="Buscar" onclick="bgAbre()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<textarea id="nt_titulo" class="nt-pagina-titulo" rows="1" aria-label="Título da página" placeholder="Sem título" maxlength="200" oninput="ntTituloAuto(this);ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}">${esc(NT.paginaDados?.titulo||'')}</textarea>${ntApareceBtnHtml()}</div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
+  return `<div class="nt${NT.fmt?' nt-fmt-on':''}${NT.prel?' prel':''}${NT.laudos?' laudos':''}${ntPaginaLarga()?' larga':''}${ntPaginaAtlas()?' atlas':''}"><div class="nt-topo"><button type="button" class="b s nt-lat-bt" id="nt_lat_bt" onclick="ntLateralAlterna()" title="Passe o mouse para ver a lista de páginas; clique para fixar ou soltar" aria-label="Páginas" aria-expanded="${lat}">☰</button><button type="button" class="nt-inicio${NT.pagina==='notas'?' on':''}" id="nt_inicio" onclick="ntPainelAbre('notas')" aria-pressed="${NT.pagina==='notas'}">Notas</button><button type="button" class="b s nt-aa-bt" id="nt_aa_bt" aria-label="Formatação" title="Mostrar/esconder a barra de formatação" aria-pressed="${!!NT.fmt}" onclick="ntFmtAlterna()">Aa</button><button type="button" class="b s nt-busca-bt" aria-label="Buscar" title="Buscar" onclick="bgAbre()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button><div class="nt-barra-slot" id="nt_barra"></div><button type="button" class="b s nt-pg-opcoes" aria-label="Opções da página" onclick="ntPaginaMenu(NT.pagina,event.clientX,event.clientY)">⋯</button><button type="button" class="b s nt-aba-bt" id="nt_aba_bt" onclick="ntAbaAbre(NT.laudos?NT_LAUDOS:NT.prel?NT_PREL:NT.pagina||'notas')" title="Abrir as Notas em outra aba do navegador" aria-label="Abrir as Notas em nova aba">↗</button></div>${SM.erro?'<p class="sm-err">Alterações salvas neste aparelho; sincronização pendente.</p>':''}<div class="nt-corpo${lat?'':' lat-off'}" style="--nt-lat-w:${ntLatW()}px"><aside class="nt-lat" id="nt_lat" aria-label="Páginas">${ntLateralHtml()}</aside><div class="nt-lat-rz" id="nt_lat_rz" role="separator" aria-orientation="vertical" aria-label="Largura da barra de páginas" title="Arraste para mudar a largura (duplo clique volta ao padrão)"></div><div class="nt-lat-fundo" onclick="ntLateralAlterna()"></div><div class="nt-conteudo">${NT.laudos?`<div id="nt_raiz" class="nt-laudos-raiz"><div class="card"><p class="mut">Carregando Banco de Laudos…</p></div></div>`:NT.prel?`<div id="nt_raiz" class="nt-prel-raiz">${vPreliminares()}</div>`:`<div class="nt-titulo-wrap">${latTrilha}<textarea id="nt_titulo" class="nt-pagina-titulo" rows="1" aria-label="Título da página" placeholder="Sem título" maxlength="200" oninput="ntTituloAuto(this);ntTituloSalva()" onkeydown="if(event.key==='Enter'){event.preventDefault();NT.ed?.commands.focus()}">${esc(NT.paginaDados?.titulo||'')}</textarea>${ntApareceBtnHtml()}</div><div id="nt_raiz"></div>${ntResumoBtn()}`}</div></div></div>`;
 }
 
 // ===== Páginas (1.41): bloco-link, dados, painel flutuante, barra lateral =====
@@ -1806,7 +1867,7 @@ async function ntPainelAbre(id,bloco,op={}){
   if(NT.pagina&&NT.paginaDados&&NT.ed)ntMemGuarda(NT.pagina,NT.paginaDados);
   if(sai&&!op.restaura&&!op.semPilha){
     NTN.pilha.push(sai);NTN.fut.length=0;NTN.seq++;
-    try{if(history.state?.ntPeek)history.replaceState({ntSeq:NTN.seq},'',ntAbaUrl(id));else history.pushState({ntSeq:NTN.seq},'',ntAbaUrl(id))}catch(e){}
+    try{if(history.state?.ntPeek||history.state?.ntLat){NT.latHist=false;history.replaceState({ntSeq:NTN.seq},'',ntAbaUrl(id))}else history.pushState({ntSeq:NTN.seq},'',ntAbaUrl(id))}catch(e){}
   }
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
   const jaNotas=typeof tela!=='undefined'&&tela==='notas'&&!NT.prel&&!NT.laudos&&!!document.querySelector('.nt-conteudo #nt_titulo');
@@ -1902,13 +1963,26 @@ function ntLateralAberta(){if(ntMovel())return !!NT.latMov;try{return localStora
 // Largura (por aparelho, 180 a 480 px; duplo clique na margem volta a 230) e abertura temporária ao passar o mouse sobre o ☰ (só mouse, só no PC).
 const ntLatClamp=w=>Math.max(180,Math.min(480,Math.round(w)||230));
 const ntLatW=()=>{try{return ntLatClamp(+localStorage.getItem(NT_LATW)||230)}catch(e){return 230}};
+function ntFmtAlterna(){NT.fmt=!NT.fmt;document.querySelector('.nt')?.classList.toggle('nt-fmt-on',NT.fmt);document.getElementById('nt_aa_bt')?.setAttribute('aria-pressed',String(!!NT.fmt))}   // 1.86.0: celular — "Aa" mostra/esconde a fileira de formatação (no lugar da barra acima do teclado)
 function ntLateralAlterna(){
   const corpo=document.querySelector('.nt-corpo');if(!corpo)return;
   corpo.classList.remove('lat-hover');   // clicar no botão fixa (ou solta) a barra
   const off=corpo.classList.toggle('lat-off');
   if(ntMovel())NT.latMov=!off;else try{localStorage.setItem(NT_LAT,off?'0':'1')}catch(e){}
   document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded',String(!off));
+  // 1.86.0: celular — o painel de paginas ganha uma entrada no history: o Voltar/gesto do sistema fecha o painel (sem sair das Notas)
+  if(ntMovel()&&typeof history!=='undefined'){
+    if(!off&&!NT.latHist){try{history.pushState({ntLat:true,ntSeq:NTN.seq},'',location.href);NT.latHist=true}catch(e){}}
+    else if(off&&NT.latHist){NT.latHist=false;if(history.state?.ntLat){NT.latVoltou=true;try{history.back()}catch(e){NT.latVoltou=false}}}
+  }
 }
+window.addEventListener('popstate',()=>{
+  if(NT.latVoltou){NT.latVoltou=false;NT.latHist=false;return}
+  if(NT.latHist&&!history.state?.ntLat){
+    NT.latHist=false;NT.latMov=false;
+    const corpo=document.querySelector('.nt-corpo');corpo?.classList.add('lat-off');document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded','false');
+  }
+});
 // Ao cruzar o breakpoint, aplique a preferência do modo de destino. Uma
 // lateral de desktop aberta não pode cobrir o botão de abertura no celular.
 if(typeof matchMedia==='function')matchMedia('(max-width:700px)').addEventListener?.('change',()=>{
@@ -2007,7 +2081,7 @@ function ntLateralHtml(){
   const pastas=[...ntPastas()].filter(f=>{const t=todas.filter(x=>ntPastaDa(x)===f.id);return !(t.length&&t.every(x=>x.oculta))}).sort(ntPgOrdem).map(p=>`<section class="nt-pt" data-pasta="${esc(p.id)}"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${!fechadas.includes(p.id)}" onclick="ntPastaAlterna('${esc(p.id)}')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(p.titulo)}</span><span class="nt-pt-n">${(n=>n===1?'1 página':n+' páginas')(todas.filter(x=>!x.oculta&&ntPastaDa(x)===p.id).length)}</span></button><button type="button" class="nt-pt-ic" title="Renomear pasta" aria-label="Renomear pasta" onclick="ntPastaForm('${esc(p.id)}','renomear')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.4 1.4 0 0 1 2 2L5.6 12l-2.8.8.8-2.8 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="nt-pt-ic nt-pt-del" title="Excluir pasta" aria-label="Excluir pasta" onclick="ntPastaForm('${esc(p.id)}','excluir')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 4.2h10.4M6 4.2V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.2m-5.8 0 .6 8.3a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.6-8.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${form(p.id)}<div class="nt-pg-lista" data-sec="pg" data-pasta="${esc(p.id)}"${fechadas.includes(p.id)?' hidden':''}>${itensDe(res.filter(x=>ntPastaDa(x)===p.id),p===pastaLaudos,p.id)||'<p class="mut nt-pg-vazio">Pasta vazia</p>'}</div></section>`).join('');
   const ant=(()=>{try{return localStorage.getItem('bcbr_pagina_anterior')}catch(e){return null}})(),pa=ant&&ant!==NT.pagina&&ant!=='notas'?todas.find(p=>p.id===ant):null;
   const cont=pa?`<a class="nt-continua" href="${esc(ntAbaUrl(pa.id))}" onclick="return ntPgClique(event,'${esc(pa.id)}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span><small>Continuar estudando</small><b>${esc(pa.titulo||'Sem título')}</b></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`:'';
-  return `${cont}<div class="nt-lat-acoes"><button type="button" onclick="ntAbre()" title="Nova nota">+ Nota</button><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">Pasta</button><button type="button" class="nt-pg-novo" onclick="ntQuickSwitcher()" title="Ir para página (Alt+K)">Ir para…</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div>${form('')}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${itensDe(res.filter(p=>!ntPastaDa(p)),!pastaLaudos,'')}</div><div class="nt-pastas">${pastas}</div>`;
+  return `<div class="nt-lat-topo"><b>Páginas</b><button type="button" class="nt-lat-x" onclick="ntLateralAlterna()" aria-label="Fechar lista de páginas" title="Fechar">✕</button></div>${cont}<div class="nt-lat-acoes"><button type="button" onclick="ntAbre()" title="Nova nota">+ Nota</button><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">Pasta</button><button type="button" class="nt-pg-novo" onclick="ntQuickSwitcher()" title="Ir para página (Alt+K)">Ir para…</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div>${form('')}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${itensDe(res.filter(p=>!ntPastaDa(p)),!pastaLaudos,'')}</div><div class="nt-pastas">${pastas}</div>`;
 }
 function ntLateralPinta(){
   if(NTD)return;const el=document.getElementById('nt_lat');if(!el)return;
@@ -2140,4 +2214,17 @@ typeof window!=='undefined'&&typeof matchMedia==='function'&&typeof document!=='
   document.addEventListener('focusout',()=>{clearTimeout(t);t=setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('.nt-barra'))return;marca();kb()},250)});
   if(vv){vv.addEventListener('resize',kb);vv.addEventListener('scroll',kb)}
   mq.addEventListener?.('change',()=>{marca();kb()});
+})();
+
+// 1.86.0: troca de pagina nas Notas com fade curto (150 ms); respeita prefers-reduced-motion
+(function(){
+  if(typeof ntPainelAbre!=='function'||typeof matchMedia!=='function')return;
+  const orig=ntPainelAbre;let tm=0;
+  ntPainelAbre=function(id){
+    try{
+      const c=document.querySelector('.nt-conteudo');
+      if(c&&id&&id!==NT.pagina&&!matchMedia('(prefers-reduced-motion: reduce)').matches){c.classList.remove('nt-troca');void c.offsetWidth;c.classList.add('nt-troca');clearTimeout(tm);tm=setTimeout(()=>document.querySelector('.nt-conteudo')?.classList.remove('nt-troca'),220)}
+    }catch(e){}
+    return orig.apply(this,arguments);
+  };
 })();

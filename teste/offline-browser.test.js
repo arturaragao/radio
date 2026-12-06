@@ -41,7 +41,7 @@ test('Offline 1.42: app abre do aparelho sem internet, enfileira e envia ao volt
   await reset(par('Nota escrita sem internet','offn'),par('','b-fim'));await ev("ntSalvaDoc()");
   await ev("(()=>{const l={q:'q0',t:Date.now(),ok:true,conf:'certeza',ms:1500,e:'A',modo:'treino'};all.push(l);log.push(l);aplicaSrs(l);persist(wkKey(l.t))})()");
   await ev("smPuxar().catch(()=>0)");await ev("flush().catch(()=>0)");await espera(2500);
-  const badge=await ev("document.getElementById('bcbr_off')?.textContent");
+  const badge=await ev("ofTexto()");assert.equal(await ev("!document.getElementById('bcbr_off')"),true,'1.86: sem aviso no canto');
   console.log('  indicador:',badge);
   assert.match(badge,/^offline · [1-9]\d* pendentes?$/,'indicador discreto offline · N pendentes');
   assert.equal(await ev("SM.sujo"),true);assert.equal(await ev("ntTemPendentes()"),true);

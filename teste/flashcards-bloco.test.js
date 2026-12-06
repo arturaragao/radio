@@ -741,12 +741,12 @@ test('1.75.2 barra superior de flashcards fica em uma fileira só (.fcbar)',()=>
   ]}});
   ctx.fcRetoma('b1');
   const html=ctx.vFcStudy();
-  assert.match(html,/^<div class="fcbar"><div class="fcbar-esq"><button[^>]*>Sair \(Esc\)<\/button><div class="qblocos">[\s\S]*?<\/div><\/div><button[^>]*>Encerrar bloco<\/button><\/div>/);
+  assert.match(html,/^<div class="fcbar"><div class="fcbar-esq"><button[^>]*>Sair<span class="fc-atalho"> \(Esc\)<\/span><\/button><div class="qblocos">[\s\S]*?<\/div><\/div><button[^>]*>Encerrar bloco<\/button><\/div>/);
   assert.doesNotMatch(html,/<div class="fcbar">[\s\S]*<span class="pill">/);
   // Com apenas 1 bloco aberto, mostra o título em .pill na mesma fileira
   ctx.ev("cfg.fcBlocos=[cfg.fcBlocos[0]]");
   const html1=ctx.vFcStudy();
-  assert.match(html1,/^<div class="fcbar"><div class="fcbar-esq"><button[^>]*>Sair \(Esc\)<\/button><span class="pill">Bloco 1<\/span><\/div><button[^>]*>Encerrar bloco<\/button><\/div>/);
+  assert.match(html1,/^<div class="fcbar"><div class="fcbar-esq"><button[^>]*>Sair<span class="fc-atalho"> \(Esc\)<\/span><\/button><span class="pill">Bloco 1<\/span><\/div><button[^>]*>Encerrar bloco<\/button><\/div>/);
 });
 
 test('Hoje: incidência CBR com Q preenchido preserva proporção real sem achatamento +100',()=>{

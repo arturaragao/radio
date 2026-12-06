@@ -172,4 +172,29 @@ function cfgPainelPinta(){
 function cfgPainelFecha(){document.getElementById('cfg_painel')?.remove();document.getElementById('cfg_btn')?.classList.remove('on')}
 function cfgPainelAlterna(){cfgPainelAberto()?cfgPainelFecha():cfgPainelAbre()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cfgPainelAberto()){e.preventDefault();cfgPainelFecha()}});
+// 1.86.0: celular — com o teclado aberto (campo de texto focado ou visualViewport bem menor) a barra inferior de abas some (nao sobe acima do teclado)
+(function(){
+  if(typeof matchMedia!=='function'||typeof document==='undefined')return;
+  const mq=matchMedia('(max-width:600px)'),vv=window.visualViewport;
+  const txt=el=>!!(el&&el.matches&&el.matches('textarea,select,[contenteditable="true"],[contenteditable=""],input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file]):not([type=color])'));
+  const f=()=>{const kb=!!vv&&innerHeight-vv.height-vv.offsetTop>120;document.body.classList.toggle('kb-aberto',mq.matches&&(txt(document.activeElement)||kb))};
+  let t=0;document.addEventListener('focusin',()=>{clearTimeout(t);f()});document.addEventListener('focusout',()=>{clearTimeout(t);t=setTimeout(f,200)});
+  vv?.addEventListener('resize',f);mq.addEventListener?.('change',f);
+})();
+// 1.86.0: visualizador de imagem — deslizar para cima/baixo com a imagem sem zoom fecha (alem do botao Fechar e do toque no fundo)
+(function(){
+  const st=document.getElementById('zst');if(!st)return;let x0=0,y0=0,ok=false;
+  st.addEventListener('pointerdown',e=>{ok=zp.size===0&&!e.target.closest('.znav,#zcap');x0=e.clientX;y0=e.clientY},true);
+  st.addEventListener('pointerup',e=>{const dy=e.clientY-y0;if(ok&&zs<=1.05&&Math.abs(dy)>110&&Math.abs(dy)>Math.abs(e.clientX-x0)*1.5)zClose();ok=false});
+})();
+// 1.86.0: transicao curta (fade + deslize ~180 ms) ao trocar de aba; respeita prefers-reduced-motion e nao repete a cada re-render
+(function(){
+  if(typeof go!=='function'||typeof matchMedia!=='function')return;
+  const orig=go;let tm=0;
+  go=function(){
+    const r=orig.apply(this,arguments),a=document.getElementById('app');
+    if(a&&!matchMedia('(prefers-reduced-motion: reduce)').matches){a.classList.remove('tr-in');void a.offsetWidth;a.classList.add('tr-in');clearTimeout(tm);tm=setTimeout(()=>a.classList.remove('tr-in'),260)}
+    return r;
+  };
+})();
 render();

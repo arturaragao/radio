@@ -21,12 +21,8 @@ function ofTexto(){
   const off=navigator.onLine===false||!!window.BCBR?.semRede,n=ofPendentes(),p=n===1?'pendente':'pendentes';
   return off?`offline · ${n} ${p}`:n?`sincronizando · ${n} ${p}`:'';
 }
-function ofPinta(){
-  const t=ofTexto();let el=document.getElementById('bcbr_off');
-  if(!t){el?.remove();return}
-  if(!el){el=document.createElement('div');el.id='bcbr_off';el.className='bcbr-off';el.setAttribute('role','status');document.body.appendChild(el)}
-  if(el.textContent!==t)el.textContent=t;
-}
+// 1.86.0: sem aviso no canto inferior; so o pontinho do topo (#sync) mostra o estado. ofTexto() segue como dado (teste/diagnostico).
+function ofPinta(){document.getElementById('bcbr_off')?.remove()}
 function ofPintaBtn(){
   const b=document.getElementById('of_btn');if(!b)return;
   const on=ofAtivo(),est=OF.baixando?'baixando':on?'baixado':'off';

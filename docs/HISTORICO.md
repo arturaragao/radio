@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.88.0 — 06/12/2026
+
+- Radio 1.88.0: lupa à direita e barra das Notas compacta (Aa só no celular), sync só com a bolinha, Flashcards com a árvore da Estudar e seleção da grande área, painel do celular abre a página tocada, Mostrar resposta no fim do cartão, fila reenvia sozinha sem faixa de pendência, toggle alinhado no celular
+
 ### 1.87.0 — 05/12/2026
 
 - Radio 1.87.0: toggle alinhado, topo com folga, sem Continuar estudando, botoes das Notas numa fileira, painel fecha ao abrir pagina, barra de abas fixa (so some com teclado aberto) sem cobrir conteudo, Frente abaixo das notas, Flashcards com arvore Area > Tema > Subtema

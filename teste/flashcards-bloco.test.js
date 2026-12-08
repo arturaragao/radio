@@ -842,3 +842,17 @@ test('lote com card fundido já feito vai para Lotes concluídos e não trava em
   assert.doesNotMatch(html,/Estudar bloco/);
   assert.match(html,/Lotes concluídos \(1\)/);
 });
+
+test('1.91 seção com título do próprio card e fonte da imagem pelo nome do arquivo',()=>{
+  const ctx=criaCtx({cards:[]});
+  const v=ctx.fcFormataCard('<b>Roubo da subclávia</b>.<br>• <b>Na imagem da frente:</b> vertebral invertida.<br>• <b>Anatomia e lateralidade:</b><br>• <b>Lado mais comum:</b> esquerdo.<br>• <b>Carótida comum:</b> anterógrada.');
+  assert.match(v,/<div class="fc-sec-t">Anatomia e lateralidade<\/div><ul><li><b>Lado mais comum:<\/b> esquerdo\.<\/li>/);
+  assert.doesNotMatch(v,/Diferenciais cobrados/);
+  const d=ctx.fcFormataCard('<b>X</b>.<br>• <b>Diferenciais cobrados:</b><br>• <b>Y</b>: z.');
+  assert.match(d,/<div class="fc-sec-t">Diferenciais cobrados<\/div>/);
+  assert.equal(ctx.fcFonteImg('gh:pr_69cbfa976fedf0a4402a8f5b_1.jpg'),'questão do banco (PersonalRad) · pr_69cbfa976fedf0a4402a8f5b_1.jpg');
+  assert.match(ctx.fcFonteImg('gh:3ea91fa8-45d8-8101-85b9-fd1fa64191e9.jpg'),/cópia do Notion/);
+  assert.match(ctx.fcFonteImg('gh:statdx_x.jpg'),/^StatDx/);
+  assert.match(ctx.fcFonteImg('gh:rp_244462_1.jpg'),/^Radiopaedia/);
+  assert.match(ctx.fcFonteImg('gh:esquema_doppler.svg'),/esquema desenhado/);
+});

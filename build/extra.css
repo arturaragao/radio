@@ -302,7 +302,7 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
 .fcnavbar .fcnav-bt:disabled{opacity:.35;cursor:default}
 .fcbar .fc-enc{padding:3px 9px;font-size:.74rem;opacity:.75;min-height:0}
 .fcbar .qblocos select{flex:1 1 auto;max-width:none}
-.fc-frente-row{justify-content:center;margin:0 0 8px}
+.fc-frente-row{justify-content:center;margin:8px 0 0}
 .fc-frente{min-height:40px;min-width:120px;padding:8px 18px;border-radius:99px;font-size:.9rem;font-weight:700}
 @media(hover:none),(max-width:600px){.fc-atalho,.fc-dicas,.fcg kbd,.fcard ~ .row kbd,.fcwrap~.row kbd{display:none}}
 /* 1.86.0: transicao entre abas e acabamento */
@@ -357,3 +357,6 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
   .fcbar .fc-enc{padding:0 9px}
 }
 .fc-caps{margin-top:6px}.fc-caps .fc-leg{margin-top:0}.fc-caps .fc-sec{margin-top:8px}
+
+/* 1.91: fonte de cada imagem, discreta, abaixo das imagens */
+.fc-fonte{display:flex;flex-direction:column;gap:2px;margin:4px 0 2px;font-size:.7rem;color:var(--mut);word-break:break-all;text-align:center}

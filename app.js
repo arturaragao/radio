@@ -1,4 +1,4 @@
-// Banco CBR app 1.90.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.91.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -9137,7 +9137,7 @@ function fcHojePrioridade(c,errMapa){
   const err=(errMapa&&errMapa.get(k))??0.35;
   const bonus=fcDiscursivaBonus(m.chave);
   const avPen=(typeof fcAv!=='undefined'&&fcAv[c.id]?.voto===-1)?0.05:1;
-  const compBonus=(fcTemImagem(c)&&/Diferenciais cobrados/i.test(String(c.v||'')))?1.15:1;
+  const compBonus=(fcTemImagem(c)&&/Diferenciais cobrados|Imagem comparativa/i.test(String(c.v||'')))?1.15:1;
   return base*(0.5+1.5*err)*bonus*avPen*compBonus;
 }
 function fcHojeBlocosDia(h=fcHojeData()){
@@ -9294,9 +9294,19 @@ function fcImgRef(u){
   try{if(/%[0-9a-fA-F]{2}/.test(u))u=decodeURIComponent(u)}catch(e){}
   return u?'gh:'+u:'';
 }
+// 1.91: título de seção livre = item que é só "<b>Título:</b>" (sem texto depois)
+const FC_SEC_TIT=/^\s*<b>\s*([^<]{2,60}?)\s*:?\s*<\/b>\s*:?\s*()$/;
+// 1.91: de onde veio cada imagem (pelo nome do arquivo), para saber o que arrumar e onde
+function fcFonteImg(ref){
+  const r=String(ref||''),f=r.replace(/^gh:/,'').split('/').pop();
+  if(/^(u:|data:)/.test(r))return 'adicionada por você';
+  if(/^https?:/.test(r))return 'link externo';
+  const fonte=/^pr_/.test(f)?'questão do banco (PersonalRad)':/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(f)?'questão do banco (cópia do Notion)':/^statdx/i.test(f)?'StatDx':/^(rp_|radiopaedia)/i.test(f)?'Radiopaedia':/^po-/.test(f)?'Pathology Outlines':/^nota-aula-|^pf-/.test(f)?'aula (slides/PDF)':/^nota-/.test(f)?'Notas do app':/\.svg$/i.test(f)||/^esquema/i.test(f)?'esquema desenhado pela IA':'outra fonte';
+  return fonte+' · '+f;
+}
 function fcImgsHtml(arr){
   const list=(arr||[]).map(fcImgRef).filter(u=>u&&imgSrc(u));if(!list.length)return '';
-  return `<div class="fc-imgs">${list.map(ref=>`<img class="fc-img" src="${esc(imgSrc(ref))}" data-u="${esc(ref)}" onclick="zoom('${esc(ref.replace(/'/g,"\\'"))}')" loading="lazy" alt="Imagem do flashcard" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))this.hidden=true">`).join('')}</div>`;
+  return `<div class="fc-imgs">${list.map(ref=>`<img class="fc-img" src="${esc(imgSrc(ref))}" data-u="${esc(ref)}" onclick="zoom('${esc(ref.replace(/'/g,"\\'"))}')" loading="lazy" alt="Imagem do flashcard" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))this.hidden=true">`).join('')}</div><div class="fc-fonte">${list.map(ref=>`<span>Fonte: ${esc(fcFonteImg(ref))}</span>`).join('')}</div>`;
 }
 function fcAvSalvaReg(c,voto,motivo=''){
   const now=Math.max(Date.now(),(fcAv[c.id]?.u||0)+1),reg={id:c.id,tema:c.tg||'',frente:fcTxt(c.f),verso:fcTxt(c.v||''),voto,motivo:String(motivo||'').trim(),data:new Date(now).toISOString(),u:now};
@@ -9620,19 +9630,20 @@ function fcFormataCard(html){
     ||pegaPeg(/(?:<br>\s*|\s)*(Pegadinha\s*:)([\s\S]*)$/i);
   // itens "— X"/"- X" (depois de <br>) viram itens de lista; **x** vira <b>x</b>
   const sepDash=x=>String(x).split(/(?:\s*<br>\s*)+(?=[—–-]\s)/i).map(p=>p.replace(/^(?:\s*<br>\s*)+/i,'').replace(/^[—–-]\s+/,'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').trim()).filter(Boolean);
-  const montaSecoes=(cab,itens)=>{
-    const temSecao=itens.some(x=>/^\s*(?:<b>)?\s*(?:Na imagem(?: da frente)?|Diferenciais cobrados|Na discursiva|Imagem comparativa|Imagem ilustrativa|No esquema)\b/i.test(x));
+  const montaSecoes=(cab,itens)=>{   // 1.91: a seção de lista usa o título do próprio card ("• <b>Pontos-chave:</b>" sozinho), não só "Diferenciais cobrados"
+
+    const temSecao=itens.some(x=>/^\s*(?:<b>)?\s*(?:Na imagem(?: da frente)?|Diferenciais cobrados|Na discursiva|Imagem comparativa|Imagem ilustrativa|No esquema)\b/i.test(x)||FC_SEC_TIT.test(x));
     if(!temSecao)return (cab?`<div class="fc-dx">${cab}</div>`:'')+`<ul>${itens.map(x=>`<li>${x}</li>`).join('')}</ul>`;
-    let out=cab?`<div class="fc-dx">${cab}</div>`:'',emDif=false,difs=[],comuns=[];
+    let out=cab?`<div class="fc-dx">${cab}</div>`:'',emDif=false,difT='',difs=[],comuns=[];
     const fechaComuns=()=>{if(comuns.length){out+=`<ul>${comuns.map(x=>`<li>${x}</li>`).join('')}</ul>`;comuns=[]}};
-    const fechaDifs=()=>{if(emDif){out+=`<div class="fc-sec fc-sec-dif"><div class="fc-sec-t">Diferenciais cobrados</div>${difs.length?`<ul>${difs.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`;emDif=false;difs=[]}};
+    const fechaDifs=()=>{if(emDif){out+=`<div class="fc-sec fc-sec-dif"><div class="fc-sec-t">${difT||'Diferenciais cobrados'}</div>${difs.length?`<ul>${difs.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`;emDif=false;difs=[]}};
     for(const it of itens){
       let m;
       if((m=it.match(/^\s*<b>\s*(Na imagem(?: da frente)?)\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-img fc-sec-fi"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
-      }else if((m=it.match(/^\s*<b>\s*Diferenciais cobrados\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
-        fechaDifs();fechaComuns();emDif=true;difs.push(...sepDash(m[1]));
+      }else if((m=it.match(/^\s*<b>\s*(Diferenciais cobrados[^<:]*?)\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))||(m=it.match(FC_SEC_TIT))){
+        fechaDifs();fechaComuns();emDif=true;difT=m[1].trim();difs.push(...sepDash(m[2]||''));
       }else if((m=it.match(/^\s*<b>\s*Na discursiva\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-disc"><div class="fc-sec-t">Na discursiva</div><div>${m[1].trim()}</div></div>`;

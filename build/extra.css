@@ -297,7 +297,7 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
   header nav button[data-k="notas"]::before,#nav_mais button[data-k="notas"]::before{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z'/%3E%3Cpath d='M14 3v5h5M9 13h7M9 17h5'/%3E%3C/svg%3E")}
 }
 /* 1.86.0: flashcards no celular — cartao em largura total, navegacao sutil abaixo, dicas de teclado ocultas em toque, botoes discretos */
-.fcnavbar{display:flex;align-items:center;justify-content:center;gap:14px;margin:-2px 0 10px;font-size:.82rem;color:var(--mut)}
+.fcnavbar{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0 10px;font-size:.82rem;color:var(--mut)}
 .fcnavbar .fcnav-bt{flex:none;width:36px;height:30px;padding:0!important;border-radius:99px;border:1px solid var(--bd);background:transparent;color:var(--mut);font-size:1.1rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .fcnavbar .fcnav-bt:disabled{opacity:.35;cursor:default}
 .fcbar .fc-enc{padding:3px 9px;font-size:.74rem;opacity:.75;min-height:0}
@@ -332,9 +332,27 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
   html{scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom,0px) + 12px)}
   body.ed-foco .nt-barra-slot{bottom:calc(var(--kb,0px) + var(--navh,0px) + 8px)}
   /* flashcard em revisao: notas (botoes de nota) sempre visiveis acima da barra; Mostrar resposta fica parado no fim do cartao (1.88.0) */
-  .fc-acao.fc-grade{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px) + 6px);z-index:3;padding:6px 0 4px;background:linear-gradient(to top,var(--bg) 80%,transparent)}
+  /* 1.90.0: nada fixo no celular alem da barra de abas: notas rolam com a pagina, topo tambem */
+  .fc-acao.fc-grade{position:static;padding:6px 0 4px;background:none}
 }
 
 /* 1.88.0: selecao da grande area (circulo sutil depois da contagem), estado parcial, sync so bolinha */
 .trw.ar .ck{border-color:rgba(255,255,255,.75);opacity:.75}.trw.ar .ck.on{background:#fff;border-color:#fff;opacity:1}.trw.ar .ck.on::after{border-color:var(--pri)}.trw.ar .ct+.ck{margin-left:2px}
 .ck.part{border-color:var(--pri);opacity:1}.ck.part::after{content:"";position:absolute;left:2px;right:2px;top:50%;height:0;border-top:1.5px solid var(--pri)}.trw.ar .ck.part{border-color:#fff}.trw.ar .ck.part::after{border-top-color:#fff}
+
+/* 1.90.0: celular (<=600px) — topo rola com a pagina; celula de progresso do bloco numa fileira so (texto + numeros, o resto se ve arrastando); barra do bloco mais fina. Computador (>600px) nao muda. */
+.qn-txt{display:none}
+@media(max-width:600px){
+  body header{position:static}
+  .timer{top:calc(8px + env(safe-area-inset-top,0px))}
+  body .nt{--nt-top:env(safe-area-inset-top,0px)!important}
+  body:is(.emfc,.emquiz:not(.lay-original)) .qlay>.qnav{padding:3px 8px;border-radius:10px;gap:0;flex-wrap:nowrap}
+  body:is(.emfc,.emquiz:not(.lay-original)) .qnav>.row{display:none}
+  body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qgrid{flex:1 1 0;min-width:0;position:relative;padding:0;gap:4px;max-height:28px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;align-content:flex-start}
+  body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qgrid::-webkit-scrollbar{display:none}
+  body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qn-txt{display:flex;align-items:center;flex:0 0 auto;height:28px;padding-right:8px;font-size:.8rem;font-weight:700;white-space:nowrap}
+  body:is(.emfc,.emquiz:not(.lay-original)) .qnav .qn{height:28px;scroll-snap-align:start}
+  .fcbar{margin-bottom:6px}
+  .fcbar .b,.fcbar .qblocos select{min-height:0;height:36px;padding-top:0;padding-bottom:0}
+  .fcbar .fc-enc{padding:0 9px}
+}

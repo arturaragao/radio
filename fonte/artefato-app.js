@@ -843,7 +843,7 @@ function blocoPainel({i,ids,resp,feitas,ok,er,sim=false,itemLabel,sub,fn,extra='
   const stats=rowStats||(sim?'':`<span style="color:var(--ok)">✓ ${ok}</span> &nbsp; <span style="color:var(--bad)">✗ ${er}</span>${feitas?` &nbsp; <b style="color:var(--tx)">${pct(ok,feitas)}%</b>`:''}`);
   return `<aside class="qnav"><div class="row" style="justify-content:space-between"><b>${i+1} de ${n}</b>${stats?`<span class="mut">${stats}</span>`:''}</div>
   <div class="mut" style="margin:2px 0 8px">${sub}</div>${barra(pct(feitas,n))}
-  <div class="qgrid">${ids.map((id,k)=>{const r=resp[id];return `<button type="button" class="qn ${k===i?'cur':''}" aria-label="${itemLabel} ${k+1}" onclick="${fn}(${k})">${k+1}${r?`<i class="${sim?'n':r.ok?'ok':'bad'}"></i>`:''}</button>`}).join('')}</div>
+  <span class="qn-txt">${i+1}/${n} · <span style="color:var(--ok)">✓${ok}</span> <span style="color:var(--bad)">✗${er}</span></span><div class="qgrid">${ids.map((id,k)=>{const r=resp[id];return `<button type="button" class="qn ${k===i?'cur':''}" aria-label="${itemLabel} ${k+1}" onclick="${fn}(${k})">${k+1}${r?`<i class="${sim?'n':r.ok?'ok':'bad'}"></i>`:''}</button>`}).join('')}</div>
 ${extra}${rodape?`
   <p class="mut" style="font-size:.76rem;margin:10px 0 0">${rodape}</p>`:''}</aside>`;
 }

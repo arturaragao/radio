@@ -737,12 +737,25 @@ async function ntInsereImagem(arquivo,pos,c=NT){
     toast('Imagem salva neste aparelho; será enviada assim que conectar.');
   }
 }
+// 1.90.0: várias imagens em sequência no ponto do cursor (mesmo caminho de compressão/envio de uma só); erro numa não cancela as outras
+async function ntInsereImagens(arquivos,pos,c=NT){
+  const n=arquivos.length;
+  for(let k=0;k<n;k++){
+    if(!c.ed)return;
+    if(n>1)toast(`Enviando ${k+1}/${n}…`);
+    try{
+      if(k>0){ntImgSelEnter(c.ed.view);pos=c.ed.state.selection.from}
+      await ntInsereImagem(arquivos[k],pos,c);
+    }catch(e){toast(`Não consegui inserir a imagem ${k+1}.`)}
+  }
+}
 function ntEscolheImagem(c=NT){
   // 1.49: o seletor fica no body (fora do editor, que pode ser redesenhado) e é aberto direto no gesto do usuário (galeria/câmera no celular).
   c.posImg=c.ed.state.selection.from;
   let i=document.getElementById('nt_arquivo');
   if(!i){i=document.createElement('input');i.type='file';i.accept='image/*';i.id='nt_arquivo';i.className='nt-arquivo';i.tabIndex=-1;i.setAttribute('aria-hidden','true');document.body.appendChild(i);
-    const ok=()=>{const f=i.files[0];i.value='';const k=i._c;if(f&&k?.ed)ntInsereImagem(f,k.posImg,k)};
+    i.multiple=true;   // 1.90.0: várias imagens de uma vez
+    const ok=()=>{const fs=[...i.files];i.value='';const k=i._c;if(fs.length&&k?.ed)ntInsereImagens(fs,k.posImg,k)};
     i.addEventListener('change',ok);i.addEventListener('input',()=>{if(i.files[0])ok()})}
   i._c=c;i.click();
 }
@@ -760,6 +773,14 @@ function ntImgSelSubstitui(v){
   if(!s.node||s.node.type.name!=='image')return false;
   const tr=st.tr.replaceSelectionWith(st.schema.nodes.paragraph.create());
   try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,s.from+1))}catch(x){}
+  v.dispatch(tr.scrollIntoView());return true;
+}
+// 1.90.0: Enter com a imagem selecionada NÃO apaga a imagem: cria um parágrafo vazio logo depois e põe o cursor nele
+function ntImgSelEnter(v){
+  const st=v.state,s=st.selection;
+  if(!s.node||s.node.type.name!=='image')return false;
+  const tr=st.tr.insert(s.to,st.schema.nodes.paragraph.create());
+  try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,s.to+1))}catch(x){return false}
   v.dispatch(tr.scrollIntoView());return true;
 }
 // 1.86.0: pre-carrega (decodifica em segundo plano) as imagens da pagina aberta; os nos da imagem usam o mesmo arquivo ja em cache
@@ -1179,7 +1200,7 @@ const ntSlash=c=>ntSugestao(c,{nome:'slashNotas',char:'/',
 const NT_BARRA=[
   ['bold','<b>B</b>','Negrito (Ctrl+B)'],['italic','<i>I</i>','Itálico (Ctrl+I)'],['underline','<u>U</u>','Sublinhado (Ctrl+U)'],['strike','<s>S</s>','Tachado (Ctrl+Shift+S)'],
   ['cor','A▾','Cor do texto e realce (Ctrl+Shift+H aplica a cor padrão)'],
-  ['toggle','▸','Toggle (> )'],['ul','•≡','Lista com marcadores (- )'],['ol','1≡','Lista numerada (1. )'],null,
+  ['toggle','▸','Toggle (> )'],['ul','•≡','Lista com marcadores (- )'],['ol','1≡','Lista numerada (1. )'],['imagem','🖼','Inserir imagens (várias de uma vez)'],null,
   ['frase','✚<span class="nt-bt-t"> Frase</span>','Salvar o texto selecionado como frase-padrão (insira com /Frase)'],['frases','📋','Gerenciar frases-padrão'],['hist','🕘<span class="nt-bt-t"> Histórico</span>','Histórico de versões das notas'],null,
   ['atalhos','⌨<span class="nt-bt-t"> Atalhos</span>','Atalhos e funções (Ctrl+/)']];
 const NT_BARRA_OCULTA=['frase','frases','hist','atalhos'];   // 1.49/1.50: escondidos da barra (Histórico e Atalhos foram para o menu ⋯)
@@ -1215,6 +1236,7 @@ function ntBarra(c){
     else if(m==='toggle'){if(c.ed.isActive('details'))ch().unsetDetails().run();else ch().command(ntLinhaViraToggle).run()}
     else if(m==='ul'){if(c.ed.state.selection.$from.parent.type.name==='detailsSummary')ch().command(ntToggleViraLista).run();else ch().toggleBulletList().run()}
     else if(m==='ol')ch().toggleOrderedList().run();
+    else if(m==='imagem'){ntEscolheImagem(c);return}
     else if(m==='cor'){if(pal.hidden){pop.hidden=true;ntPaletaPinta(c);ntPopPos(pal,bt)}else pal.hidden=true;return}
     else if(m==='atalhos'){ntAtalhosAbre();return}
     else if(m==='frase'){ntFraseSalvaSel(c);return}
@@ -1362,7 +1384,7 @@ function ntEditor(c,blocos,aoMudar){
         if(arq&&texto&&texto.trim()){e.preventDefault();v.pasteText(texto);return true}   // Excel/Word trazem imagem + texto: cola o texto
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
-      handleKeyDown:(v,e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&ntImgSelSubstitui(v)){e.preventDefault();return true}if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
+      handleKeyDown:(v,e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&ntImgSelEnter(v)){e.preventDefault();return true}if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
       handleDOMEvents:{click:(v,e)=>{ntImgToque(c,e);if(ntTglToque(e))return true;const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(b.p)}return true},   // 1.79.1: link para página abre como página normal (com Voltar/Avançar); Ctrl/Shift/meio = nova aba
         copy:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false)},cut:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true)},dragstart:()=>{ntLazySel(c);return false},
         dblclick:(v,e)=>{   // 1.80: duplo clique na imagem abre o visualizador com todas as imagens da página e legenda do toggle

@@ -1,4 +1,4 @@
-// Banco CBR app 1.89.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.90.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3520,12 +3520,25 @@ async function ntInsereImagem(arquivo,pos,c=NT){
     toast('Imagem salva neste aparelho; será enviada assim que conectar.');
   }
 }
+// 1.90.0: várias imagens em sequência no ponto do cursor (mesmo caminho de compressão/envio de uma só); erro numa não cancela as outras
+async function ntInsereImagens(arquivos,pos,c=NT){
+  const n=arquivos.length;
+  for(let k=0;k<n;k++){
+    if(!c.ed)return;
+    if(n>1)toast(`Enviando ${k+1}/${n}…`);
+    try{
+      if(k>0){ntImgSelEnter(c.ed.view);pos=c.ed.state.selection.from}
+      await ntInsereImagem(arquivos[k],pos,c);
+    }catch(e){toast(`Não consegui inserir a imagem ${k+1}.`)}
+  }
+}
 function ntEscolheImagem(c=NT){
   // 1.49: o seletor fica no body (fora do editor, que pode ser redesenhado) e é aberto direto no gesto do usuário (galeria/câmera no celular).
   c.posImg=c.ed.state.selection.from;
   let i=document.getElementById('nt_arquivo');
   if(!i){i=document.createElement('input');i.type='file';i.accept='image/*';i.id='nt_arquivo';i.className='nt-arquivo';i.tabIndex=-1;i.setAttribute('aria-hidden','true');document.body.appendChild(i);
-    const ok=()=>{const f=i.files[0];i.value='';const k=i._c;if(f&&k?.ed)ntInsereImagem(f,k.posImg,k)};
+    i.multiple=true;   // 1.90.0: várias imagens de uma vez
+    const ok=()=>{const fs=[...i.files];i.value='';const k=i._c;if(fs.length&&k?.ed)ntInsereImagens(fs,k.posImg,k)};
     i.addEventListener('change',ok);i.addEventListener('input',()=>{if(i.files[0])ok()})}
   i._c=c;i.click();
 }
@@ -3543,6 +3556,14 @@ function ntImgSelSubstitui(v){
   if(!s.node||s.node.type.name!=='image')return false;
   const tr=st.tr.replaceSelectionWith(st.schema.nodes.paragraph.create());
   try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,s.from+1))}catch(x){}
+  v.dispatch(tr.scrollIntoView());return true;
+}
+// 1.90.0: Enter com a imagem selecionada NÃO apaga a imagem: cria um parágrafo vazio logo depois e põe o cursor nele
+function ntImgSelEnter(v){
+  const st=v.state,s=st.selection;
+  if(!s.node||s.node.type.name!=='image')return false;
+  const tr=st.tr.insert(s.to,st.schema.nodes.paragraph.create());
+  try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,s.to+1))}catch(x){return false}
   v.dispatch(tr.scrollIntoView());return true;
 }
 // 1.86.0: pre-carrega (decodifica em segundo plano) as imagens da pagina aberta; os nos da imagem usam o mesmo arquivo ja em cache
@@ -3962,7 +3983,7 @@ const ntSlash=c=>ntSugestao(c,{nome:'slashNotas',char:'/',
 const NT_BARRA=[
   ['bold','<b>B</b>','Negrito (Ctrl+B)'],['italic','<i>I</i>','Itálico (Ctrl+I)'],['underline','<u>U</u>','Sublinhado (Ctrl+U)'],['strike','<s>S</s>','Tachado (Ctrl+Shift+S)'],
   ['cor','A▾','Cor do texto e realce (Ctrl+Shift+H aplica a cor padrão)'],
-  ['toggle','▸','Toggle (> )'],['ul','•≡','Lista com marcadores (- )'],['ol','1≡','Lista numerada (1. )'],null,
+  ['toggle','▸','Toggle (> )'],['ul','•≡','Lista com marcadores (- )'],['ol','1≡','Lista numerada (1. )'],['imagem','🖼','Inserir imagens (várias de uma vez)'],null,
   ['frase','✚<span class="nt-bt-t"> Frase</span>','Salvar o texto selecionado como frase-padrão (insira com /Frase)'],['frases','📋','Gerenciar frases-padrão'],['hist','🕘<span class="nt-bt-t"> Histórico</span>','Histórico de versões das notas'],null,
   ['atalhos','⌨<span class="nt-bt-t"> Atalhos</span>','Atalhos e funções (Ctrl+/)']];
 const NT_BARRA_OCULTA=['frase','frases','hist','atalhos'];   // 1.49/1.50: escondidos da barra (Histórico e Atalhos foram para o menu ⋯)
@@ -3998,6 +4019,7 @@ function ntBarra(c){
     else if(m==='toggle'){if(c.ed.isActive('details'))ch().unsetDetails().run();else ch().command(ntLinhaViraToggle).run()}
     else if(m==='ul'){if(c.ed.state.selection.$from.parent.type.name==='detailsSummary')ch().command(ntToggleViraLista).run();else ch().toggleBulletList().run()}
     else if(m==='ol')ch().toggleOrderedList().run();
+    else if(m==='imagem'){ntEscolheImagem(c);return}
     else if(m==='cor'){if(pal.hidden){pop.hidden=true;ntPaletaPinta(c);ntPopPos(pal,bt)}else pal.hidden=true;return}
     else if(m==='atalhos'){ntAtalhosAbre();return}
     else if(m==='frase'){ntFraseSalvaSel(c);return}
@@ -4145,7 +4167,7 @@ function ntEditor(c,blocos,aoMudar){
         if(arq&&texto&&texto.trim()){e.preventDefault();v.pasteText(texto);return true}   // Excel/Word trazem imagem + texto: cola o texto
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
-      handleKeyDown:(v,e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&ntImgSelSubstitui(v)){e.preventDefault();return true}if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
+      handleKeyDown:(v,e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&ntImgSelEnter(v)){e.preventDefault();return true}if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
       handleDOMEvents:{click:(v,e)=>{ntImgToque(c,e);if(ntTglToque(e))return true;const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;e.preventDefault();if(b.b)ntIrBloco(b.p,b.b);else{if(NP)ntPeekDesmonta(true);ntPainelAbre(b.p)}return true},   // 1.79.1: link para página abre como página normal (com Voltar/Avançar); Ctrl/Shift/meio = nova aba
         copy:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,false)||ntCopiaSemMarcador(c,v,e,false)},cut:(v,e)=>{ntLazySel(c);return ntCopiaRica(c,e,true)||ntCopiaSemMarcador(c,v,e,true)},dragstart:()=>{ntLazySel(c);return false},
         dblclick:(v,e)=>{   // 1.80: duplo clique na imagem abre o visualizador com todas as imagens da página e legenda do toggle
@@ -8595,7 +8617,7 @@ function blocoPainel({i,ids,resp,feitas,ok,er,sim=false,itemLabel,sub,fn,extra='
   const stats=rowStats||(sim?'':`<span style="color:var(--ok)">✓ ${ok}</span> &nbsp; <span style="color:var(--bad)">✗ ${er}</span>${feitas?` &nbsp; <b style="color:var(--tx)">${pct(ok,feitas)}%</b>`:''}`);
   return `<aside class="qnav"><div class="row" style="justify-content:space-between"><b>${i+1} de ${n}</b>${stats?`<span class="mut">${stats}</span>`:''}</div>
   <div class="mut" style="margin:2px 0 8px">${sub}</div>${barra(pct(feitas,n))}
-  <div class="qgrid">${ids.map((id,k)=>{const r=resp[id];return `<button type="button" class="qn ${k===i?'cur':''}" aria-label="${itemLabel} ${k+1}" onclick="${fn}(${k})">${k+1}${r?`<i class="${sim?'n':r.ok?'ok':'bad'}"></i>`:''}</button>`}).join('')}</div>
+  <span class="qn-txt">${i+1}/${n} · <span style="color:var(--ok)">✓${ok}</span> <span style="color:var(--bad)">✗${er}</span></span><div class="qgrid">${ids.map((id,k)=>{const r=resp[id];return `<button type="button" class="qn ${k===i?'cur':''}" aria-label="${itemLabel} ${k+1}" onclick="${fn}(${k})">${k+1}${r?`<i class="${sim?'n':r.ok?'ok':'bad'}"></i>`:''}</button>`}).join('')}</div>
 ${extra}${rodape?`
   <p class="mut" style="font-size:.76rem;margin:10px 0 0">${rodape}</p>`:''}</aside>`;
 }
@@ -9695,15 +9717,16 @@ function vFcStudy(){
   const imgsF=fcImgsHtml(c.fi),imgsV=fcImgsHtml(c.vi);
   const rodInfo=[c.tg,meta.tema&&!String(c.tg||'').includes(meta.tema)?meta.tema:'',meta.fonte].filter(Boolean).join(' · ');
   const avHtml=`<div class="fcard-rod">${rodInfo?`<span class="mut" style="font-size:.78rem">${esc(rodInfo)}</span>`:'<span></span>'}<div class="fc-av"><button type="button" class="ok ${av?.voto===1?'on':''}" aria-label="Gostei do cartão" aria-pressed="${av?.voto===1}" title="Gostei" onclick="fcAvVota(1)">👍</button><button type="button" class="bad ${av?.voto===-1?'on':''}" aria-label="Não gostei do cartão" aria-pressed="${av?.voto===-1}" title="Não gostei" onclick="fcAvVota(-1)">👎</button></div></div>${av?.voto===-1&&!edAv?`<div class="fc-av-mot mut">${av.motivo?`Motivo: ${esc(av.motivo)}`:'Marcado como não gostei'} <button type="button" class="fc-av-ed" onclick="fcAvEditar()">Editar motivo</button></div>`:''}${edAv?`<div class="fc-av-box"><input id="fc_av_txt" placeholder="O que não gostou?" value="${esc(fcAvEdit.txt)}" oninput="fcAvEdit.txt=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();fcAvSalva()}else if(event.key==='Escape'){event.preventDefault();fcAvCancela()}"><div class="row" style="margin-top:6px"><button type="button" class="b" style="padding:5px 12px;font-size:.82rem" onclick="fcAvSalva()">Salvar</button><button type="button" class="b s" style="padding:5px 12px;font-size:.82rem" onclick="fcAvCancela()">Cancelar</button></div></div>`:''}`;
-  if(typeof setTimeout==='function'&&typeof document!=='undefined')setTimeout(()=>{const g=document.querySelector('.qnav .qgrid'),cur=g?.querySelector('.qn.cur');if(g&&cur)g.scrollTop=Math.max(0,cur.offsetTop-g.offsetTop-4)},0);
+  if(typeof setTimeout==='function'&&typeof document!=='undefined')setTimeout(()=>{const g=document.querySelector('.qnav .qgrid'),cur=g?.querySelector('.qn.cur');if(g&&cur&&!matchMedia('(max-width:600px)').matches)g.scrollTop=Math.max(0,cur.offsetTop-g.offsetTop-4)},0);   // celular: quem rola é qCentraNum (1 fileira)
   const barra=fcBarra();
   return `<div class="fcbar"><div class="fcbar-esq"><button class="b s" onclick="go('fc','lista')">Sair<span class="fc-atalho"> (Esc)</span></button>${barra||(fq.titulo?`<span class="pill">${esc(fq.titulo)}</span>`:'')}</div><button class="b s fc-enc" onclick="fcEncerra()">Encerrar bloco</button></div>
   <div class="qlay"><div style="min-width:0">
   <div class="fcwrap">
   <div class="card fcard">${r&&fq.shown?`<div class="fcresp ${r.ok?'ok':'bad'}">Resposta dada: ${FC_NOTAS[r.g]||''}</div>`:''}<div class="fcf">${f.f}${imgsF}</div>${fq.shown?`<hr><div class="fcf">${f.b||(!imgsV?'<span class="mut">(sem verso)</span>':'')}${imgsV}</div>`:''}${avHtml}</div>
-  </div><div class="fcnavbar"><button type="button" class="fcnav-bt fcprev" onclick="fcIr(${fq.i-1})" ${fq.i<=0?'disabled':''} aria-label="Cartão anterior" title="Anterior (←)">‹</button><span class="fcnavbar-n">${fq.i+1} de ${n}</span><button type="button" class="fcnav-bt fcnext" onclick="fcIr(${fq.i+1})" ${fq.i>=n-1?'disabled':''} aria-label="Próximo cartão" title="Próximo (→)">›</button></div>
+  </div>
   <div class="fc-acao${fq.shown?' fc-grade':''}">${fq.shown?`<div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div><div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div>`
    :`<div class="row" style="justify-content:center"><button class="b" style="min-width:260px;padding:14px" onclick="fq.shown=true;render()">Mostrar resposta <kbd>${keyLab('fcshow')}</kbd></button></div>`}</div>
+  <div class="fcnavbar"><button type="button" class="fcnav-bt fcprev" onclick="fcIr(${fq.i-1})" ${fq.i<=0?'disabled':''} aria-label="Cartão anterior" title="Anterior (←)">‹</button><span class="fcnavbar-n">${fq.i+1} de ${n}</span><button type="button" class="fcnav-bt fcnext" onclick="fcIr(${fq.i+1})" ${fq.i>=n-1?'disabled':''} aria-label="Próximo cartão" title="Próximo (→)">›</button></div>
   <p class="mut fc-dicas" style="text-align:center;margin-top:14px;font-size:.8rem">← / →: anterior / próximo · ${keyLab('fcshow')}: virar · Enter: próximo · G: imagem · ${keyLab('fc1')}–${keyLab('fc4')}: nota · ${keyLab('fcundo')}: desfazer · Esc: sair</p>
   </div>${fcPainel()}</div>`;
 }
@@ -10208,6 +10231,8 @@ function aplicaLayout(){if(typeof qaBotao==="function")qaBotao();
 // ao responder a página não pode mexer — o scrollIntoView antigo subia a página até a grade de números).
 function qCentraNum(){
   const c=document.querySelector('.qnav .qn.cur');if(!c)return;
+  // 1.90.0: celular — a célula mostra 1 fileira; leva a fileira do atual ao topo da célula (só rola a célula, nunca a página)
+  const g=c.closest('.qgrid');if(g&&window.matchMedia('(max-width:600px)').matches&&g.scrollHeight>g.clientHeight+1){g.scrollTop+=c.getBoundingClientRect().top-g.getBoundingClientRect().top}
   for(let e=c.parentElement;e&&e!==document.body;e=e.parentElement){
     const o=getComputedStyle(e).overflowX;
     if((o==='auto'||o==='scroll')&&e.scrollWidth>e.clientWidth+1){const cr=c.getBoundingClientRect(),er=e.getBoundingClientRect();e.scrollLeft+=(cr.left+cr.width/2)-(er.left+er.width/2);return}

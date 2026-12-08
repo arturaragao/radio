@@ -81,7 +81,9 @@ test('flashcard em revisao: "Frente" vem depois dos 4 botoes e o bloco de notas 
   const g4 = v.indexOf('class="g4'), fr = v.indexOf('fc-frente');
   assert.ok(g4 > 0 && fr > g4, 'botao Frente depois do Facil no HTML');
   assert.match(v, /<div class="fc-acao\$\{fq\.shown\?' fc-grade':''\}">/);
-  assert.match(css, /\.fc-acao\.fc-grade\{position:sticky;bottom:calc\(64px/);
+  assert.match(css, /\.fc-acao\.fc-grade\{position:static/, '1.90.0: notas rolam com a pagina no celular');
+  assert.doesNotMatch(css, /\.fc-acao\.fc-grade\{position:sticky/);
+  assert.ok(v.indexOf('class="fc-acao') < v.indexOf('class="fcnavbar"'), '1.90.0: Mostrar resposta em cima, fileira N de M embaixo');
   assert.doesNotMatch(css, /\.fc-acao\{position:sticky/, '1.88.0: Mostrar resposta nao fica sticky');
 });
 

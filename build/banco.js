@@ -137,6 +137,8 @@ function aplicaLayout(){if(typeof qaBotao==="function")qaBotao();
 // ao responder a página não pode mexer — o scrollIntoView antigo subia a página até a grade de números).
 function qCentraNum(){
   const c=document.querySelector('.qnav .qn.cur');if(!c)return;
+  // 1.90.0: celular — a célula mostra 1 fileira; leva a fileira do atual ao topo da célula (só rola a célula, nunca a página)
+  const g=c.closest('.qgrid');if(g&&window.matchMedia('(max-width:600px)').matches&&g.scrollHeight>g.clientHeight+1){g.scrollTop+=c.getBoundingClientRect().top-g.getBoundingClientRect().top}
   for(let e=c.parentElement;e&&e!==document.body;e=e.parentElement){
     const o=getComputedStyle(e).overflowX;
     if((o==='auto'||o==='scroll')&&e.scrollWidth>e.clientWidth+1){const cr=c.getBoundingClientRect(),er=e.getBoundingClientRect();e.scrollLeft+=(cr.left+cr.width/2)-(er.left+er.width/2);return}

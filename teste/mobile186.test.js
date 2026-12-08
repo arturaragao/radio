@@ -108,13 +108,13 @@ test('Radio 1.86 a 390x844',{timeout:150000},async t=>{
     assert.equal(await ev("NT.pagina"),outro,'continua na pagina tocada');
     assert.equal(await ev("!!document.querySelector('.nt-corpo.lat-off')"),true,'painel fechado');
   });
-  await t.test('17: imagem selecionada + Enter/colar substitui a imagem (sem perder texto)',async()=>{
+  await t.test('17: imagem selecionada + Enter mantem a imagem; colar substitui (sem perder texto)',async()=>{
     const img=id=>({type:'image',attrs:{src:'./img/ficticia.png'}});
     const prepara=async()=>{await reset(par('antes','a1'),img(),par('depois','a2'));await ev(`(()=>{let pos=-1;NT.ed.state.doc.descendants((n,p)=>{if(n.type.name==='image'&&pos<0)pos=p});NT.ed.commands.focus();NT.ed.commands.setNodeSelection(pos);return pos})()`);await espera(200)};
     const conta=()=>ev("(()=>{let n=0;NT.ed.state.doc.descendants(x=>{if(x.type.name==='image')n++});return n})()");
     const txt=()=>ev("NT.ed.getText()");
     await prepara();assert.equal(await conta(),1);await especial('Enter');await espera(200);
-    assert.equal(await conta(),0,'Enter apaga a imagem selecionada');assert.match(await txt(),/antes[\s\S]*depois/);
+    assert.equal(await conta(),1,'1.90.0: Enter NAO apaga a imagem selecionada');assert.match(await txt(),/antes[\s\S]*depois/);
     await prepara();
     await ev("(()=>{const dt=new DataTransfer();dt.setData('text/plain','colado');NT.ed.view.dom.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));return 1})()");await espera(300);
     assert.equal(await conta(),0,'colar substitui a imagem');assert.match(await txt(),/antes[\s\S]*colado[\s\S]*depois/);

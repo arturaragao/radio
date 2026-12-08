@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.90.1 — 08/12/2026
+
+- Radio 1.90.1: legendas e descrições abaixo das imagens nos flashcards; importador Notion não perde <p> com filhos nem column-list (imagens)
+
 ### 1.90.0 — 07/12/2026
 
 - Radio 1.90.0: Mostrar resposta acima da navegação, celular sem topo/botões fixos, progresso em 1 fileira, Notas: Enter em imagem e várias imagens de uma vez

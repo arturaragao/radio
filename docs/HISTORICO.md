@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.91.0 — 08/12/2026
+
+- Radio 1.91.0: seção do verso com título do próprio card, fonte de cada imagem abaixo dela, botão Frente afastado das notas
+
 ### 1.90.1 — 08/12/2026
 
 - Radio 1.90.1: legendas e descrições abaixo das imagens nos flashcards; importador Notion não perde <p> com filhos nem column-list (imagens)

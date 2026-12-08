@@ -850,7 +850,7 @@ test('1.91 seção com título do próprio card e fonte da imagem pelo nome do a
   assert.doesNotMatch(v,/Diferenciais cobrados/);
   const d=ctx.fcFormataCard('<b>X</b>.<br>• <b>Diferenciais cobrados:</b><br>• <b>Y</b>: z.');
   assert.match(d,/<div class="fc-sec-t">Diferenciais cobrados<\/div>/);
-  assert.equal(ctx.fcFonteImg('gh:pr_69cbfa976fedf0a4402a8f5b_1.jpg'),'questão do banco (PersonalRad) · pr_69cbfa976fedf0a4402a8f5b_1.jpg');
+  assert.equal(ctx.fcFonteImg('gh:pr_69cbfa976fedf0a4402a8f5b_1.jpg'),'questão do banco (PersonalRad)');
   assert.match(ctx.fcFonteImg('gh:3ea91fa8-45d8-8101-85b9-fd1fa64191e9.jpg'),/cópia do Notion/);
   assert.match(ctx.fcFonteImg('gh:statdx_x.jpg'),/^StatDx/);
   assert.match(ctx.fcFonteImg('gh:rp_244462_1.jpg'),/^Radiopaedia/);

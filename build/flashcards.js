@@ -500,11 +500,11 @@ function fcFonteImg(ref){
   if(/^(u:|data:)/.test(r))return 'adicionada por você';
   if(/^https?:/.test(r))return 'link externo';
   const fonte=/^pr_/.test(f)?'questão do banco (PersonalRad)':/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(f)?'questão do banco (cópia do Notion)':/^statdx/i.test(f)?'StatDx':/^(rp_|radiopaedia)/i.test(f)?'Radiopaedia':/^po-/.test(f)?'Pathology Outlines':/^nota-aula-|^pf-/.test(f)?'aula (slides/PDF)':/^nota-/.test(f)?'Notas do app':/\.svg$/i.test(f)||/^esquema/i.test(f)?'esquema desenhado pela IA':'outra fonte';
-  return fonte+' · '+f;
+  return fonte;   // 1.91.1: sem o nome do arquivo (fica no title)
 }
 function fcImgsHtml(arr){
   const list=(arr||[]).map(fcImgRef).filter(u=>u&&imgSrc(u));if(!list.length)return '';
-  return `<div class="fc-imgs">${list.map(ref=>`<img class="fc-img" src="${esc(imgSrc(ref))}" data-u="${esc(ref)}" onclick="zoom('${esc(ref.replace(/'/g,"\\'"))}')" loading="lazy" alt="Imagem do flashcard" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))this.hidden=true">`).join('')}</div><div class="fc-fonte">${list.map(ref=>`<span>Fonte: ${esc(fcFonteImg(ref))}</span>`).join('')}</div>`;
+  return `<div class="fc-imgs">${list.map(ref=>`<img class="fc-img" src="${esc(imgSrc(ref))}" data-u="${esc(ref)}" onclick="zoom('${esc(ref.replace(/'/g,"\\'"))}')" loading="lazy" alt="Imagem do flashcard" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))this.hidden=true">`).join('')}</div><div class="fc-fonte">${[...new Set(list.map(fcFonteImg))].map(x=>`<span>Fonte: ${esc(x)}</span>`).join('')}</div>`;
 }
 function fcAvSalvaReg(c,voto,motivo=''){
   const now=Math.max(Date.now(),(fcAv[c.id]?.u||0)+1),reg={id:c.id,tema:c.tg||'',frente:fcTxt(c.f),verso:fcTxt(c.v||''),voto,motivo:String(motivo||'').trim(),data:new Date(now).toISOString(),u:now};
@@ -931,7 +931,7 @@ function vFcStudy(){
   const id=ids[fq.i],c=cardBy(id),f=fcFace(c),r=rs[id],s=(r&&r.p!==undefined)?(r.p||FC0()):fst(id),inRe=!!fq.re?.[id];
   const lbl=g=>fcNext(s,g,inRe).lb,av=fcAv[id],edAv=fcAvEdit&&fcAvEdit.id===id,meta=fcMeta(c);
   const imgsF=fcImgsHtml(c.fi),imgsV=fcImgsHtml(c.vi);
-  const FC=fcCaps(f.f,{leg:!!imgsF}),BC=fcCaps(f.b||'',{fi:!!imgsF,vi:!!imgsV});
+  const FC=fcCaps(f.f,{leg:!!imgsF}),BC=fcCaps(f.b||'',{fi:false,vi:!!imgsV});   // 1.91.1: "Na imagem da frente" volta ao verso, logo após a 1ª célula
   const rodInfo=[c.tg,meta.tema&&!String(c.tg||'').includes(meta.tema)?meta.tema:'',meta.fonte].filter(Boolean).join(' · ');
   const avHtml=`<div class="fcard-rod">${rodInfo?`<span class="mut" style="font-size:.78rem">${esc(rodInfo)}</span>`:'<span></span>'}<div class="fc-av"><button type="button" class="ok ${av?.voto===1?'on':''}" aria-label="Gostei do cartão" aria-pressed="${av?.voto===1}" title="Gostei" onclick="fcAvVota(1)">👍</button><button type="button" class="bad ${av?.voto===-1?'on':''}" aria-label="Não gostei do cartão" aria-pressed="${av?.voto===-1}" title="Não gostei" onclick="fcAvVota(-1)">👎</button></div></div>${av?.voto===-1&&!edAv?`<div class="fc-av-mot mut">${av.motivo?`Motivo: ${esc(av.motivo)}`:'Marcado como não gostei'} <button type="button" class="fc-av-ed" onclick="fcAvEditar()">Editar motivo</button></div>`:''}${edAv?`<div class="fc-av-box"><input id="fc_av_txt" placeholder="O que não gostou?" value="${esc(fcAvEdit.txt)}" oninput="fcAvEdit.txt=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();fcAvSalva()}else if(event.key==='Escape'){event.preventDefault();fcAvCancela()}"><div class="row" style="margin-top:6px"><button type="button" class="b" style="padding:5px 12px;font-size:.82rem" onclick="fcAvSalva()">Salvar</button><button type="button" class="b s" style="padding:5px 12px;font-size:.82rem" onclick="fcAvCancela()">Cancelar</button></div></div>`:''}`;
   if(typeof setTimeout==='function'&&typeof document!=='undefined')setTimeout(()=>{const g=document.querySelector('.qnav .qgrid'),cur=g?.querySelector('.qn.cur');if(g&&cur&&!matchMedia('(max-width:600px)').matches)g.scrollTop=Math.max(0,cur.offsetTop-g.offsetTop-4)},0);   // celular: quem rola é qCentraNum (1 fileira)

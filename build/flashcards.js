@@ -819,7 +819,7 @@ function fcFormataCard(html){
   // itens "— X"/"- X" (depois de <br>) viram itens de lista; **x** vira <b>x</b>
   const sepDash=x=>String(x).split(/(?:\s*<br>\s*)+(?=[—–-]\s)/i).map(p=>p.replace(/^(?:\s*<br>\s*)+/i,'').replace(/^[—–-]\s+/,'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').trim()).filter(Boolean);
   const montaSecoes=(cab,itens)=>{
-    const temSecao=itens.some(x=>/^\s*(?:<b>)?\s*(?:Na imagem(?: da frente)?|Diferenciais cobrados|Na discursiva|Imagem comparativa)\b/i.test(x));
+    const temSecao=itens.some(x=>/^\s*(?:<b>)?\s*(?:Na imagem(?: da frente)?|Diferenciais cobrados|Na discursiva|Imagem comparativa|Imagem ilustrativa|No esquema)\b/i.test(x));
     if(!temSecao)return (cab?`<div class="fc-dx">${cab}</div>`:'')+`<ul>${itens.map(x=>`<li>${x}</li>`).join('')}</ul>`;
     let out=cab?`<div class="fc-dx">${cab}</div>`:'',emDif=false,difs=[],comuns=[];
     const fechaComuns=()=>{if(comuns.length){out+=`<ul>${comuns.map(x=>`<li>${x}</li>`).join('')}</ul>`;comuns=[]}};
@@ -828,15 +828,15 @@ function fcFormataCard(html){
       let m;
       if((m=it.match(/^\s*<b>\s*(Na imagem(?: da frente)?)\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();
-        out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
+        out+=`<div class="fc-sec fc-sec-img fc-sec-fi"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
       }else if((m=it.match(/^\s*<b>\s*Diferenciais cobrados\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();emDif=true;difs.push(...sepDash(m[1]));
       }else if((m=it.match(/^\s*<b>\s*Na discursiva\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();
         out+=`<div class="fc-sec fc-sec-disc"><div class="fc-sec-t">Na discursiva</div><div>${m[1].trim()}</div></div>`;
-      }else if((m=it.match(/^\s*<b>\s*(Imagem comparativa[^<]*?)\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
+      }else if((m=it.match(/^\s*<b>\s*((?:Imagem (?:comparativa|ilustrativa)|No esquema|Esquema)[^<]*?)\s*:?\s*<\/b>\s*:?\s*([\s\S]*)$/i))){
         fechaDifs();fechaComuns();
-        out+=`<div class="fc-sec fc-sec-img"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
+        out+=`<div class="fc-sec fc-sec-img fc-sec-vi"><div class="fc-sec-t">${m[1].trim()}</div><div>${m[2].trim()}</div></div>`;
       }else if(emDif){
         difs.push(...sepDash(it));
       }else{
@@ -871,6 +871,13 @@ function fcTxt(s){
   if(typeof document==='undefined'||typeof document.createElement!=='function')return s.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
   const d=document.createElement('div');d.innerHTML=fcSanitiza(s).replace(/<br>|<\/li>/gi,'$& ');
   return (d.textContent||'').replace(/\s+/g,' ').trim();
+}
+// Legendas abaixo das imagens: tira .fc-leg e as seções de imagem do texto para pôr depois das fotos.
+function fcCaps(h,tira){
+  const caps={leg:'',fi:'',vi:''};h=String(h||'');
+  if(tira.leg)h=h.replace(/<div class="fc-leg">[\s\S]*?<\/div>/g,m=>{caps.leg+=m;return ''});
+  h=h.replace(/<div class="fc-sec fc-sec-img fc-sec-(fi|vi)"><div class="fc-sec-t">[\s\S]*?<\/div><div>[\s\S]*?<\/div><\/div>/g,(m,k)=>{if(!tira[k])return m;caps[k]+=m;return ''});
+  return {h,caps};
 }
 function fcFace(c){
   const clz=/\{\{c\d+::(.*?)(?:::.*?)?\}\}/g,F=fcFormataCard(fcSanitiza(c.f)),V=fcFormataCard(fcSanitiza(c.v||''));
@@ -913,6 +920,7 @@ function vFcStudy(){
   const id=ids[fq.i],c=cardBy(id),f=fcFace(c),r=rs[id],s=(r&&r.p!==undefined)?(r.p||FC0()):fst(id),inRe=!!fq.re?.[id];
   const lbl=g=>fcNext(s,g,inRe).lb,av=fcAv[id],edAv=fcAvEdit&&fcAvEdit.id===id,meta=fcMeta(c);
   const imgsF=fcImgsHtml(c.fi),imgsV=fcImgsHtml(c.vi);
+  const FC=fcCaps(f.f,{leg:!!imgsF}),BC=fcCaps(f.b||'',{fi:!!imgsF,vi:!!imgsV});
   const rodInfo=[c.tg,meta.tema&&!String(c.tg||'').includes(meta.tema)?meta.tema:'',meta.fonte].filter(Boolean).join(' · ');
   const avHtml=`<div class="fcard-rod">${rodInfo?`<span class="mut" style="font-size:.78rem">${esc(rodInfo)}</span>`:'<span></span>'}<div class="fc-av"><button type="button" class="ok ${av?.voto===1?'on':''}" aria-label="Gostei do cartão" aria-pressed="${av?.voto===1}" title="Gostei" onclick="fcAvVota(1)">👍</button><button type="button" class="bad ${av?.voto===-1?'on':''}" aria-label="Não gostei do cartão" aria-pressed="${av?.voto===-1}" title="Não gostei" onclick="fcAvVota(-1)">👎</button></div></div>${av?.voto===-1&&!edAv?`<div class="fc-av-mot mut">${av.motivo?`Motivo: ${esc(av.motivo)}`:'Marcado como não gostei'} <button type="button" class="fc-av-ed" onclick="fcAvEditar()">Editar motivo</button></div>`:''}${edAv?`<div class="fc-av-box"><input id="fc_av_txt" placeholder="O que não gostou?" value="${esc(fcAvEdit.txt)}" oninput="fcAvEdit.txt=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();fcAvSalva()}else if(event.key==='Escape'){event.preventDefault();fcAvCancela()}"><div class="row" style="margin-top:6px"><button type="button" class="b" style="padding:5px 12px;font-size:.82rem" onclick="fcAvSalva()">Salvar</button><button type="button" class="b s" style="padding:5px 12px;font-size:.82rem" onclick="fcAvCancela()">Cancelar</button></div></div>`:''}`;
   if(typeof setTimeout==='function'&&typeof document!=='undefined')setTimeout(()=>{const g=document.querySelector('.qnav .qgrid'),cur=g?.querySelector('.qn.cur');if(g&&cur&&!matchMedia('(max-width:600px)').matches)g.scrollTop=Math.max(0,cur.offsetTop-g.offsetTop-4)},0);   // celular: quem rola é qCentraNum (1 fileira)
@@ -920,7 +928,7 @@ function vFcStudy(){
   return `<div class="fcbar"><div class="fcbar-esq"><button class="b s" onclick="go('fc','lista')">Sair<span class="fc-atalho"> (Esc)</span></button>${barra||(fq.titulo?`<span class="pill">${esc(fq.titulo)}</span>`:'')}</div><button class="b s fc-enc" onclick="fcEncerra()">Encerrar bloco</button></div>
   <div class="qlay"><div style="min-width:0">
   <div class="fcwrap">
-  <div class="card fcard">${r&&fq.shown?`<div class="fcresp ${r.ok?'ok':'bad'}">Resposta dada: ${FC_NOTAS[r.g]||''}</div>`:''}<div class="fcf">${f.f}${imgsF}</div>${fq.shown?`<hr><div class="fcf">${f.b||(!imgsV?'<span class="mut">(sem verso)</span>':'')}${imgsV}</div>`:''}${avHtml}</div>
+  <div class="card fcard">${r&&fq.shown?`<div class="fcresp ${r.ok?'ok':'bad'}">Resposta dada: ${FC_NOTAS[r.g]||''}</div>`:''}<div class="fcf">${FC.h}${imgsF}${FC.caps.leg?`<div class="fc-caps">${FC.caps.leg}</div>`:''}${fq.shown&&BC.caps.fi?`<div class="fc-caps">${BC.caps.fi}</div>`:''}</div>${fq.shown?`<hr><div class="fcf">${BC.h||(!imgsV?'<span class="mut">(sem verso)</span>':'')}${imgsV}${BC.caps.vi?`<div class="fc-caps">${BC.caps.vi}</div>`:''}</div>`:''}${avHtml}</div>
   </div>
   <div class="fc-acao${fq.shown?' fc-grade':''}">${fq.shown?`<div class="fcg"><button class="g1 ${r?.g===1?'sel':''}" onclick="fcGrade(1)"><small>${lbl(1)}</small>Errei <kbd>${keyLab('fc1')}</kbd></button><button class="g2 ${r?.g===2?'sel':''}" onclick="fcGrade(2)"><small>${lbl(2)}</small>Difícil <kbd>${keyLab('fc2')}</kbd></button><button class="g3 ${r?.g===3?'sel':''}" onclick="fcGrade(3)"><small>${lbl(3)}</small>Bom <kbd>${keyLab('fc3')}</kbd></button><button class="g4 ${r?.g===4?'sel':''}" onclick="fcGrade(4)"><small>${lbl(4)}</small>Fácil <kbd>${keyLab('fc4')}</kbd></button></div><div class="row fc-frente-row"><button type="button" class="b s fc-frente" title="Voltar a mostrar só a frente (sem registrar nota)" aria-label="Voltar à frente" onclick="fq.shown=false;render()">↺ Frente</button></div>`
    :`<div class="row" style="justify-content:center"><button class="b" style="min-width:260px;padding:14px" onclick="fq.shown=true;render()">Mostrar resposta <kbd>${keyLab('fcshow')}</kbd></button></div>`}</div>

@@ -874,8 +874,8 @@ function ntNotionConverte(html,caminho,paginas=new Map()){
           const cs=l.flatMap(c=>{const n=Math.max(1,parseInt(c.getAttribute('colspan'))||1);return [cel(c,c.tagName==='TH'),...Array.from({length:n-1},()=>cel({childNodes:[]},c.tagName==='TH'))]});
           while(cs.length<larg)cs.push(cel({childNodes:[]},false));
           return {type:'tableRow',content:cs}})});continue}
-      if(e.classList.contains('column-list')||e.classList.contains('equation')||e.classList.contains('collection-content')||e.classList.contains('source')||['IFRAME','OBJECT','EMBED'].includes(tag)){
-        simplificados++;const texto=e.classList.contains('column-list')?[...e.children].map(c=>c.textContent.trim()).join('\n'):e.textContent.trim();out.push(ntPar(texto||e.getAttribute('title')||'[conteúdo incorporado simplificado]'));continue;
+      if(e.classList.contains('equation')||e.classList.contains('collection-content')||e.classList.contains('source')||['IFRAME','OBJECT','EMBED'].includes(tag)){
+        simplificados++;const texto=e.textContent.trim();out.push(ntPar(texto||e.getAttribute('title')||'[conteúdo incorporado simplificado]'));continue;
       }
       if(tag==='HR'){out.push({type:'horizontalRule'});continue}
       if(/^H[1-3]$/.test(tag)){out.push({type:'heading',attrs:{level:Number(tag[1])},content:inline(e,ms)});continue}

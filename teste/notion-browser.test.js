@@ -12,13 +12,13 @@ const html=`<!DOCTYPE html><html><head><title>Raiz fictícia</title><style>.nada
 <figure class="image"><a href="Raiz%20fict%C3%ADcia/pixel%20azul.png"><img src="Raiz%20fict%C3%ADcia/pixel%20azul.png" onerror="window.ntAtaque=1"></a></figure>
 <figure class="image"><img src="https://example.org/externa.png"></figure><img src="data:image/png;base64,AAAA">
 <p><a href="Raiz%20fict%C3%ADcia/Filha%20fedcba9876543210fedcba9876543210.html">Subpágina</a></p>
-<table><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><div class="column-list"><div class="column">Coluna A</div><div class="column">Coluna B</div></div><div class="equation">x = 2</div><iframe title="Incorporado" src="https://example.org/"></iframe><div class="collection-content">Banco fictício</div>
+<table><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><div class="column-list"><div class="column">Coluna A</div><div class="column">Coluna B<figure class="image"><img src="Raiz%20fict%C3%ADcia/pixel%20azul.png"></figure></div></div><div class="equation">x = 2</div><iframe title="Incorporado" src="https://example.org/"></iframe><div class="collection-content">Banco fictício</div>
 <script>window.ntAtaque=1</script></div></article></body></html>`;
 test('Notion 1.43 no Chrome: conversor e importação com imagem persistida',{timeout:120000},async t=>{
   const C=await iniciar({porta:8776,sw:true});t.after(()=>C.fim());const {ev,call,click,ate}=C;await C.abre('notas');
   await t.test('unidade do conversor: nós, marcas, cores, tarefas, aninhamento e HTML hostil',async()=>{
     const r=await ev(`(()=>{const r=ntNotionConverte(${JSON.stringify(html)},${JSON.stringify(raizNome)},new Map([[${JSON.stringify(filhaNome)},'pfilha']]));NT.ed.state.schema.nodeFromJSON(r.doc).check();return r})()`);
-    assert.equal(r.titulo,'Raiz fictícia');assert.equal(r.imagens.length,1);assert.equal(r.imagens[0].caminho,'Raiz fictícia/pixel azul.png');
+    assert.equal(r.titulo,'Raiz fictícia');assert.equal(r.imagens.length,2);assert.equal(r.imagens[0].caminho,'Raiz fictícia/pixel azul.png');
     const c=r.doc.content;assert.equal(c[0].type,'details');assert.equal(c[0].content[1].content[1].type,'details');assert.equal(c[0].content[1].content[1].content[0].content[0].text,'Toggle interno');assert.equal(c[1].content[0].content[0].text,'Outro toggle');
     const flat=[];const visita=n=>{flat.push(n);for(const c of n.content||[])visita(c)};visita(r.doc);
     for(const type of ['heading','bulletList','orderedList','taskList','taskItem','blockquote','callout','horizontalRule','paginaLink'])assert.ok(flat.some(n=>n.type===type),type);
@@ -26,7 +26,7 @@ test('Notion 1.43 no Chrome: conversor e importação com imagem persistida',{ti
     assert.deepEqual(flat.filter(n=>n.type==='taskItem').map(n=>n.attrs.checked),[true,false]);
     for(const mark of ['bold','italic','underline','strike','link'])assert.ok(flat.some(n=>n.marks?.some(m=>m.type===mark)),mark);
     assert.ok(flat.some(n=>n.marks?.some(m=>m.attrs?.codigo)));assert.ok(flat.some(n=>n.marks?.some(m=>m.attrs?.color==='var(--ntc-vermelho)'&&m.attrs.backgroundColor==='var(--ntb-azul)')));
-    assert.equal(flat.find(n=>n.type==='paginaLink').attrs.pagina,'pfilha');assert.ok(flat.some(n=>n.type==='table'&&n.content.length===2));assert.equal(r.simplificados,6);
+    assert.equal(flat.find(n=>n.type==='paginaLink').attrs.pagina,'pfilha');assert.ok(flat.some(n=>n.type==='table'&&n.content.length===2));assert.equal(r.simplificados,5);assert.ok(['Coluna A','Coluna B'].every(x=>flat.some(n=>n.type==='paragraph'&&n.content?.[0]?.text===x)));
     const serial=JSON.stringify(r.doc);assert.doesNotMatch(serial,/javascript:|onclick|onerror|window.ntAtaque|externa.png|data:image/);assert.equal(await ev('window.ntAtaque'),undefined);
     assert.equal(await ev(`ntNotionConverte('<h1>Sem title</h1><p>Texto</p>','Sem title 0123456789abcdef0123456789abcdef.html').titulo`),'Sem title');
   });

@@ -715,9 +715,20 @@ test('1.75.1 layout: legenda vai para baixo menor (.fc-leg) e verso separa seç�
   assert.match(frente,/^Qual o diagnóstico\?<div class="fc-leg">Legenda: TC de abdome\.<\/div>$/);
   const verso=ctx.fcFormataCard('<b>Bosniak IIF</b>.<br>• <b>Na imagem da frente:</b> septos finos.<br>• <b>Diferenciais cobrados:</b><br>• <b>Bosniak II</b>: até 3 septos.<br>• <b>Bosniak III</b>: septo ≥ 4 mm.<br>• <b>Na discursiva:</b> citar septos ≤ 2 mm.');
   assert.match(verso,/<div class="fc-dx"><b>Bosniak IIF<\/b><\/div>/);
-  assert.match(verso,/<div class="fc-sec fc-sec-img"><div class="fc-sec-t">Na imagem da frente<\/div><div>septos finos\.<\/div><\/div>/);
+  assert.match(verso,/<div class="fc-sec fc-sec-img fc-sec-fi"><div class="fc-sec-t">Na imagem da frente<\/div><div>septos finos\.<\/div><\/div>/);
   assert.match(verso,/<div class="fc-sec fc-sec-dif"><div class="fc-sec-t">Diferenciais cobrados<\/div><ul><li><b>Bosniak II<\/b>: até 3 septos\.<\/li><li><b>Bosniak III<\/b>: septo ≥ 4 mm\.<\/li><\/ul><\/div>/);
   assert.match(verso,/<div class="fc-sec fc-sec-disc"><div class="fc-sec-t">Na discursiva<\/div><div>citar septos ≤ 2 mm\.<\/div><\/div>/);
+});
+
+test('legendas e descrições das imagens ficam abaixo das fotos (fcCaps)',()=>{
+  const ctx=criaCtx({cards:[]});
+  const F=ctx.fcCaps(ctx.fcFormataCard('<i>Legenda: TC de abdome.</i><br>Qual o diagnóstico?'),{leg:true});
+  assert.equal(F.h,'Qual o diagnóstico?');assert.match(F.caps.leg,/fc-leg">Legenda: TC de abdome\./);
+  const V=ctx.fcCaps(ctx.fcFormataCard('<b>X</b>.<br>• <b>Na imagem da frente:</b> septos.<br>• <b>Imagem ilustrativa (Y — Radiopaedia):</b> massa.<br>• <b>No esquema:</b> tabela.<br>• <b>Na discursiva:</b> citar.'),{fi:true,vi:true});
+  assert.match(V.caps.fi,/Na imagem da frente/);assert.match(V.caps.vi,/Imagem ilustrativa[\s\S]*No esquema/);
+  assert.doesNotMatch(V.h,/Na imagem da frente|Imagem ilustrativa|No esquema/);assert.match(V.h,/Na discursiva/);
+  const sem=ctx.fcCaps(ctx.fcFormataCard('<i>Legenda: TC.</i><br>Pergunta?'),{leg:false});
+  assert.match(sem.h,/fc-leg/,'sem foto a legenda fica no lugar');
 });
 
 test('1.75.1 trava anti-repetição: card da mesma questão q já feita ou legenda diferente não volta',()=>{

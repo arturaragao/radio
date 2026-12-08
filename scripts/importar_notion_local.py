@@ -209,12 +209,14 @@ def converte(html, caminho, paginas):
                     rows.append({'type': 'tableRow', 'content': cs})
                 out.append({'type': 'table', 'content': rows}); continue
             cl = classes(e)
-            if 'column-list' in cl or 'equation' in cl or 'collection-content' in cl or 'source' in cl or tag in ('IFRAME', 'OBJECT', 'EMBED'):
+            if 'equation' in cl or 'collection-content' in cl or 'source' in cl or tag in ('IFRAME', 'OBJECT', 'EMBED'):
                 simplificados[0] += 1
-                texto = '\n'.join(c.get_text().strip() for c in filhos_el(e)) if 'column-list' in cl else e.get_text().strip()
+                texto = e.get_text().strip()
                 out.append(par(texto or e.get('title') or '[conteúdo incorporado simplificado]')); continue
             if tag == 'HR': out.append({'type': 'horizontalRule'}); continue
             if re.match(r'^H[1-3]$', tag): out.append({'type': 'heading', 'attrs': {'level': int(tag[1])}, 'content': inline(e, ms)}); continue
+            if tag == 'P' and e.find(['div', 'ul', 'ol', 'details', 'figure', 'img', 'table', 'p', 'h1', 'h2', 'h3', 'blockquote', 'hr']):
+                out.extend(blocos(e, m)); continue   # html.parser não fecha <p> ao ver bloco: texto inline e depois os filhos, na ordem
             if tag == 'P':
                 fl = filhos_el(e); a = fl[0] if len(fl) == 1 and fl[0].name == 'a' else None
                 pg = a and paginas.get(ref_notion(caminho, a.get('href')))

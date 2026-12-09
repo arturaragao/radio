@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.92.2 — 09/12/2026
+
+- Radio 1.92.2: qReusa mantém imagem visível ao virar flashcard ou responder questão
+
 ### 1.92.1 — 09/12/2026
 
 - Radio 1.92.1: barra das Notas sempre fina no topo; imagens mais rápidas e sem ícone quebrado

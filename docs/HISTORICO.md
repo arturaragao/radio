@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.92.1 — 09/12/2026
+
+- Radio 1.92.1: barra das Notas sempre fina no topo; imagens mais rápidas e sem ícone quebrado
+
 ### 1.92.0 — 09/12/2026
 
 - Radio 1.92.0: barra das Notas com respiro e ícone SVG de imagem; tela deitada usa a largura (Flashcards frente|verso, Questões imagem à esquerda)

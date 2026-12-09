@@ -60,4 +60,30 @@ test('1.92.1: barra das Notas estavel no topo e imagens sem icone quebrado', { t
     assert.equal(gal.depois, false);
     assert.equal(gal.opDepois, '1');
   });
+
+  await t.test('qReusa: virar flashcard ou responder questao nao esconde imagem ja carregada', async () => {
+    const r = await ev(`(async () => {
+      const box = document.createElement('div');
+      document.body.appendChild(box);
+      const px = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      box.innerHTML = '<span class="fc-img-w"><img class="fc-img" data-u="u1" src="' + px + '"></span><div class="gal"><div class="galm"><img data-u="u2" src="' + px + '"></div></div>';
+      await Promise.all([...box.querySelectorAll('img')].map(i => i.complete && i.naturalWidth ? Promise.resolve() : new Promise(ok => { i.onload = ok; i.onerror = ok; })));
+      const v = qGuarda(box);
+      box.innerHTML = '<span class="fc-img-w carregando"><img class="fc-img" data-u="u1" src="' + px + '"></span><div class="gal"><div class="galm"><img class="img-carregando" data-u="u2" src="' + px + '"></div></div>';
+      qReusa(box, v);
+      const fcW = box.querySelector('.fc-img-w'), fcIm = box.querySelector('.fc-img'), qIm = box.querySelector('.galm > img');
+      const res = {
+        fcCarg: fcW.classList.contains('carregando'),
+        fcOp: getComputedStyle(fcIm).opacity,
+        qCarg: qIm.classList.contains('img-carregando'),
+        qOp: getComputedStyle(qIm).opacity
+      };
+      box.remove();
+      return res;
+    })()`);
+    assert.equal(r.fcCarg, false);
+    assert.equal(r.fcOp, '1');
+    assert.equal(r.qCarg, false);
+    assert.equal(r.qOp, '1');
+  });
 });

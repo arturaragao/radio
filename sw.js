@@ -1,6 +1,6 @@
 // Service worker do Banco CBR: guarda o app para abrir sem internet e serve as imagens (./img/<arquivo>)
 // lendo do repositório privado com a chave do aparelho. Imagem vista uma vez fica no aparelho.
-const VERSAO = "bcbr-1.92.0";
+const VERSAO = "bcbr-1.92.1";
 const APP = ["./", "./index.html", "./shim.js", "./app.js", "./vendor/tiptap.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-mask.png", "./apple-touch-icon.png",
   "./laudos/config.js", "./laudos/laudos-app.js", "./laudos/ui/visor.js",
   "./laudos/lib/aprendizado.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
@@ -27,12 +27,18 @@ async function authProxy() { try { const c = await caches.open("bcbr-cfg"); cons
 // 1.79 (cota do GitHub): imagem fora da API REST. Cache-first permanente com UMA chave canônica (NFC, sem query); ausente: (a) servidor local do PC
 // (scripts/servidor_local.py, 127.0.0.1:8765, detectado em 300 ms), (b) raw.githubusercontent.com com a chave, (c) API contents só como último recurso, com orçamento por hora.
 const PORTA_LOCAL = 8765, ORCAMENTO_API_HORA = 300;
-let localAte = 0, localOk = false, rawBloqueadoAte = 0, apiUsos = [];
+let localAte = 0, localOk = false, localProm = null, rawBloqueadoAte = 0, apiUsos = [];
+const imgEmVoo = new Map();
 async function servidorLocal() {
   if (Date.now() < localAte) return localOk;
-  try { const r = await fetch(`http://127.0.0.1:${PORTA_LOCAL}/saude`, { cache: "no-store", signal: AbortSignal.timeout(300) }); localOk = r.ok; } catch (e) { localOk = false; }
-  localAte = Date.now() + (localOk ? 600000 : 120000);
-  return localOk;
+  if (localProm) return localProm;
+  localProm = (async () => {
+    try { const r = await fetch(`http://127.0.0.1:${PORTA_LOCAL}/saude`, { cache: "no-store", signal: AbortSignal.timeout(150) }); localOk = r.ok; } catch (e) { localOk = false; }
+    localAte = Date.now() + 600000;
+    localProm = null;
+    return localOk;
+  })();
+  return localProm;
 }
 function orcamentoApi() { const h = Date.now() - 3600000; apiUsos = apiUsos.filter((t) => t > h); return apiUsos.length < ORCAMENTO_API_HORA; }
 const chaveImg = (nome) => "./img/" + encPath(String(nome || "").normalize("NFC"));
@@ -43,16 +49,11 @@ async function buscaImagem(nome, tk, auth) {
       try { const r = await fetch(`http://127.0.0.1:${PORTA_LOCAL}/imagens/${encPath(nm)}`, { cache: "no-store" }); if (r.ok) return r; } catch (e) { break; }
     }
   }
-  if (Date.now() >= rawBloqueadoAte) {
+  if (auth?.url && auth?.session && !tk && Date.now() >= rawBloqueadoAte) {
     for (const nm of nomes) {
       let r;
-      if (auth?.url && auth?.session && !tk) {
-        try { r = await fetch(`${auth.url}/gh-raw/radio/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session } }); }
-        catch (e) { rawBloqueadoAte = Date.now() + 600000; break; }
-      } else {
-        try { r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/imagens/${encPath(nm)}`, tk ? { headers: { Authorization: "token " + tk } } : {}); }
-        catch (e) { rawBloqueadoAte = Date.now() + 600000; break; }   // CORS/rede: não insiste por 10 min
-      }
+      try { r = await fetch(`${auth.url}/gh-raw/radio/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session } }); }
+      catch (e) { rawBloqueadoAte = Date.now() + 600000; break; }
       if (r.ok) return r;
       if (r.status === 429 || r.status === 403) { pausaAte = Math.max(pausaAte, Date.now() + esperaLimite(r)); return r; }
       if (r.status !== 404) break;
@@ -96,15 +97,20 @@ async function imagem(req, nome) {
     }
   }
   if (pausaAte > Date.now()) return new Response("", { status: 429 });
-  const [tk, auth] = await Promise.all([token(), authProxy()]);
-  const r = await buscaImagem(nome, tk, auth);
-  if (!r || !r.ok) return new Response("", { status: r ? r.status : 404 });
-  pausaAte = 0;
-  const b = await r.blob();
-  if (!b.size || /text\/html|application\/json/i.test(b.type || "")) return new Response("", { status: 404 });
-  const tipo = MIME[ext] || b.type || "image/jpeg";
-  const resp = new Response(b, { headers: { "Content-Type": tipo } });
-  cache.put(chave, resp.clone()); return resp;
+  if (imgEmVoo.has(chave)) return (await imgEmVoo.get(chave)).clone();
+  const prom = (async () => {
+    const [tk, auth] = await Promise.all([token(), authProxy()]);
+    const r = await buscaImagem(nome, tk, auth);
+    if (!r || !r.ok) return new Response("", { status: r ? r.status : 404 });
+    pausaAte = 0;
+    const b = await r.blob();
+    if (!b.size || /text\/html|application\/json/i.test(b.type || "")) return new Response("", { status: 404 });
+    const tipo = MIME[ext] || b.type || "image/jpeg";
+    const resp = new Response(b, { headers: { "Content-Type": tipo } });
+    cache.put(chave, resp.clone()); return resp;
+  })();
+  imgEmVoo.set(chave, prom);
+  try { return (await prom).clone(); } finally { imgEmVoo.delete(chave); }
 }
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);

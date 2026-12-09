@@ -760,21 +760,27 @@
     imgCache.set(nome, Promise.resolve(u));
     return u;
   };
-  let imgLocalAte = 0, imgLocalOk = false, imgRawAte = 0;
+  let imgLocalAte = 0, imgLocalOk = false, imgLocalProm = null, imgRawAte = 0;
+  async function imgServidorLocal() {
+    if (Date.now() < imgLocalAte) return imgLocalOk;
+    if (imgLocalProm) return imgLocalProm;
+    imgLocalProm = (async () => {
+      try { imgLocalOk = (await fetch("http://127.0.0.1:8765/saude", { cache: "no-store", signal: AbortSignal.timeout(150) })).ok; } catch (e) { imgLocalOk = false; }
+      imgLocalAte = Date.now() + 600000;
+      imgLocalProm = null;
+      return imgLocalOk;
+    })();
+    return imgLocalProm;
+  }
   async function imgLocalOuRaw(nm) {
-    if (Date.now() >= imgLocalAte) {
-      try { imgLocalOk = (await fetch("http://127.0.0.1:8765/saude", { cache: "no-store", signal: AbortSignal.timeout(300) })).ok; } catch (e) { imgLocalOk = false; }
-      imgLocalAte = Date.now() + (imgLocalOk ? 600000 : 120000);
-    }
-    if (imgLocalOk) { try { const r = await fetch("http://127.0.0.1:8765/imagens/" + encPath(nm), { cache: "no-store" }); if (r.ok) return r; } catch (e) {} }
+    if (await imgServidorLocal()) { try { const r = await fetch("http://127.0.0.1:8765/imagens/" + encPath(nm), { cache: "no-store" }); if (r.ok) return r; } catch (e) {} }
     if (Date.now() < imgRawAte) return null;
     const sess = !tok() ? sessaoGoogle() : null;
     if (sess) {
       try { return await fetch(`${sess.url}/gh-raw/radio/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + sess.sessionToken } }); }
       catch (e) { imgRawAte = Date.now() + 600000; return null; }
     }
-    try { return await fetch(`https://raw.githubusercontent.com/${REPO}/main/imagens/${encPath(nm)}`, { headers: { Authorization: "token " + tok() } }); }
-    catch (e) { imgRawAte = Date.now() + 600000; return null; }
+    return null;
   }
   const imgMime = (nm, tp) => ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml", avif: "image/avif" }[String(nm || "").split(".").pop().toLowerCase()]) || tp || "image/jpeg";
   async function imgDireto(nomeOrig) {
@@ -831,12 +837,12 @@
     if (!el || el.tagName !== "IMG") return;
     const src = String(el.getAttribute("src") || ""), m = src.match(/(?:^|\/)(?:img|imagens)\/([^?#]+)$/);
     if (!m || el.dataset.bcbrTentou === src) {
-      if (el.classList.contains("fc-img") && el.dataset.bcbrTentou) el.hidden = true;
+      if (el.classList.contains("fc-img") && el.dataset.bcbrTentou) (el.closest(".fc-img-w") || el).hidden = true;
       return;
     }
     el.dataset.bcbrTentou = src;
     let nome = m[1]; try { nome = decodeURIComponent(nome); } catch (e) {}
-    imgDireto(nome).then((u) => { el.hidden = false; el.src = u; }).catch(() => { if (el.classList.contains("fc-img")) el.hidden = true; });
+    imgDireto(nome).then((u) => { const w = el.closest(".fc-img-w"); if (w) w.hidden = false; el.hidden = false; el.src = u; }).catch(() => { if (el.classList.contains("fc-img")) (el.closest(".fc-img-w") || el).hidden = true; });
   }, true);
   // 1.79: sem listener "load" que relia toda <img> pela API; só a falha (listener "error" acima) aciona imgDireto.
   Object.assign(window.BCBR, { imgDireto, passarChaveSW, carregarDados, kvGet });

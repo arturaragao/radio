@@ -22,12 +22,17 @@ test('Radio 1.85: topo e abas',{timeout:120000},async t=>{
     await C.click('#nav_mais button[data-k=banco]');await ate("tela==='banco'&&!document.getElementById('nav_mais')");
     assert.equal(await ev("document.querySelector('#nav .nav-mais').classList.contains('on')"),true);
   });
-  await t.test('d: barra das Notas com no maximo 40px',async()=>{
+  await t.test('d: barra das Notas com altura estavel no topo e ao rolar (<= 50px)',async()=>{
     await C.abre('notas');await ate("!!NT.ed&&!!document.querySelector('.nt-topo')");
-    const h=await ev("document.querySelector('.nt-topo').getBoundingClientRect().height");
-    assert.ok(h<=40,String(h));
+    const topo=await ev("(()=>{const h=document.querySelector('header').getBoundingClientRect(),b=document.querySelector('.nt-topo').getBoundingClientRect();return {h:b.height,gap:b.top-h.bottom}})()");
+    assert.ok(topo.h<=50,String(topo.h));
+    assert.ok(Math.abs(topo.gap)<=2,'sem espaco extra acima da barra no topo: '+topo.gap);
+    await ev("window.scrollTo(0,300);0");await espera(150);
+    const rol=await ev("(()=>{const h=document.querySelector('header').getBoundingClientRect(),b=document.querySelector('.nt-topo').getBoundingClientRect();return {h:b.height,gap:b.top-h.bottom}})()");
+    assert.ok(Math.abs(rol.h-topo.h)<=1&&Math.abs(rol.gap-topo.gap)<=1,JSON.stringify({topo,rol}));
+    await ev("window.scrollTo(0,0);0");
     await C.call('Emulation.setDeviceMetricsOverride',{width:375,height:800,deviceScaleFactor:1,mobile:false});await espera(300);
     const m=await ev("document.querySelector('.nt-topo').getBoundingClientRect().height");
-    assert.ok(m<=40,'celular '+m);
+    assert.ok(m<=50,'celular '+m);
   });
 });

@@ -1,4 +1,4 @@
-// Banco CBR app 1.92.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.92.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3629,6 +3629,7 @@ function ntImgsPagina(c){
 }
 
 // Imagem: nó próprio (largura em %, arquivo vem do repositório privado via ./img/…, com o plano B do shim se o service worker falhar).
+let ntImgN=0,ntImgT=0;
 function ntImagem(){
   return TT.ext.Image.extend({
     parseHTML(){return [{tag:'img[src^="./img/"]'},{tag:'img[data-nt-src^="./img/"]'}]},   // imagens de fora (Word, páginas) não entram; a cópia 1.56 traz data URL + data-nt-src
@@ -3637,15 +3638,31 @@ function ntImagem(){
       const wrap=document.createElement('div');wrap.className='nt-img-wrap';
       const img=document.createElement('img');img.className='nt-img';img.alt='Imagem da nota';img.draggable=false;img.loading='lazy';img.decoding='async';
       wrap.appendChild(img);
+      if(!ntImgT)ntImgT=setTimeout(()=>{ntImgN=0;ntImgT=0},400);
+      if(++ntImgN<=6){img.loading='eager';try{img.fetchPriority='high'}catch(x){}}
+      const dims=()=>{try{return JSON.parse(localStorage.getItem('bcbr_imgdim')||'{}')}catch(x){return {}}};
+      let tErro=0;
+      const ok=()=>{
+        clearTimeout(tErro);wrap.classList.remove('carregando','erro');wrap.style.aspectRatio='';
+        const nm=wrap.dataset.img;if(!(nm&&img.naturalWidth))return;
+        try{const d=dims();if(!d[nm]){d[nm]=[img.naturalWidth,img.naturalHeight];const ks=Object.keys(d);if(ks.length>400)delete d[ks[0]];localStorage.setItem('bcbr_imgdim',JSON.stringify(d))}}catch(x){}
+      };
+      const falha=()=>{clearTimeout(tErro);tErro=setTimeout(()=>{if(img.complete&&img.naturalWidth)return;wrap.classList.remove('carregando');wrap.classList.add('erro')},window.__ntImgErroMs||4000)};
       // 1.86.0: enquanto carrega, bloco neutro com brilho (nunca o icone de imagem quebrada); em erro, aviso discreto com toque para tentar de novo
-      const er=document.createElement('span');er.className='nt-img-erro';er.contentEditable='false';er.textContent='Imagem não carregou · tocar para tentar de novo';er.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();wrap.classList.remove('erro');wrap.classList.add('carregando');pinta(atual,true)});wrap.appendChild(er);
-      img.addEventListener('load',()=>wrap.classList.remove('carregando','erro'));
-      img.addEventListener('error',()=>{if(img.getAttribute('src')){wrap.classList.remove('carregando');wrap.classList.add('erro')}});
+      const er=document.createElement('span');er.className='nt-img-erro';er.contentEditable='false';er.textContent='Imagem não carregou · tocar para tentar de novo';er.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();wrap.classList.remove('erro');wrap.classList.add('carregando');delete img.dataset.bcbrTentou;pinta(atual,true)});wrap.appendChild(er);
+      img.addEventListener('load',ok);
+      img.addEventListener('error',()=>{if(img.getAttribute('src'))falha()});
       const pinta=(n,again)=>{
         const nome=ntNomeImg(n.attrs.src);
         wrap.dataset.img=nome;
         const srcN=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';
-        if(again||img.getAttribute('src')!==srcN){wrap.classList.remove('erro');img.removeAttribute('src');img.src=srcN;if(!img.complete||!srcN)wrap.classList.add('carregando')}
+        if(again||img.getAttribute('src')!==srcN){
+          clearTimeout(tErro);wrap.classList.remove('erro');
+          const dm=nome&&dims()[nome];if(dm)wrap.style.aspectRatio=dm[0]+'/'+dm[1];
+          wrap.classList.add('carregando');
+          img.removeAttribute('src');img.src=srcN;
+          if(img.complete&&img.naturalWidth)ok();
+        }
         wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';
         img.style.width=n.attrs.largura?'100%':'';
         const env=!!(nome&&NT_IMG_ENVIANDO.has(nome));
@@ -9304,9 +9321,13 @@ function fcFonteImg(ref){
   const fonte=/^pr_/.test(f)?'questão do banco (PersonalRad)':/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(f)?'questão do banco (cópia do Notion)':/^statdx/i.test(f)?'StatDx':/^(rp_|radiopaedia)/i.test(f)?'Radiopaedia':/^po-/.test(f)?'Pathology Outlines':/^nota-aula-|^pf-/.test(f)?'aula (slides/PDF)':/^nota-/.test(f)?'Notas do app':/\.svg$/i.test(f)||/^esquema/i.test(f)?'esquema desenhado pela IA':'outra fonte';
   return fonte;   // 1.91.1: sem o nome do arquivo (fica no title)
 }
+function fcPrecarregaImgs(arr){
+  if(typeof Image==='undefined'||!arr?.length)return;
+  arr.map(fcImgRef).filter(Boolean).forEach(ref=>{const s=imgSrc(ref);if(s){const im=new Image();im.src=s}});
+}
 function fcImgsHtml(arr){
   const list=(arr||[]).map(fcImgRef).filter(u=>u&&imgSrc(u));if(!list.length)return '';
-  return `<div class="fc-imgs">${list.map(ref=>`<img class="fc-img" src="${esc(imgSrc(ref))}" data-u="${esc(ref)}" onclick="zoom('${esc(ref.replace(/'/g,"\\'"))}')" loading="lazy" alt="Imagem do flashcard" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))this.hidden=true">`).join('')}</div><div class="fc-fonte">${[...new Set(list.map(fcFonteImg))].map(x=>`<span>Fonte: ${esc(x)}</span>`).join('')}</div>`;
+  return `<div class="fc-imgs">${list.map(ref=>`<span class="fc-img-w carregando"><img class="fc-img" src="${esc(imgSrc(ref))}" data-u="${esc(ref)}" onclick="zoom('${esc(ref.replace(/'/g,"\\'"))}')" loading="eager" fetchpriority="high" decoding="async" alt="Imagem do flashcard" onload="this.parentNode?.classList.remove('carregando')" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))(this.parentNode||this).hidden=true"></span>`).join('')}</div><div class="fc-fonte">${[...new Set(list.map(fcFonteImg))].map(x=>`<span>Fonte: ${esc(x)}</span>`).join('')}</div>`;
 }
 function fcAvSalvaReg(c,voto,motivo=''){
   const now=Math.max(Date.now(),(fcAv[c.id]?.u||0)+1),reg={id:c.id,tema:c.tg||'',frente:fcTxt(c.f),verso:fcTxt(c.v||''),voto,motivo:String(motivo||'').trim(),data:new Date(now).toISOString(),u:now};
@@ -9733,6 +9754,8 @@ function vFcStudy(){
   const id=ids[fq.i],c=cardBy(id),f=fcFace(c),r=rs[id],s=(r&&r.p!==undefined)?(r.p||FC0()):fst(id),inRe=!!fq.re?.[id];
   const lbl=g=>fcNext(s,g,inRe).lb,av=fcAv[id],edAv=fcAvEdit&&fcAvEdit.id===id,meta=fcMeta(c);
   const imgsF=fcImgsHtml(c.fi),imgsV=fcImgsHtml(c.vi);
+  if(!fq.shown&&c.vi?.length)fcPrecarregaImgs(c.vi);
+  if(fq.i+1<ids.length){const prox=cardBy(ids[fq.i+1]);if(prox?.fi?.length)fcPrecarregaImgs(prox.fi)}
   const FC=fcCaps(f.f,{leg:!!imgsF}),BC=fcCaps(f.b||'',{fi:false,vi:!!imgsV});   // 1.91.1: "Na imagem da frente" volta ao verso, logo após a 1ª célula
   const rodInfo=[c.tg,meta.tema&&!String(c.tg||'').includes(meta.tema)?meta.tema:'',meta.fonte].filter(Boolean).join(' · ');
   const avHtml=`<div class="fcard-rod">${rodInfo?`<span class="mut" style="font-size:.78rem">${esc(rodInfo)}</span>`:'<span></span>'}<div class="fc-av"><button type="button" class="ok ${av?.voto===1?'on':''}" aria-label="Gostei do cartão" aria-pressed="${av?.voto===1}" title="Gostei" onclick="fcAvVota(1)">👍</button><button type="button" class="bad ${av?.voto===-1?'on':''}" aria-label="Não gostei do cartão" aria-pressed="${av?.voto===-1}" title="Não gostei" onclick="fcAvVota(-1)">👎</button></div></div>${av?.voto===-1&&!edAv?`<div class="fc-av-mot mut">${av.motivo?`Motivo: ${esc(av.motivo)}`:'Marcado como não gostei'} <button type="button" class="fc-av-ed" onclick="fcAvEditar()">Editar motivo</button></div>`:''}${edAv?`<div class="fc-av-box"><input id="fc_av_txt" placeholder="O que não gostou?" value="${esc(fcAvEdit.txt)}" oninput="fcAvEdit.txt=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();fcAvSalva()}else if(event.key==='Escape'){event.preventDefault();fcAvCancela()}"><div class="row" style="margin-top:6px"><button type="button" class="b" style="padding:5px 12px;font-size:.82rem" onclick="fcAvSalva()">Salvar</button><button type="button" class="b s" style="padding:5px 12px;font-size:.82rem" onclick="fcAvCancela()">Cancelar</button></div></div>`:''}`;
@@ -10210,10 +10233,10 @@ function galInner(q,t){
   const L=galLista(q,t),k=q.id+'_'+t;if(!L.length)return'';
   let i=gIdx[k]||0;if(i>=L.length)i=0;const x=L[i],n=L.length;
   return `<div class="galm">${n>1?`<button class="galb" aria-label="Imagem anterior" onclick="galVai('${q.id}','${t}',-1)">‹</button>`:''}
-    <img src="${imgSrc(x.u)}" data-u="${x.u}" onclick="zoom('${x.u}')" alt="Imagem ${i+1} de ${n}" fetchpriority="high">
+    <img class="img-carregando" src="${imgSrc(x.u)}" data-u="${x.u}" onclick="zoom('${x.u}')" alt="Imagem ${i+1} de ${n}" fetchpriority="high" decoding="async" onload="this.classList.remove('img-carregando')" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))this.classList.remove('img-carregando')">
     ${n>1?`<button class="galb dir" aria-label="Próxima imagem" onclick="galVai('${q.id}','${t}',1)">›</button><span class="galn">${i+1}/${n}</span>`:''}</div>
     ${x.leg&&gLeg[k]!==false?`<div class="gall md">${md(x.leg)}</div>`:''}
-    ${n>1?`<div class="galt">${L.map((y,j)=>`<img src="${imgSrc(y.u)}" data-u="${y.u}" class="${j===i?'on':''}" onclick="galVai('${q.id}','${t}',0,${j})" alt="Miniatura ${j+1}">`).join('')}</div>`:''}`;
+    ${n>1?`<div class="galt">${L.map((y,j)=>`<img src="${imgSrc(y.u)}" data-u="${y.u}" class="${j===i?'on ':''}img-carregando" onclick="galVai('${q.id}','${t}',0,${j})" alt="Miniatura ${j+1}" onload="this.classList.remove('img-carregando')" onerror="if(!this.dataset.bcbrTentou||!/(?:^|\\/)img\\//.test(this.getAttribute('src')||''))this.classList.remove('img-carregando')">`).join('')}</div>`:''}`;
 }
 function galeria(q,t,leg=true){gLeg[q.id+'_'+t]=leg;const h=galInner(q,t);return h?`<div class="gal" id="gal_${q.id}_${t}">${h}</div>`:''}
 function galVai(id,t,d,abs){const q=QID[id],n=galLista(q,t).length,k=id+'_'+t;

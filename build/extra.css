@@ -375,9 +375,10 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
   body.emfc .fcard:has(>hr) .fc-img{max-height:calc(100vh - 250px)}
   /* varias imagens: lado a lado encolhendo (3+ quebram em 2 fileiras) */
   body.emfc .fc-imgs{flex-wrap:nowrap}
-  body.emfc .fc-imgs>.fc-img{flex:0 1 auto;min-width:0}
-  body.emfc .fc-imgs:has(>.fc-img:nth-child(3)){flex-wrap:wrap}
-  body.emfc .fc-imgs:has(>.fc-img:nth-child(3))>.fc-img{max-height:calc((100vh - 300px) / 2);max-width:calc(50% - 4px)}
+  body.emfc .fc-imgs>.fc-img,body.emfc .fc-imgs>.fc-img-w{flex:0 1 auto;min-width:0}
+  body.emfc .fc-imgs:has(>.fc-img:nth-child(3)),body.emfc .fc-imgs:has(>.fc-img-w:nth-child(3)){flex-wrap:wrap}
+  body.emfc .fc-imgs:has(>.fc-img:nth-child(3))>.fc-img,body.emfc .fc-imgs:has(>.fc-img-w:nth-child(3))>.fc-img-w{max-width:calc(50% - 4px)}
+  body.emfc .fc-imgs:has(>.fc-img:nth-child(3)) .fc-img,body.emfc .fc-imgs:has(>.fc-img-w:nth-child(3)) .fc-img{max-height:calc((100vh - 300px) / 2)}
   /* Questoes no layout padrao (Compacto): imagem fixa a esquerda, enunciado e alternativas a direita (igual ao "Lado a lado") */
   body.emquiz.lay-compacto main{max-width:min(1640px,100%)}
   body.emquiz.lay-compacto .qlay>div:first-child>.card:has(>.imgs .gal){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:18px;align-items:start}
@@ -385,3 +386,12 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
   body.emquiz.lay-compacto .qlay>div:first-child>.card:has(>.imgs .gal)>.imgs{grid-column:1;grid-row:1 / span 60;position:sticky;top:64px;margin:0}
   body.emquiz.lay-compacto .card>.imgs .gal .galm>img{max-height:calc(100vh - 170px)}
 }
+
+/* 1.92.1: imagens de Flashcards e Questoes sem icone quebrado enquanto carregam */
+.fc-img-w{position:relative;display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-width:0}
+.fc-img-w.carregando{min-width:min(100%,260px);min-height:160px;border-radius:10px;background:var(--card2);overflow:hidden}
+.fc-img-w.carregando::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--tx) 9%,transparent),transparent);transform:translateX(-100%);animation:fc-shimmer 1.3s ease-in-out infinite}
+@keyframes fc-shimmer{to{transform:translateX(100%)}}
+.fc-img-w.carregando .fc-img{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.gal .galm>img.img-carregando,.gal .galt>img.img-carregando{opacity:0}
+@media(prefers-reduced-motion:reduce){.fc-img-w.carregando::before{animation:none}}

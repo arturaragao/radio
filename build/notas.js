@@ -846,6 +846,7 @@ function ntImgsPagina(c){
 }
 
 // Imagem: nó próprio (largura em %, arquivo vem do repositório privado via ./img/…, com o plano B do shim se o service worker falhar).
+let ntImgN=0,ntImgT=0;
 function ntImagem(){
   return TT.ext.Image.extend({
     parseHTML(){return [{tag:'img[src^="./img/"]'},{tag:'img[data-nt-src^="./img/"]'}]},   // imagens de fora (Word, páginas) não entram; a cópia 1.56 traz data URL + data-nt-src
@@ -854,15 +855,31 @@ function ntImagem(){
       const wrap=document.createElement('div');wrap.className='nt-img-wrap';
       const img=document.createElement('img');img.className='nt-img';img.alt='Imagem da nota';img.draggable=false;img.loading='lazy';img.decoding='async';
       wrap.appendChild(img);
+      if(!ntImgT)ntImgT=setTimeout(()=>{ntImgN=0;ntImgT=0},400);
+      if(++ntImgN<=6){img.loading='eager';try{img.fetchPriority='high'}catch(x){}}
+      const dims=()=>{try{return JSON.parse(localStorage.getItem('bcbr_imgdim')||'{}')}catch(x){return {}}};
+      let tErro=0;
+      const ok=()=>{
+        clearTimeout(tErro);wrap.classList.remove('carregando','erro');wrap.style.aspectRatio='';
+        const nm=wrap.dataset.img;if(!(nm&&img.naturalWidth))return;
+        try{const d=dims();if(!d[nm]){d[nm]=[img.naturalWidth,img.naturalHeight];const ks=Object.keys(d);if(ks.length>400)delete d[ks[0]];localStorage.setItem('bcbr_imgdim',JSON.stringify(d))}}catch(x){}
+      };
+      const falha=()=>{clearTimeout(tErro);tErro=setTimeout(()=>{if(img.complete&&img.naturalWidth)return;wrap.classList.remove('carregando');wrap.classList.add('erro')},window.__ntImgErroMs||4000)};
       // 1.86.0: enquanto carrega, bloco neutro com brilho (nunca o icone de imagem quebrada); em erro, aviso discreto com toque para tentar de novo
-      const er=document.createElement('span');er.className='nt-img-erro';er.contentEditable='false';er.textContent='Imagem não carregou · tocar para tentar de novo';er.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();wrap.classList.remove('erro');wrap.classList.add('carregando');pinta(atual,true)});wrap.appendChild(er);
-      img.addEventListener('load',()=>wrap.classList.remove('carregando','erro'));
-      img.addEventListener('error',()=>{if(img.getAttribute('src')){wrap.classList.remove('carregando');wrap.classList.add('erro')}});
+      const er=document.createElement('span');er.className='nt-img-erro';er.contentEditable='false';er.textContent='Imagem não carregou · tocar para tentar de novo';er.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();wrap.classList.remove('erro');wrap.classList.add('carregando');delete img.dataset.bcbrTentou;pinta(atual,true)});wrap.appendChild(er);
+      img.addEventListener('load',ok);
+      img.addEventListener('error',()=>{if(img.getAttribute('src'))falha()});
       const pinta=(n,again)=>{
         const nome=ntNomeImg(n.attrs.src);
         wrap.dataset.img=nome;
         const srcN=(nome&&window.BCBR?.imgPronta?.(nome))||n.attrs.src||'';
-        if(again||img.getAttribute('src')!==srcN){wrap.classList.remove('erro');img.removeAttribute('src');img.src=srcN;if(!img.complete||!srcN)wrap.classList.add('carregando')}
+        if(again||img.getAttribute('src')!==srcN){
+          clearTimeout(tErro);wrap.classList.remove('erro');
+          const dm=nome&&dims()[nome];if(dm)wrap.style.aspectRatio=dm[0]+'/'+dm[1];
+          wrap.classList.add('carregando');
+          img.removeAttribute('src');img.src=srcN;
+          if(img.complete&&img.naturalWidth)ok();
+        }
         wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';
         img.style.width=n.attrs.largura?'100%':'';
         const env=!!(nome&&NT_IMG_ENVIANDO.has(nome));

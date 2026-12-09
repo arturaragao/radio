@@ -1,6 +1,6 @@
 /* Notas 1.39.0 — uma página estilo Notion (Tiptap): sem cartões, texto corrido, toggles, listas, imagens */
 /* 1.41: texto bem mais largo (a aba Notas ocupa quase toda a largura; antes 820 px) */
-main:has(.nt){max-width:min(1560px,100%)}
+main:has(.nt){max-width:min(1560px,100%);padding-top:0}
 html:has(.nt){scrollbar-gutter:stable}
 .nt{max-width:none;margin:0;padding:0 0 120px}
 .nt-topo{position:sticky;top:var(--nt-top,0px);z-index:4;display:flex;align-items:center;gap:8px;padding:6px 0;margin-bottom:6px;background:var(--bg);border-bottom:1px solid var(--bd)}
@@ -425,10 +425,12 @@ body .nt-barra-l{padding:0}
 .nt-lat-topo{display:none}
 .nt-img-erro{display:none}
 .nt-img-wrap{position:relative}
-.nt-img-wrap.carregando{min-height:140px;border-radius:8px;background:linear-gradient(100deg,var(--card2) 30%,color-mix(in srgb,var(--card2) 55%,var(--bg)) 50%,var(--card2) 70%);background-size:220% 100%;animation:nt-brilho 1.3s ease-in-out infinite}
-.nt-img-wrap.carregando .nt-img{opacity:0}
-.nt-img-wrap.erro{min-height:96px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;width:100%!important}
+.nt-img-wrap.carregando,.nt-img-wrap.erro{position:relative;min-width:min(100%,320px);min-height:140px;border-radius:10px;background:var(--card2);overflow:hidden}
+.nt-img-wrap.carregando .nt-img,.nt-img-wrap.erro .nt-img{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .nt-img-wrap.erro .nt-img{display:none}
+.nt-img-wrap.carregando .nt-img-h,.nt-img-wrap.erro .nt-img-h{display:none}
+.nt-img-wrap.carregando{background:linear-gradient(100deg,var(--card2) 30%,color-mix(in srgb,var(--card2) 55%,var(--bg)) 50%,var(--card2) 70%);background-size:220% 100%;animation:nt-brilho 1.3s ease-in-out infinite}
+.nt-img-wrap.erro{min-height:96px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;width:100%!important}
 .nt-img-wrap.erro .nt-img-erro{display:block;padding:12px 16px;color:var(--mut);font-size:.85rem;text-align:center;cursor:pointer}
 @keyframes nt-brilho{from{background-position:120% 0}to{background-position:-120% 0}}
 @media(prefers-reduced-motion:reduce){.nt-img-wrap.carregando{animation:none}}

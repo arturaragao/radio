@@ -1,6 +1,6 @@
 // Service worker do Banco CBR: guarda o app para abrir sem internet e serve as imagens (./img/<arquivo>)
 // lendo do repositório privado com a chave do aparelho. Imagem vista uma vez fica no aparelho.
-const VERSAO = "bcbr-1.92.2";
+const VERSAO = "bcbr-1.92.3";
 const APP = ["./", "./index.html", "./shim.js", "./app.js", "./vendor/tiptap.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-mask.png", "./apple-touch-icon.png",
   "./laudos/config.js", "./laudos/laudos-app.js", "./laudos/ui/visor.js",
   "./laudos/lib/aprendizado.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
@@ -52,7 +52,7 @@ async function buscaImagem(nome, tk, auth) {
   if (auth?.url && auth?.session && !tk && Date.now() >= rawBloqueadoAte) {
     for (const nm of nomes) {
       let r;
-      try { r = await fetch(`${auth.url}/gh-raw/radio/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session } }); }
+      try { r = await fetch(`${auth.url}/gh-raw/radio/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session }, signal: AbortSignal.timeout(15000) }); }
       catch (e) { rawBloqueadoAte = Date.now() + 600000; break; }
       if (r.ok) return r;
       if (r.status === 429 || r.status === 403) { pausaAte = Math.max(pausaAte, Date.now() + esperaLimite(r)); return r; }
@@ -65,9 +65,9 @@ async function buscaImagem(nome, tk, auth) {
   for (const nm of nomes) {
     apiUsos.push(Date.now());
     if (auth?.url && auth?.session && !tk) {
-      r = await fetch(`${auth.url}/gh/radio/contents/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session, Accept: "application/vnd.github.raw" } });
+      r = await fetch(`${auth.url}/gh/radio/contents/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + auth.session, Accept: "application/vnd.github.raw" }, signal: AbortSignal.timeout(15000) }).catch(() => new Response("", { status: 504 }));
     } else {
-      r = await fetch(`https://api.github.com/repos/${REPO}/contents/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github.raw" } });
+      r = await fetch(`https://api.github.com/repos/${REPO}/contents/imagens/${encPath(nm)}`, { headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github.raw" }, signal: AbortSignal.timeout(15000) }).catch(() => new Response("", { status: 504 }));
     }
     if (r.status === 403 || r.status === 429) {
       if (r.status === 429 || r.headers?.get?.("x-ratelimit-remaining") === "0" || r.headers?.get?.("retry-after")) pausaAte = Math.max(pausaAte, Date.now() + esperaLimite(r));

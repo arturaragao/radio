@@ -66,6 +66,7 @@ http.createServer((req, res) => {
     if (p.startsWith(D) && fs.existsSync(p) && fs.statSync(p).isFile()) return j({ sha: 'x', content: fs.readFileSync(p).toString('base64'), encoding: 'base64' });
     res.writeHead(404); return res.end('{}');
   }
+  if (u.startsWith('/img/pendura-')) return;   // 1.92.3: pedido de imagem que nunca responde (teste do vigia das Notas)
   if (u === '/sw.js' && process.env.BCBR_SW === '1') { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return res.end(fs.readFileSync(path.join(RAIZ, 'sw.js'), 'utf8').replace('if (u.origin !== location.origin) return;', 'if (u.origin !== location.origin || u.pathname.startsWith("/api/")) return;')); }
   if (u === '/sw.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(SW_NULO); }
   const rel = u === '/' ? '/index.html' : u, p = path.join(RAIZ, rel);

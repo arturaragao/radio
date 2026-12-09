@@ -858,13 +858,21 @@ function ntImagem(){
       if(!ntImgT)ntImgT=setTimeout(()=>{ntImgN=0;ntImgT=0},400);
       if(++ntImgN<=6){img.loading='eager';try{img.fetchPriority='high'}catch(x){}}
       const dims=()=>{try{return JSON.parse(localStorage.getItem('bcbr_imgdim')||'{}')}catch(x){return {}}};
-      let tErro=0;
+      let tErro=0,tPend=0;
       const ok=()=>{
-        clearTimeout(tErro);wrap.classList.remove('carregando','erro');wrap.style.aspectRatio='';
+        clearTimeout(tErro);clearTimeout(tPend);wrap.classList.remove('carregando','erro');wrap.style.aspectRatio='';
         const nm=wrap.dataset.img;if(!(nm&&img.naturalWidth))return;
         try{const d=dims();if(!d[nm]){d[nm]=[img.naturalWidth,img.naturalHeight];const ks=Object.keys(d);if(ks.length>400)delete d[ks[0]];localStorage.setItem('bcbr_imgdim',JSON.stringify(d))}}catch(x){}
       };
       const falha=()=>{clearTimeout(tErro);tErro=setTimeout(()=>{if(img.complete&&img.naturalWidth)return;wrap.classList.remove('carregando');wrap.classList.add('erro')},window.__ntImgErroMs||4000)};
+      // 1.92.3: vigia — pedido parado (service worker/rede sem resposta nem erro) não deixa o bloco cinza para sempre: visível e ainda carregando → baixa direto (plano B do shim); falhou → aviso de erro
+      const vigia=()=>{clearTimeout(tPend);tPend=setTimeout(()=>{
+        if(!wrap.isConnected||!wrap.classList.contains('carregando')||(img.complete&&img.naturalWidth))return;
+        const r=wrap.getBoundingClientRect(),perto=wrap.offsetParent&&r.bottom>-1500&&r.top<innerHeight+1500;
+        if(!perto){vigia();return}
+        const nm=wrap.dataset.img;
+        (nm&&window.BCBR?.imgDireto?window.BCBR.imgDireto(nm):Promise.reject()).then(u=>{if(wrap.dataset.img===nm&&img.getAttribute('src')!==u){img.loading='eager';img.src=u}}).catch(()=>{if(wrap.classList.contains('carregando')){wrap.classList.remove('carregando');wrap.classList.add('erro')}});
+      },window.__ntImgPendMs||8000)};
       // 1.86.0: enquanto carrega, bloco neutro com brilho (nunca o icone de imagem quebrada); em erro, aviso discreto com toque para tentar de novo
       const er=document.createElement('span');er.className='nt-img-erro';er.contentEditable='false';er.textContent='Imagem não carregou · tocar para tentar de novo';er.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();wrap.classList.remove('erro');wrap.classList.add('carregando');delete img.dataset.bcbrTentou;pinta(atual,true)});wrap.appendChild(er);
       img.addEventListener('load',ok);
@@ -878,7 +886,7 @@ function ntImagem(){
           const dm=nome&&dims()[nome];if(dm)wrap.style.aspectRatio=dm[0]+'/'+dm[1];
           wrap.classList.add('carregando');
           img.removeAttribute('src');img.src=srcN;
-          if(img.complete&&img.naturalWidth)ok();
+          if(img.complete&&img.naturalWidth)ok();else vigia();
         }
         wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';
         img.style.width=n.attrs.largura?'100%':'';

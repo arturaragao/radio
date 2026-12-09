@@ -1,4 +1,4 @@
-// Banco CBR app 1.91.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.92.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3983,7 +3983,7 @@ const ntSlash=c=>ntSugestao(c,{nome:'slashNotas',char:'/',
 const NT_BARRA=[
   ['bold','<b>B</b>','Negrito (Ctrl+B)'],['italic','<i>I</i>','Itálico (Ctrl+I)'],['underline','<u>U</u>','Sublinhado (Ctrl+U)'],['strike','<s>S</s>','Tachado (Ctrl+Shift+S)'],
   ['cor','A▾','Cor do texto e realce (Ctrl+Shift+H aplica a cor padrão)'],
-  ['toggle','▸','Toggle (> )'],['ul','•≡','Lista com marcadores (- )'],['ol','1≡','Lista numerada (1. )'],['imagem','🖼','Inserir imagens (várias de uma vez)'],null,
+  ['toggle','▸','Toggle (> )'],['ul','•≡','Lista com marcadores (- )'],['ol','1≡','Lista numerada (1. )'],['imagem','<svg class="nt-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.8" cy="9.6" r="1.6"/><path d="M20.5 15.6l-4.6-4.6-8.6 8.4"/></svg>','Inserir imagens (várias de uma vez)'],null,
   ['frase','✚<span class="nt-bt-t"> Frase</span>','Salvar o texto selecionado como frase-padrão (insira com /Frase)'],['frases','📋','Gerenciar frases-padrão'],['hist','🕘<span class="nt-bt-t"> Histórico</span>','Histórico de versões das notas'],null,
   ['atalhos','⌨<span class="nt-bt-t"> Atalhos</span>','Atalhos e funções (Ctrl+/)']];
 const NT_BARRA_OCULTA=['frase','frases','hist','atalhos'];   // 1.49/1.50: escondidos da barra (Histórico e Atalhos foram para o menu ⋯)

@@ -360,3 +360,28 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
 
 /* 1.91: fonte de cada imagem, discreta, abaixo das imagens */
 .fc-fonte{display:flex;flex-direction:column;gap:2px;margin:4px 0 2px;font-size:.7rem;color:var(--mut);word-break:break-all;text-align:center}
+
+/* 1.92.0: tela horizontal (monitor deitado) — aproveita a largura em vez de rolar. Tela em pe continua como estava. */
+@media(min-width:1100px) and (min-aspect-ratio:5/4){
+  /* Flashcards: frente (pergunta + imagem) fixa a esquerda, resposta a direita */
+  body.emfc main{max-width:min(1640px,100%);padding-top:10px}
+  body.emfc .fcbar{margin-bottom:8px}
+  body.emfc .fc-img{max-height:calc(100vh - 330px);min-height:0}
+  body.emfc .fcard:has(>hr){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:26px;align-items:start;text-align:left}
+  body.emfc .fcard:has(>hr)>*{grid-column:2}
+  body.emfc .fcard:has(>hr)>.fcf:not(hr~.fcf){grid-column:1;grid-row:1 / span 20;position:sticky;top:70px;text-align:center}
+  body.emfc .fcard:has(>hr)>hr{display:none}
+  body.emfc .fcard:has(>hr)>hr~.fcf{border-left:1px solid var(--bd);padding-left:24px;margin:0}
+  body.emfc .fcard:has(>hr) .fc-img{max-height:calc(100vh - 250px)}
+  /* varias imagens: lado a lado encolhendo (3+ quebram em 2 fileiras) */
+  body.emfc .fc-imgs{flex-wrap:nowrap}
+  body.emfc .fc-imgs>.fc-img{flex:0 1 auto;min-width:0}
+  body.emfc .fc-imgs:has(>.fc-img:nth-child(3)){flex-wrap:wrap}
+  body.emfc .fc-imgs:has(>.fc-img:nth-child(3))>.fc-img{max-height:calc((100vh - 300px) / 2);max-width:calc(50% - 4px)}
+  /* Questoes no layout padrao (Compacto): imagem fixa a esquerda, enunciado e alternativas a direita (igual ao "Lado a lado") */
+  body.emquiz.lay-compacto main{max-width:min(1640px,100%)}
+  body.emquiz.lay-compacto .qlay>div:first-child>.card:has(>.imgs .gal){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:18px;align-items:start}
+  body.emquiz.lay-compacto .qlay>div:first-child>.card:has(>.imgs .gal)>*{grid-column:2}
+  body.emquiz.lay-compacto .qlay>div:first-child>.card:has(>.imgs .gal)>.imgs{grid-column:1;grid-row:1 / span 60;position:sticky;top:64px;margin:0}
+  body.emquiz.lay-compacto .card>.imgs .gal .galm>img{max-height:calc(100vh - 170px)}
+}

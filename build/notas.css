@@ -474,3 +474,10 @@ body .nt-barra-l{padding:0}
   .nt-aa-bt{display:none!important}
   .nt-barra-slot{display:block!important}
 }
+
+/* 1.92.0: computador — barra das Notas com respiro (nao encosta no cabecalho nem no texto ao rolar) e sombra leve quando fixa */
+@media(min-width:601px){
+  body .nt-topo{padding:6px 0;margin-bottom:10px;gap:6px;box-shadow:0 10px 12px -14px rgba(0,0,0,.35)}
+  body .nt-topo .b,body .nt-topo .nt-inicio,body .nt-topo .nt-busca-bt,body .nt-barra button{min-height:34px;min-width:34px}
+}
+.nt-barra button svg.nt-ic{display:block;width:18px;height:18px}

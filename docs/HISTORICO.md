@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.92.4 — 10/12/2026
+
+- Radio 1.92.4: esquemas SVG dos flashcards não somem mais (colapsavam a 0 px sem width/height)
+
 ### 1.92.3 — 09/12/2026
 
 - Radio 1.92.3: imagens das Notas nunca ficam presas carregando (vigia de 8 s com plano B; timeout de 15 s no service worker)

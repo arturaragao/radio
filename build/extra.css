@@ -395,3 +395,6 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
 .fc-img-w.carregando .fc-img{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .gal .galm>img.img-carregando,.gal .galt>img.img-carregando{opacity:0}
 @media(prefers-reduced-motion:reduce){.fc-img-w.carregando::before{animation:none}}
+/* 1.92.4: SVG de esquema sem width/height (so viewBox) nao tem largura propria e colapsava a 0 px no wrapper inline-flex: ocupa a largura disponivel, mantendo a proporcao */
+.fc-img-w:has(>.fc-img[data-u$=".svg" i]){width:min(100%,820px)}
+.fc-img[data-u$=".svg" i]{width:100%;background:#fff}

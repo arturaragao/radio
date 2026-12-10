@@ -3,6 +3,7 @@
 
 ### 1.92.4 — 10/12/2026
 
+- Radio 1.92.4: aba lateral em hover fecha quase instantaneamente ao sair
 - Radio 1.92.4: esquemas SVG dos flashcards não somem mais (colapsavam a 0 px sem width/height)
 
 ### 1.92.3 — 09/12/2026

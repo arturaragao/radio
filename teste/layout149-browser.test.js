@@ -38,8 +38,9 @@ test('Radio 1.49: layout e imagens nas notas',{timeout:90000},async t=>{
     await ev("(()=>{const i=document.getElementById('nt_arquivo'),d=new DataTransfer();d.items.add(new File(['x'],'foto.png',{type:'image/png'}));i.files=d.files;i.dispatchEvent(new Event('change'))})()");
     assert.deepEqual(await ev("window.__ins"),['foto.png']);
   });
-  await t.test('1: barra lateral some em ~150 ms depois que o mouse sai',async()=>{
+  await t.test('1: barra lateral mantém tolerância de ~150 ms no botão e fecha em ~20 ms ao sair da barra',async()=>{
     assert.equal(await ev("NT_LAT_ATRASO"),150);
+    assert.equal(await ev("NT_LAT_ATRASO_SAIR"),20);
   });
   assert.deepEqual(C.erros,[]);
 });

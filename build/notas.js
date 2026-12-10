@@ -2003,7 +2003,7 @@ function ntAbaAbre(id){ntAntes();window.open(ntAbaUrl(id),'_blank','noopener')}
 function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntPainelAbre(id);return false}
 // 1.85.0: no celular, abrir uma pagina pelo painel de paginas fecha o painel (a pagina aparece por cima, sem o painel parado atras).
 // 1.88.0: fecha SEM history.back(): o back assíncrono desfazia a navegação para a página tocada (popstate voltava à página anterior); a entrada ntLat é trocada por replaceState em ntPainelAbre.
-function ntLateralFechaMovel(){if(typeof ntMovel==='function'&&ntMovel()&&NT.latMov){NT.latMov=false;NT.latHist=false;const c=document.querySelector('.nt-corpo');c?.classList.remove('lat-hover');c?.classList.add('lat-off');document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded','false')}}
+function ntLateralFechaMovel(){if(typeof ntMovel==='function'&&ntMovel()&&NT.latMov){NT.latMov=false;NT.latHist=false;ntLatEntrou=false;const c=document.querySelector('.nt-corpo');c?.classList.remove('lat-hover');c?.classList.add('lat-off');document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded','false')}}
 function ntAbaIni(){if(NTA)go('notas')}
 setTimeout(ntAbaIni,0);
 
@@ -2016,7 +2016,7 @@ const ntLatW=()=>{try{return ntLatClamp(+localStorage.getItem(NT_LATW)||230)}cat
 function ntFmtAlterna(){NT.fmt=!NT.fmt;document.querySelector('.nt')?.classList.toggle('nt-fmt-on',NT.fmt);document.getElementById('nt_aa_bt')?.setAttribute('aria-pressed',String(!!NT.fmt))}   // 1.86.0: celular — "Aa" mostra/esconde a fileira de formatação (no lugar da barra acima do teclado)
 function ntLateralAlterna(){
   const corpo=document.querySelector('.nt-corpo');if(!corpo)return;
-  corpo.classList.remove('lat-hover');   // clicar no botão fixa (ou solta) a barra
+  corpo.classList.remove('lat-hover');ntLatEntrou=false;   // clicar no botão fixa (ou solta) a barra
   const off=corpo.classList.toggle('lat-off');
   if(ntMovel())NT.latMov=!off;else try{localStorage.setItem(NT_LAT,off?'0':'1')}catch(e){}
   document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded',String(!off));
@@ -2037,10 +2037,10 @@ window.addEventListener('popstate',()=>{
 // lateral de desktop aberta não pode cobrir o botão de abertura no celular.
 if(typeof matchMedia==='function')matchMedia('(max-width:700px)').addEventListener?.('change',()=>{
   const corpo=document.querySelector('.nt-corpo');if(!corpo)return;
-  const aberta=ntLateralAberta();corpo.classList.toggle('lat-off',!aberta);corpo.classList.remove('lat-hover');
+  const aberta=ntLateralAberta();corpo.classList.toggle('lat-off',!aberta);corpo.classList.remove('lat-hover');ntLatEntrou=false;
   document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded',String(aberta));
 });
-let ntLatT=0;const NT_LAT_ATRASO=150;   // 1.49: some mais rápido quando o mouse sai
+let ntLatT=0,ntLatEntrou=false;const NT_LAT_ATRASO=150,NT_LAT_ATRASO_SAIR=20;   // 1.49/1.92.4: tolerância ao ir do botão à barra; ao sair da barra aberta fecha quase instantâneo
 document.addEventListener('pointerover',e=>{
   if(e.pointerType!=='mouse')return;
   const corpo=document.querySelector('.nt-corpo');if(!corpo)return;
@@ -2048,13 +2048,16 @@ document.addEventListener('pointerover',e=>{
   if(em){
     clearTimeout(ntLatT);
     if(em.id==='nt_lat_bt'&&corpo.classList.contains('lat-off')&&!corpo.classList.contains('lat-hover')&&!ntMovel()){
+      ntLatEntrou=false;
       corpo.style.setProperty('--nt-lat-x',corpo.getBoundingClientRect().left+'px');corpo.classList.add('lat-hover');
+    }else if(em.id!=='nt_lat_bt'&&corpo.classList.contains('lat-hover')){
+      ntLatEntrou=true;
     }
     return;
   }
-  if(corpo.classList.contains('lat-hover')){clearTimeout(ntLatT);ntLatT=setTimeout(()=>corpo.classList.remove('lat-hover'),NT_LAT_ATRASO)}   // tolerância: não pisca no caminho do botão até a barra
+  if(corpo.classList.contains('lat-hover')){clearTimeout(ntLatT);ntLatT=setTimeout(()=>{corpo.classList.remove('lat-hover');ntLatEntrou=false},ntLatEntrou?NT_LAT_ATRASO_SAIR:NT_LAT_ATRASO)}   // tolerância no caminho do botão até a barra; quase instantâneo ao sair da barra
 });
-document.documentElement?.addEventListener('mouseleave',()=>{const c=document.querySelector('.nt-corpo.lat-hover');if(c){clearTimeout(ntLatT);ntLatT=setTimeout(()=>c.classList.remove('lat-hover'),NT_LAT_ATRASO)}});
+document.documentElement?.addEventListener('mouseleave',()=>{const c=document.querySelector('.nt-corpo.lat-hover');if(c){clearTimeout(ntLatT);ntLatT=setTimeout(()=>{c.classList.remove('lat-hover');ntLatEntrou=false},ntLatEntrou?NT_LAT_ATRASO_SAIR:NT_LAT_ATRASO)}});
 document.addEventListener('pointerdown',e=>{   // arrastar a margem direita da barra muda a largura
   const rz=e.target.closest?.('#nt_lat_rz');if(!rz||e.button!==0)return;
   const corpo=rz.closest('.nt-corpo'),x0=e.clientX,w0=document.getElementById('nt_lat').offsetWidth;let w=w0;e.preventDefault();

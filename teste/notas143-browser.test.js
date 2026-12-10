@@ -110,10 +110,10 @@ test('Notas 1.43 no Chrome',{timeout:600000},async t=>{
     await mouse('mouseMoved',900,800);const ant=await rect('.nt-conteudo'),bt=await rect('#nt_lat_bt');
     await mouse('mouseMoved',bt.x,bt.y);assert.equal(await ev("document.querySelector('.nt-corpo').classList.contains('lat-hover')"),true);
     assert.equal((await rect('.nt-conteudo')).l,ant.l,'hover não desloca conteúdo');
+    await mouse('mouseMoved',900,800);await espera(80);assert.equal(await ev("document.querySelector('.nt-corpo').classList.contains('lat-hover')"),true,'tolerância ao sair do botão');
     const lat=await rect('#nt_lat');await mouse('mouseMoved',lat.x,lat.y);await espera(400);
     assert.equal(await ev("getComputedStyle(document.querySelector('#nt_lat')).display!=='none'"),true);
-    await mouse('mouseMoved',900,800);await espera(100);assert.equal(await ev("document.querySelector('.nt-corpo').classList.contains('lat-hover')"),true,'tolerância');
-    await espera(300);assert.equal(await ev("getComputedStyle(document.querySelector('#nt_lat')).display"),'none');
+    await mouse('mouseMoved',900,800);await espera(60);assert.equal(await ev("getComputedStyle(document.querySelector('#nt_lat')).display"),'none','fecha quase instantâneo ao sair da barra');
     await click('#nt_lat_bt');await mouse('mouseMoved',900,800);await espera(400);
     assert.equal(await ev('ntLateralAberta()'),true);assert.ok((await rect('.nt-conteudo')).l>ant.l);
     for(const [delta,w] of [[100,330],[500,480],[-600,180]]){const r=await rect('#nt_lat_rz');await arrasta([r.x,r.y],[r.x+delta,r.y]);assert.equal(await ev('ntLatW()'),w);assert.ok(Math.abs((await rect('#nt_lat')).w-w)<2)}

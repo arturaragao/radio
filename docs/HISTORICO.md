@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.93.1 — 11/12/2026
+
+- Radio 1.93.1: remove +Nota e Ir para da lateral e melhora contraste das cores de texto nas Notas
+
 ### 1.93.0 — 11/12/2026
 
 - Radio 1.93.0: mover e arrastar blocos entre páginas nas Notas

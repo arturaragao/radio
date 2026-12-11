@@ -157,7 +157,7 @@ html:has(.nt){scrollbar-gutter:stable}
 .nt-pt .nt-pg-lista{margin-left:9px;padding-left:11px;border-left:1px solid color-mix(in srgb,var(--bd) 70%,transparent);min-height:16px}
 .nt-pg-lista[data-pasta=""]{padding-left:2px}
 .nt-pt-form{display:flex;flex-wrap:wrap;gap:4px;font-size:.85rem;padding:5px}.nt-pt-titulo{width:100%;min-width:0}
-.nt-pt.arrastando{opacity:.45}.nt-pt.alvo-antes{box-shadow:0 -2px 0 var(--pri)}.nt-pt.alvo-depois{box-shadow:0 2px 0 var(--pri)}.alvo-pasta{outline:2px solid var(--pri);outline-offset:-2px}
+.nt-pt.arrastando{opacity:.45}.nt-pt.alvo-antes{box-shadow:0 -2px 0 var(--pri)}.nt-pt.alvo-depois{box-shadow:0 2px 0 var(--pri)}.alvo-pasta{outline:2px solid var(--pri);outline-offset:-2px}.nt-pg-it.alvo-bloco{outline:2px solid var(--pri);background:var(--card2)}
 .nt-mover select{max-width:100%;margin:10px}
 .nt-code{font-family:monospace;background:var(--card2);border-radius:3px;padding:1px 3px}
 .nt-importa-acoes{display:flex;gap:8px;flex-wrap:wrap}.nt-importa{z-index:1300}

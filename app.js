@@ -1,4 +1,4 @@
-// Banco CBR app 1.92.5 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.93.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -4072,11 +4072,108 @@ function ntBarraPinta(c){
   }
 }
 
-// ----- Alça ⋮⋮ (arrastar com mouse; clicar/tocar abre o menu Subir/Descer/Aninhar/Apagar) -----
+// ----- Alça ⋮⋮ (arrastar com mouse; clicar/tocar abre o menu Subir/Descer/Aninhar/Mover/Apagar) -----
+let NT_DRAG_BLOCO=null;
+function ntBlocoDestHref(el){
+  const pl=el?.closest?.('.nt-plink[data-pagina]');
+  if(pl)return pl.dataset.pagina;
+  const a=el?.closest?.('a[href]');
+  if(!a)return null;
+  const b=ntBlocoHref(a.getAttribute('href'));
+  return b&&!b.b?b.p:null;
+}
+async function ntMoverBlocosParaPagina(c,posicoes,destId){
+  if(!c?.ed||!destId||destId===c.pagina||!posicoes?.length)return false;
+  if(destId===NT_PREL||destId===NT_LAUDOS){toast('Não é possível mover blocos para esta página.');return false}
+  const st0=c.ed.state,rs0=ntBselIntervalos(st0.doc,posicoes);
+  if(!rs0.length)return false;
+  if(c.lazy?.size)ntLazyExp(c,{de:rs0[0].from,ate:rs0[rs0.length-1].to});
+  const st=c.ed.state,rs=ntBselIntervalos(st.doc,posicoes);
+  if(!rs.length)return false;
+  const nodes=ntBselNos(st.doc,rs);
+  if(!nodes.length)return false;
+  let dest;
+  try{dest=await SyncNotas.abrirPagina(destId)}catch(e){dest=null}
+  if(!dest){toast('Não consegui abrir a página de destino.');return false}
+  const agora=ntAgora();
+  const novos=nodes.map(n=>{
+    const id=ntNovoId(),js=n.toJSON();
+    if(NT_COM_ID.includes(js.type))js.attrs={...(js.attrs||{}),id};
+    if(js.attrs?.indent){js.attrs={...js.attrs};delete js.attrs.indent}
+    return {id,atualizado:agora,conteudo:js};
+  });
+  const destBlocos=[...(dest.doc?.blocos||[]),...novos];
+  const destSalva={...dest,doc:{v:1,blocos:destBlocos},atualizado:agora};
+  SyncNotas.salvarPagina(destSalva);
+  const outro=c===NT?NP:NT;
+  if(outro?.ed&&outro.pagina===destId){
+    outro.paginaDados=destSalva;outro.shown=destBlocos;
+    outro.ed.commands.setContent(ntDocumento(ntLazyBlocos(outro,destBlocos)),{emitUpdate:false});
+  }
+  const tr=c.ed.state.tr;
+  for(const r of rs.slice().reverse())ntBselRemove(tr,r.from);
+  c.ed.view.dispatch(ntBselMeta(tr,[]).scrollIntoView());
+  ntSalvaDoc(c);
+  const nomeDest=dest.titulo||pgAcharMeta(destId)?.titulo||'outra página';
+  toast(novos.length>1?`${novos.length} blocos movidos para "${nomeDest}".`:`Movido para "${nomeDest}".`);
+  return true;
+}
+function ntMoverParaPaginaModal(c,posicoes){
+  if(document.querySelector('.nt-qs')||!c?.ed||!posicoes?.length)return;
+  const ov=ntModal('nt-frases nt-qs',`<div class="nt-modal-t"><b>Mover para página</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><input type="text" class="nt-fr-q" placeholder="Buscar página ou pasta…" aria-label="Buscar página ou pasta" autocomplete="off"><div class="nt-fr-l" role="listbox"></div>`);
+  const q=ov.querySelector('.nt-fr-q'),l=ov.querySelector('.nt-fr-l');let sel=0,it=[];
+  const pastas=new Map(ntPastas().map(f=>[f.id,f.titulo]));
+  const todas=()=>[...ntPaginas()].filter(p=>p.id!==c.pagina).sort((a,b)=>Number(!!b.fixada)-Number(!!a.fixada)||ntPgOrdem(a,b)).map(p=>({...p,pastaNome:pastas.get(ntPastaDa(p))||''}));
+  const pinta=()=>{
+    const raw=q.value.trim(),n=ntSemAcento(raw);
+    it=todas().filter(p=>!n||ntSemAcento((p.titulo||'Sem título')+' '+p.pastaNome).includes(n));
+    sel=Math.min(sel,Math.max(0,it.length-1));
+    l.innerHTML=it.length?it.map((p,i)=>{
+      const sub=[p.pastaNome?`📁 ${p.pastaNome}`:'',p.fixada?'📌 Fixada':'',p.oculta?'Atlas':''].filter(Boolean).join(' · ');
+      return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>📄 ${esc(p.titulo||'Sem título')}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
+    }).join(''):'<p class="mut">Nenhuma página encontrada.</p>';
+  };
+  const escolhe=p=>{ntModalFecha(ov);ntMoverBlocosParaPagina(c,posicoes,p.id)};
+  q.addEventListener('input',()=>{sel=0;pinta()});
+  q.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(it.length){sel=(sel+(e.key==='ArrowDown'?1:-1)+it.length)%it.length;pinta();l.querySelector('.sel')?.scrollIntoView({block:'nearest'})}}
+    else if(e.key==='Enter'&&it[sel]){e.preventDefault();escolhe(it[sel])}
+  });
+  l.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&it[+b.dataset.i])escolhe(it[+b.dataset.i])});
+  ov.querySelector('.nt-x').onclick=()=>ntModalFecha(ov);pinta();q.focus();
+}
+if(typeof document!=='undefined'){
+  document.addEventListener('dragover',e=>{
+    if(!NT_DRAG_BLOCO)return;
+    const corpo=document.querySelector('.nt-corpo');
+    if(corpo&&corpo.classList.contains('lat-off')&&!corpo.classList.contains('lat-hover')&&!ntMovel()&&(e.target.closest?.('#nt_lat_bt')||e.clientX<=28)){
+      corpo.style.setProperty('--nt-lat-x',corpo.getBoundingClientRect().left+'px');corpo.classList.add('lat-hover');
+    }
+    const it=e.target.closest?.('#nt_lat .nt-pg-it[data-pg]:not([data-esp="1"])');
+    document.querySelectorAll('#nt_lat .alvo-bloco').forEach(x=>{if(x!==it)x.classList.remove('alvo-bloco')});
+    if(it&&it.dataset.pg&&it.dataset.pg!==NT_DRAG_BLOCO.c.pagina){
+      e.preventDefault();
+      if(e.dataTransfer)e.dataTransfer.dropEffect='move';
+      it.classList.add('alvo-bloco');
+    }
+  });
+  document.addEventListener('drop',e=>{
+    if(!NT_DRAG_BLOCO)return;
+    const it=e.target.closest?.('#nt_lat .nt-pg-it[data-pg]:not([data-esp="1"])');
+    document.querySelectorAll('#nt_lat .alvo-bloco').forEach(x=>x.classList.remove('alvo-bloco'));
+    const destId=it?.dataset?.pg;
+    if(!destId||destId===NT_DRAG_BLOCO.c.pagina)return;
+    e.preventDefault();e.stopPropagation();
+    const {c,pos}=NT_DRAG_BLOCO;NT_DRAG_BLOCO=null;
+    if(c.ed?.view){c.ed.view.dragging=null}c.grupoArrasto=null;
+    ntLateralFechaHover();
+    ntMoverBlocosParaPagina(c,pos,destId);
+  });
+}
 function ntAlca(c){
   const al=document.createElement('div');al.className='nt-alca';al.contentEditable='false';al.draggable=true;al.hidden=true;al.title='Arrastar (clique para o menu)';al.textContent='⋮⋮';
   const menu=document.createElement('div');menu.className='nt-menu-bloco';menu.hidden=true;
-  menu.innerHTML=[['copiar','⧉ Copiar'],['subir','↑ Subir'],['descer','↓ Descer'],['aninhar','⇥ Entrar no anterior'],['sair','⇤ Sair do nível'],['apagar','🗑 Apagar']].map(([k,t])=>`<button type="button" data-a="${k}">${t}</button>`).join('');
+  menu.innerHTML=[['copiar','⧉ Copiar'],['subir','↑ Subir'],['descer','↓ Descer'],['aninhar','⇥ Entrar no anterior'],['sair','⇤ Sair do nível'],['mover','↗ Mover para página…'],['apagar','🗑 Apagar']].map(([k,t])=>`<button type="button" data-a="${k}">${t}</button>`).join('');
   c.el.append(al,menu);c.alcaEl=al;c.menuEl=menu;
   const bloco=()=>c.alvo!=null&&c.ed.state.doc.content.size>c.alvo?ntBlocoPos(c.ed.state.doc,c.alvo):null;
   const mostra=b=>{
@@ -4100,13 +4197,14 @@ function ntAlca(c){
   });
   al.addEventListener('dragstart',e=>{
     ntLazySel(c);const b=bloco();if(!b){e.preventDefault();return}
+    const g=ntBselPos(c.ed.state);NT_DRAG_BLOCO={c,pos:g.length&&g.includes(b.pos)?[...g]:[b.pos]};
     if(ntBselArrasta(c,e,b))return;   // bloco do grupo selecionado: arrasta o grupo
     const S=TT.pm.state,v=c.ed.view,sel=S.NodeSelection.create(v.state.doc,b.pos);
     v.dispatch(v.state.tr.setSelection(sel));v.dragging={slice:sel.content(),move:true};
     const dom=v.nodeDOM(b.pos);if(dom instanceof Element)e.dataTransfer.setDragImage(dom,0,0);
     e.dataTransfer.effectAllowed='copyMove';e.dataTransfer.setData('text/plain','');
   });
-  al.addEventListener('dragend',()=>{c.ed.view.dragging=null;c.grupoArrasto=null});
+  al.addEventListener('dragend',()=>{NT_DRAG_BLOCO=null;document.querySelectorAll('#nt_lat .alvo-bloco').forEach(x=>x.classList.remove('alvo-bloco'));c.ed.view.dragging=null;c.grupoArrasto=null});
   al.addEventListener('click',()=>{
     const b=bloco();if(!b)return;
     if(!ntBselPos(c.ed.state).includes(b.pos))c.ed.commands.setNodeSelection(b.pos);
@@ -4121,6 +4219,10 @@ function ntAlca(c){
       if(!ntBselPos(c.ed.state).includes(b.pos))c.ed.commands.setNodeSelection(b.pos);
       if(!ntCopiaRica(c,null,false)){const txt=c.ed.state.doc.textBetween(b.pos,b.pos+b.node.nodeSize,'\n','\n');navigator.clipboard?.writeText(txt).then(()=>toast('Copiado.'),()=>toast('Não consegui copiar.'))}
       return;
+    }
+    if(k==='mover'){
+      const g=ntBselPos(c.ed.state),posicoes=g.length&&g.includes(b.pos)?[...g]:[b.pos];
+      ntMoverParaPaginaModal(c,posicoes);c.alvo=null;al.hidden=true;return;
     }
     const ed=c.ed;ed.chain().focus().setTextSelection(Math.min(b.pos+1,ed.state.doc.content.size)).run();
     if(k==='subir')ntSobeDesce(ed,b,-1);else if(k==='descer')ntSobeDesce(ed,b,1);
@@ -4216,6 +4318,15 @@ function ntEditor(c,blocos,aoMudar){
           }catch(x){lista=[]}
           zoom(u,lista.length?lista:null,idx>=0?idx:0);return true}},
       handleDrop:(v,e,slice,moved)=>{
+        if(NT_DRAG_BLOCO){
+          const destId=ntBlocoDestHref(e.target);
+          if(destId&&destId!==NT_DRAG_BLOCO.c.pagina&&destId!==NT_PREL&&destId!==NT_LAUDOS){
+            e.preventDefault();
+            const {c:origC,pos}=NT_DRAG_BLOCO;NT_DRAG_BLOCO=null;
+            if(origC.ed?.view)origC.ed.view.dragging=null;origC.grupoArrasto=null;
+            ntMoverBlocosParaPagina(origC,pos,destId);return true;
+          }
+        }
         const arq=!moved&&[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(!arq)return false;
         e.preventDefault();ntInsereImagem(arq,v.posAtCoords({left:e.clientX,top:e.clientY})?.pos,c);return true},
       handleClick:(v,pos,e)=>{const lb=e.target.closest?.('.nt-lemb');if(lb){ntLembreteEdita(c,lb,v.posAtDOM(lb,0));return true}if((e.ctrlKey||e.metaKey)&&e.target.closest?.('a[href]')){window.open(e.target.closest('a').href,'_blank','noopener');return true}return false}}});

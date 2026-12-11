@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.93.0 — 11/12/2026
+
+- Radio 1.93.0: mover e arrastar blocos entre páginas nas Notas
+
 ### 1.92.5 — 11/12/2026
 
 - Radio 1.92.5: sobe versão, atualiza teste da barra de formatação e documenta gerador de versão

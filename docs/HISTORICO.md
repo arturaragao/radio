@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.93.4 — 11/12/2026
+
+- Radio 1.93.4: sem caret no titulo, /pagina na fileira, Ctrl+P estavel e fonte Notion
+
 ### 1.93.3 — 11/12/2026
 
 - Radio 1.93.3: preserva exclusoes no sync, arrastar para toggle e clique/segurar em cartoes

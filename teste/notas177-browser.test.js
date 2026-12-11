@@ -92,13 +92,15 @@ test('Radio 1.77.0: painel flutuante de página e páginas ocultas', { timeout: 
   assert.equal(await ev("document.querySelector('.nt').classList.contains('larga')"), false);
   assert.equal(await ev("getComputedStyle(document.getElementById('nt_raiz')).maxWidth"), '708px');
 
-  // (f) 1.79.2: link de página com cor normal + sublinhado; negrito só na pasta Atlas
+  // (f) 1.93.2: link de página isolado na linha em estilo cartão leve (sem sublinhado); negrito só na pasta Atlas
   await mk('pg_lnk', 'Link estilo', [bl('plk', { type: 'paragraph', content: [{ type: 'text', text: 'Ir para B', marks: [{ type: 'link', attrs: { href: './?pagina=pgb177' } }] }] })]);
   await ev("ntPainelAbre('pg_lnk')");
   await ate("NT.pagina==='pg_lnk'&&!!NT.ed&&!NT.carregando");
-  const stFora = await ev("(()=>{const a=document.querySelector('.nt-pm a[href*=\"?pagina=\"]'),pm=document.querySelector('.nt-pm');const sa=getComputedStyle(a),sp=getComputedStyle(pm);return {w:sa.fontWeight,u:sa.textDecorationLine,eq:sa.color===sp.color,atlas:document.querySelector('.nt').classList.contains('atlas')}})()");
-  assert.equal(stFora.w, '400');
-  assert.ok(stFora.u.includes('underline'));
+  const stFora = await ev("(()=>{const a=document.querySelector('.nt-pm a[href*=\"?pagina=\"]'),pm=document.querySelector('.nt-pm');const sa=getComputedStyle(a),sp=getComputedStyle(pm);return {w:sa.fontWeight,u:sa.textDecorationLine,b:sa.borderTopWidth,r:sa.borderRadius,eq:sa.color===sp.color,atlas:document.querySelector('.nt').classList.contains('atlas')}})()");
+  assert.equal(stFora.w, '500');
+  assert.equal(stFora.u, 'none');
+  assert.equal(stFora.b, '1px');
+  assert.equal(stFora.r, '8px');
   assert.equal(stFora.eq, true);
   assert.equal(stFora.atlas, false);
   await ev("(()=>{ntPastasMuda(l=>l.push({id:'fatlas179',titulo:'Atlas',ordem:90}));pgMuda(l=>{const p=l.find(x=>x.id==='pg_lnk');if(p)p.pasta='fatlas179'});return 1})()");

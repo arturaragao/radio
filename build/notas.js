@@ -989,6 +989,20 @@ function ntIds(){
 // 1.57: recuo de bloco (Tab/Shift+Tab). `indent` (1, 2…; ausente = 0) em qualquer bloco de topo/toggle/destaque/citação: o bloco recuado é "filho" do anterior
 // menos recuado (como no Notion), sem mudar o schema nem o formato salvo ({id,atualizado,conteudo}; conteudo.attrs.indent). Máx. 1 nível abaixo do anterior;
 // o plugin normaliza (1º do pai sem recuo; colar/mover/apagar nunca deixam salto). A aparência é uma decoração (classe nt-rec + --rec), válida p/ nodeviews.
+function ntLinkPgCartaoExt(){
+  const {Plugin,PluginKey}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=new PluginKey('linkPgCartao');
+  const ehPg=n=>{
+    if(n.type.name!=='paragraph'||!n.content.size)return false;
+    let ok=true,tem=false;
+    n.forEach(f=>{if(!f.isText||!f.marks.some(m=>m.type.name==='link'&&/\?pagina=/.test(String(m.attrs?.href||''))))ok=false;else if(f.text.trim())tem=true});
+    return ok&&tem;
+  };
+  const calc=doc=>{
+    const d=[];doc.descendants((n,pos)=>{if(ehPg(n)){d.push(Decoration.node(pos,pos+n.nodeSize,{class:'nt-p-link'}));return false}});
+    return d.length?DecorationSet.create(doc,d):DecorationSet.empty;
+  };
+  return TT.Extension.create({name:'linkPgCartao',addProseMirrorPlugins(){return [new Plugin({key:K,state:{init:(_,s)=>calc(s.doc),apply(tr,set,_,s){return tr.docChanged?calc(s.doc):set}},props:{decorations(s){return K.getState(s)}}})]}});
+}
 function ntRecuoExt(){
   return TT.Extension.create({name:'recuoBloco',
     addGlobalAttributes(){return [{types:NT_COM_ID,attributes:{indent:{default:null,keepOnSplit:true,parseHTML:el=>{const n=parseInt(el.getAttribute('data-indent'),10);return n>0?Math.min(n,8):null},renderHTML:a=>a.indent?{'data-indent':a.indent}:{}}}}]},
@@ -1483,7 +1497,7 @@ function ntExtensoes(c){
     E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(),ntPaginaLink(),
     E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode,
     E.Placeholder.configure({placeholder:({node})=>node.type.name==='detailsSummary'?'Toggle':node.type.name==='heading'?'Título':"Digite '/' para ver os comandos"}),
-    ntIds(),ntRecuoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),
+    ntIds(),ntRecuoExt(),ntLinkPgCartaoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),
     TT.Extension.create({name:'envioImagem',addProseMirrorPlugins(){return [ntPluginEnvio()]}}),ntColaCursorExt()];
 }
 // Separa os blocos que o editor aceita dos inválidos (plano corrompido): um bloco ruim não derruba a aba nem apaga as outras notas.

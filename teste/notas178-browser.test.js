@@ -30,13 +30,14 @@ test('Radio 1.78.0: link de página discreto, painel instantâneo, link para blo
   await ev("ntPainelAbre('pgc178')");
   await ate("NT.pagina==='pgc178'&&!!NT.ed&&!NT.carregando");
 
-  // (a) visual: sem ícone, sem borda, sem fundo, peso normal
+  // (a) visual: sem ícone, cartão leve com borda 1px e peso 500
   await ate("!!document.querySelector('.nt-plink')");
-  const est = await ev("(()=>{const e=document.querySelector('.nt-plink'),s=getComputedStyle(e);return {t:e.textContent,b:s.borderTopWidth,bg:s.backgroundColor,w:s.fontWeight}})()");
+  const est = await ev("(()=>{const e=document.querySelector('.nt-plink'),s=getComputedStyle(e);return {t:e.textContent,b:s.borderTopWidth,bg:s.backgroundColor,w:s.fontWeight,r:s.borderRadius}})()");
   assert.ok(!est.t.includes('📄'), 'sem ícone');
-  assert.equal(est.b, '0px');
-  assert.match(est.bg, /rgba\(0, 0, 0, 0\)|transparent/);
-  assert.equal(est.w, '400');
+  assert.equal(est.b, '1px');
+  assert.equal(est.r, '8px');
+  assert.doesNotMatch(est.bg, /rgba\(0, 0, 0, 0\)|transparent/);
+  assert.equal(est.w, '500');
 
   // (b) painel de página em cache monta sem esperar a rede lenta
   await ev("(()=>{const o=SyncNotas.abrirPagina,l=SyncNotas.listarPaginas;window.__lento=ms=>new Promise(r=>setTimeout(r,ms));SyncNotas.abrirPagina=async(...a)=>{await __lento(3000);return o(...a)};SyncNotas.listarPaginas=async(...a)=>{await __lento(3000);return l(...a)};return 1})()");

@@ -204,9 +204,17 @@ html:has(.nt){scrollbar-gutter:stable}
 .nt-pan-titulo::placeholder{color:var(--mut);opacity:.7}
 .nt-pan-ed .nt-pm{min-height:50vh}
 @media(max-width:700px){.nt-pan-c{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0}.nt-pan-topo{padding-top:calc(6px + env(safe-area-inset-top,0px))}.nt-pan-corpo{padding:14px 12px 80px}.nt-pan-titulo{font-size:1.5rem;padding-left:26px}}
-.nt-plink{display:block;margin:0;padding:1px 2px;border:0;border-radius:3px;background:none;cursor:pointer;font-weight:400;line-height:1.6;color:inherit;text-decoration:underline;text-underline-offset:2px;user-select:none}
-.nt-plink:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}.nt-plink.sem{color:var(--mut);font-style:italic;cursor:default;text-decoration:none}.nt-plink.sem:hover{text-decoration:none}
-.nt-pm a[href*="?pagina="]{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:400;cursor:pointer}
+.nt-plink,.nt-pm p.nt-p-link>a[href*="?pagina="]{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer;font-weight:500;line-height:1.45;color:var(--tx);text-decoration:none;transition:background .12s}
+.nt-plink{margin:4px 0;user-select:none}
+.nt-pm p.nt-p-link{padding:0;margin:4px 0}
+.nt-plink::after,.nt-pm p.nt-p-link>a[href*="?pagina="]::after{content:"›";color:var(--mut);font-size:1.15em;line-height:1;flex:none;transition:transform .12s}
+.nt-plink:hover,.nt-pm p.nt-p-link>a[href*="?pagina="]:hover{background:var(--card2);text-decoration:none}
+.nt-plink:hover::after,.nt-pm p.nt-p-link>a[href*="?pagina="]:hover::after{transform:translateX(2px)}
+.nt-plink.sem{color:var(--mut);font-style:italic;cursor:default;background:none;border-color:transparent;padding:2px 4px}
+.nt-plink.sem::after{display:none}
+.nt-plink.sem:hover{background:none}
+.nt-pm a[href*="?pagina="]{color:inherit;text-decoration:none;font-weight:500;cursor:pointer}
+.nt-pm a[href*="?pagina="]:hover{text-decoration:underline;text-underline-offset:2px}
 .nt.atlas .nt-pm a[href*="?pagina="],.nt.atlas .nt-plink{font-weight:700}
 .nt-alvo{animation:nt-alvo 1.5s ease-out}@keyframes nt-alvo{0%,60%{background:color-mix(in srgb,var(--pri) 25%,transparent)}100%{background:transparent}}
 .nt-plink.ProseMirror-selectednode{outline:1px solid var(--pri);outline-offset:1px}

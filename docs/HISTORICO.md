@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.93.3 — 11/12/2026
+
+- Radio 1.93.3: preserva exclusoes no sync, arrastar para toggle e clique/segurar em cartoes
+
 ### 1.93.2 — 11/12/2026
 
 - Radio 1.93.2: links de páginas nas Notas em estilo cartões leves

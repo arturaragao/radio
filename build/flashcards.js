@@ -338,6 +338,66 @@ function fcHojePrioridade(c,errMapa){
   const compBonus=(fcTemImagem(c)&&/Diferenciais cobrados|Imagem comparativa/i.test(String(c.v||'')))?1.15:1;
   return base*(0.5+1.5*err)*bonus*avPen*compBonus;
 }
+const FC_REV_EXCL_DEF=['fis','fetal','cont','dens','ped'];
+const FC_REV_EXCL_OPTS=[['fis','Sem Física'],['fetal','Sem Fetal'],['cont','Sem Contraste'],['dens','Sem Densito'],['ped','Sem Pediatria']];
+function fcRevExclSet(){
+  const arr=Array.isArray(cfg.fcRevExcl)?cfg.fcRevExcl:FC_REV_EXCL_DEF;
+  return new Set(arr.map(x=>norm(x)));
+}
+function fcCardExcluidoRev(c,excl=fcRevExclSet()){
+  if(!c||!excl.size)return false;
+  const m=fcMeta(c),p=fcChaveParts(m.chave),a=norm(p?.a||'');
+  if(a&&excl.has(a))return true;
+  const txt=norm([m.chave,m.tema,c.tg,fcTxt(c.f)].join(' '));
+  if(excl.has('fetal')&&/\b(obstet|fetal|fetais|feto|gesta|primeiro trimestre|1o tri|1º tri|morfologic|placenta)/.test(txt))return true;
+  if(excl.has('cont')&&/\b(contraste|gadolin|nefrotoxicidade|anafilactoide|avr\b)/.test(txt))return true;
+  if(excl.has('fis')&&/\b(fisica|protecao radiologica)/.test(txt))return true;
+  if(excl.has('dens')&&/\bdensitometr/.test(txt))return true;
+  if(excl.has('ped')&&/\b(pediatr|neonat|transfontanelar)/.test(txt))return true;
+  return false;
+}
+function fcCardErrouRecente(id){
+  const mapa=fcMapaFundidos(),rid=mapa.get(id)||id;
+  let ultT=-1,ultOk=null;
+  [...(cfg.fcBlocos||[]),...(fq?[fq]:[])].forEach(b=>{
+    [b?.resp?.[id],b?.resp?.[rid]].forEach(r=>{
+      if(r&&typeof r==='object'&&(r.t||0)>=ultT){ultT=r.t||0;ultOk=r.ok}
+    });
+  });
+  const s=fcs[rid]||fcs[id];
+  if(s&&(s[5]||0)>ultT)return s[2]===0;
+  if(ultOk!==null)return ultOk===false;
+  return !!(s&&(s[4]>0||(s[2]===0&&s[5]>0)));
+}
+function fcErradosFila(tam=FC_BLOCO_TAM){
+  const excl=fcRevExclSet(),soImg=cfg.fcRevSoImg!==false,mapa=fcMapaFundidos();
+  const list=fcAtivos().filter(c=>fcFiltroOk(c)&&(!soImg||fcTemImagem(c))&&!fcCardExcluidoRev(c,excl)&&fcCardErrouRecente(c.id));
+  const scored=list.map(c=>({c,img:fcTemImagem(c)?1:0,s:fcHojeIncidencia(c)}));
+  scored.sort((a,b)=>(b.img-a.img)||(b.s-a.s)||String(a.c.id).localeCompare(String(b.c.id)));
+  const ids=[],vistos=new Set(),frentes=new Set();
+  for(const x of scored){
+    const rid=mapa.get(x.c.id)||x.c.id,f=fcFrenteChave(x.c);
+    if(rid!==x.c.id||vistos.has(rid)||(f&&frentes.has(f)))continue;
+    vistos.add(rid);if(f)frentes.add(f);
+    ids.push(rid);
+    if(ids.length>=tam)break;
+  }
+  return fcHojeOrdem(ids,'rev:'+fcHojeData()+':'+ids.length);
+}
+function fcRevToggleExcl(k){
+  const s=fcRevExclSet(),nk=norm(k);
+  if(s.has(nk))s.delete(nk);else s.add(nk);
+  cfg.fcRevExcl=[...s];persist('_est');render();
+}
+function fcRevToggleImg(){
+  cfg.fcRevSoImg=cfg.fcRevSoImg===false;persist('_est');render();
+}
+function fcRevisaoErrosStart(){
+  const ids=fcErradosFila(FC_BLOCO_TAM);
+  if(!ids.length){toast('Nenhum cartão errado nos filtros atuais.');return}
+  const now=Date.now(),b={id:'rev:'+now.toString(36),rs:'',titulo:`Revisão de erros (${ids.length})`,ids,i:0,resp:{},fim:false,t0:now,u:now};
+  fcBlocoSalvaNovo(b);fcBlocoCarrega(b);go('fcstudy');
+}
 function fcHojeBlocosDia(h=fcHojeData()){
   return (cfg.fcBlocos||[]).filter(b=>b&&b.hoje===h);
 }
@@ -580,7 +640,7 @@ function fcBlocoSalvaNovo(b){
   b.ids=fcIdsAtivos(b.ids,b.resp);
   const h=fcHojeData();
   const list=(cfg.fcBlocos||[]).filter(x=>x.id!==b.id&&!(b.rs&&x.rs===b.rs)&&(!x.hoje||x.hoje===h)&&(x.rs||x.hoje||!x.fim));
-  const semRs=list.filter(x=>!x.rs&&!x.hoje).sort((a,b)=>(b.u||0)-(a.u||0)).slice(0,4);
+  const semRs=list.filter(x=>!x.rs&&!x.hoje).sort((a,b)=>(b.u||0)-(a.u||0)).slice(0,8);
   cfg.fcBlocos=[...list.filter(x=>x.rs||x.hoje),...semRs,b];cfg.fcAtivo=b.id;persist('_est');
 }
 function fcBlocoSync(){
@@ -1082,6 +1142,7 @@ function fcArvoreHtml(areas,sem){
   const hProxNum=hBlocos.length+1,hAbertoFeitas=hAberto?hAberto.ids.filter(id=>hAberto.resp?.[id]).length:0;
   const hBtnTxt=hAberto?`Continuar ${hAberto.titulo||'Bloco'} (${hAbertoFeitas}/${hAberto.ids.length})`:hExtra?`+ Novo bloco de ${hRest||FC_BLOCO_TAM} (extra)`:`Iniciar Bloco ${Math.min(4,hProxNum)}/4 (${hRest} cards)`;
   const temGrupos=areas.length>0||sem.n>0;
+  const revExcl=fcRevExclSet(),revSoImg=cfg.fcRevSoImg!==false,revFila=fcErradosFila(FC_BLOCO_TAM),revTot=fcAtivos().filter(c=>fcFiltroOk(c)&&(!revSoImg||fcTemImagem(c))&&!fcCardExcluidoRev(c,revExcl)&&fcCardErrouRecente(c.id)).length;
   return `<div class="card"><h2>Flashcards</h2>
   <div class="fc-arv-cab"><span><b>${c.d}</b> a rever hoje · <b>${c.n}</b> novos <span class="mut">· ${c.m} maduros · ${c.hj} revisados hoje</span></span><button type="button" class="b" ${nSel?'':'disabled'} onclick="fcStart()">Estudar${temFiltro?` (${nSel})`:''}</button></div>
   <div class="fc-hoje-box fc-hoje-top">
@@ -1091,6 +1152,17 @@ function fcArvoreHtml(areas,sem){
       <div class="row"><button type="button" class="b s" id="fc_hoje_btn" ${(hAberto||hRest)?'':'disabled'} onclick="fcHojeStart(${hExtra})">${hBtnTxt}</button>${!hExtra&&!hAberto&&hFeitos>0?`<button type="button" class="b s" onclick="fcHojeStart(true)" title="Gerar bloco extra de 25">+25 extra</button>`:''}</div>
     </div>
     ${barra(pct(hFeitos,FC_HOJE_META),hFeitos>=FC_HOJE_META?'g':'')}
+  </div>
+  <div class="fc-hoje-box fc-rev-box">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><b>Revisão dos erros</b> <span class="pill" id="fc_rev_cnt">${revTot} disponíveis</span>
+      <div class="mut" style="font-size:.82rem;margin-top:2px">Gera bloco de até ${FC_BLOCO_TAM} com cards errados recentemente, priorizando incidência CBR e imagem</div></div>
+      <button type="button" class="b s" id="fc_rev_btn" ${revFila.length?'':'disabled'} onclick="fcRevisaoErrosStart()">Gerar revisão (${revFila.length})</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+      ${FC_REV_EXCL_OPTS.map(([k,lb])=>`<button type="button" class="tag ${revExcl.has(k)?'on':''}" style="cursor:pointer" onclick="fcRevToggleExcl('${k}')">${esc(lb)}</button>`).join('')}
+      <button type="button" class="tag ${revSoImg?'on':''}" style="cursor:pointer" onclick="fcRevToggleImg()">Só com imagem</button>
+    </div>
   </div>${fcBannerBlocos()}
   <div class="fc-filtros">
     <div class="seg fc-img-seg" role="group" aria-label="Filtrar por imagem">

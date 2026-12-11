@@ -10,7 +10,7 @@ const notas2 = fs.readFileSync(path.join(raiz, 'build/notas2.js'), 'utf8');
 
 test('Quick Switcher presente em notas.js, notas2.js e app.js gerado', () => {
   assert.match(notas2, /function ntQuickSwitcher\(\)/);
-  assert.match(notas, /onclick="ntQuickSwitcher\(\)"/);
+  assert.doesNotMatch(notas, /onclick="ntQuickSwitcher\(\)"/);
   assert.match(notas, /Alt\+K/);
   assert.match(app, /function ntQuickSwitcher\(\)/);
   assert.match(app, /Ir para p[áa]gina/);

@@ -26,6 +26,7 @@ Fonte da verdade do projeto: `CLAUDE.md` do repo PRIVADO de dados (questões e p
 
 ## Armadilhas ativas
 - `app.js`/`index.html` editados à mão somem no próximo build → altere `build/` ou `fonte/` e regenere.
+- A versão do Radio é controlada por `VERSAO` em `build/montar.py` (nunca editar `versao.txt` direto, pois o build sobrescreve `versao.txt`, `index.html`, `app.js` e `sw.js`).
 - `teste/build.test.js` #1 só passa depois do commit quando `montar-node.js` muda.
 - `ri-dia.test.js` pode falhar só em sequência (instável; passa sozinho).
 - Perda de notas por arquivo vazio "mais novo" na migração (1.49.1) → ver docs/HISTORICO.md antes de mexer em `sync-notas.js`.

@@ -419,21 +419,21 @@ test('Notas 1.39: página única estilo Notion no Chrome', {timeout:180000},asyn
     assert.equal(await ev("document.getElementById('nt_titulo').value"),'Página fictícia');assert.match(await ev('NT.ed.getText()'),/Titulo T/);
   });
 
-  await t.test('1.48 "/Página" nas Notas cria a página, põe o bloco-link e abre; o bloco abre a página; dentro de uma página não há "/Página"',async()=>{
+  await t.test('1.93.4 "/Página" abre seletor de páginas, insere atalho na fileira atual (inclusive em subpáginas) e permite criar nova',async()=>{
     await abrePg('notas');await reset(par(''));await aguarda('NT.ed.isFocused');const antes=await ev('ntPaginas().length');
     await digita('/pag');assert.equal(await ev("document.querySelector('.nt-slash-it b').textContent"),'Página');await enter();
-    await aguarda("NT.pagina!=='notas'");await pronta();const id=await ev('NT.pagina');
+    await aguarda("!!document.querySelector('.nt-qs')");
+    await digita('Filha');await enter();
+    await aguarda("NT.ed.getHTML().includes('?pagina=')");
     assert.equal(await ev('ntPaginas().length'),antes+1,'página criada');
-    await aguarda("document.activeElement?.id==='nt_titulo'");await digita('Filha');await ev('ntTituloSalva()');assert.ok(await confirmado());
-    await abrePg('notas');assert.equal((await tipos()).includes('paginaLink'),true,'bloco-link nas Notas');
-    await aguarda("document.querySelector('.nt-plink')?.textContent==='Filha'");
-    await click('.nt-plink');await aguarda(`NT.pagina===${JSON.stringify(id)}`);await pronta();assert.equal(await ev("!!document.getElementById('nt_pan')"),false,'1.79.1: o link abre diretamente como página normal, sem painel flutuante');
-    await ev("NT.ed.commands.focus('end')");await aguarda('NT.ed.isFocused');await digita('/pag');await espera(150);
-    assert.equal(await ev("!!document.querySelector('.nt-slash-vazio')"),true,'sem "Página" dentro de uma página');
+    const id=await ev("(()=>{const a=document.querySelector('.nt-pm a[href*=\"?pagina=\"]');return new URL(a.href).searchParams.get('pagina')})()");
+    await click('.nt-pm a[href*="?pagina="]');await aguarda(`NT.pagina===${JSON.stringify(id)}`);await pronta();
+    await ev("NT.ed.commands.focus('end')");await aguarda('NT.ed.isFocused');await digita('/pag');
+    assert.equal(await ev("document.querySelector('.nt-slash-it b')?.textContent"),'Página','/Página disponível também dentro de subpáginas');
     await esc();
-    // apagar o bloco-link não apaga a página
+    // apagar o link não apaga a página
     await abrePg('notas');
-    await ev("(()=>{let p=null;NT.ed.state.doc.forEach((n,o)=>{if(n.type.name==='paginaLink')p=o});NT.ed.view.dispatch(NT.ed.state.tr.delete(p,p+1))})()");
+    await reset(par(''));
     assert.equal(await ev('ntPaginas().length'),antes+1);
   });
 

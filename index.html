@@ -904,11 +904,12 @@ html:has(.nt){scrollbar-gutter:stable}
   --ntb-cinza:#58514a;--ntb-marrom:#5e4b3f;--ntb-laranja:#6b5037;--ntb-amarelo:#6e5b2e;--ntb-verde:#475b42;--ntb-azul:#41566a;--ntb-roxo:#574a6e;--ntb-rosa:#6a4659;--ntb-vermelho:#6e4640}}
 :root[data-theme="light"] .nt-ed,:root[data-theme="light"] .nt-barra{--ntc-cinza:#62605b;--ntc-marrom:#7a4522;--ntc-laranja:#c85200;--ntc-amarelo:#a66a00;--ntc-verde:#1b7a43;--ntc-azul:#1463b8;--ntc-roxo:#7c35b8;--ntc-rosa:#c4236d;--ntc-vermelho:#cf2626;
   --ntb-cinza:#e3e2e0;--ntb-marrom:#eee0da;--ntb-laranja:#fadec9;--ntb-amarelo:#fdecc8;--ntb-verde:#dbeddb;--ntb-azul:#d3e5ef;--ntb-roxo:#e8deee;--ntb-rosa:#f5e0e9;--ntb-vermelho:#ffe2dd}
+.nt,.nt-pan{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol"}
 .nt-ed{position:relative}
-.nt-pm{outline:none;padding:6px 4px 6px 30px;line-height:1.6;font-size:1rem;color:var(--tx);overflow-wrap:anywhere;min-height:40vh;caret-color:var(--tx)}
+.nt-pm{outline:none;padding:6px 4px 6px 30px;line-height:1.5;font-size:14px;color:var(--tx);overflow-wrap:anywhere;min-height:40vh;caret-color:var(--tx)}
 .nt-pm p{margin:0;padding:3px 2px}
 .nt-pm p.is-empty::before,.nt-pm .is-empty::before{content:attr(data-placeholder);color:var(--mut);opacity:.7;float:left;height:0;pointer-events:none}
-.nt-pm h1,.nt-pm h2,.nt-pm h3{margin:1.1em 0 .2em;line-height:1.25;font-weight:650}
+.nt-pm h1,.nt-pm h2,.nt-pm h3{margin:1.1em 0 .2em;line-height:1.25;font-family:inherit;font-weight:600}
 .nt-pm h1{font-size:1.875em}.nt-pm h2{font-size:1.5em}.nt-pm h3{font-size:1.25em}
 .nt-pm a{color:var(--pri-tx);text-decoration:underline;cursor:text}
 .nt-pm ul,.nt-pm ol{margin:0;padding-left:1.6em}
@@ -1234,7 +1235,7 @@ body.nt-aba-pg>main{display:none}
 .nt-diff-conteudo [data-type=detailsContent]{display:block!important}
 .nt-diff-acoes{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:-14px;background:var(--card);padding:10px 0}
 .nt-diff-bloco [aria-pressed=true]{outline:2px solid var(--pri);outline-offset:1px}
-.nt-titulo-wrap{position:relative;display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;width:100%;max-width:708px;margin:88px auto 8px;padding:0 4px 0 30px}
+.nt-titulo-wrap{position:relative;display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;width:100%;max-width:708px;margin:88px auto 8px;padding:0 4px 0 30px;caret-color:transparent;user-select:none}
 .nt-lat-trilha{position:absolute;right:calc(100% - 6px);bottom:8px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:240px}
 .nt-trilha{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:auto;max-width:100%;margin:0 18px 2px 0;padding:0}
 .nt-trilha-lin{display:flex;align-items:center;gap:4px;margin-left:calc(var(--lv,0) * 16px);max-width:calc(100% - var(--lv,0) * 16px)}
@@ -1257,7 +1258,8 @@ body.nt-aba-pg>main{display:none}
 .nt-aparece-pop a{color:var(--tx);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .nt-aparece-pop a:hover{color:var(--pri)}
 @media(max-width:700px){.nt-aparece-wrap{margin-top:4px}}
-.nt-pagina-titulo{display:block;flex:1;min-width:0;box-sizing:border-box;width:100%;margin:0;padding:0;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;font-size:40px;font-weight:700;line-height:1.2;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word}
+.nt-pagina-titulo{display:block;flex:1;min-width:0;box-sizing:border-box;width:100%;margin:0;padding:0;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;font-size:40px;font-weight:700;line-height:1.2;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word;caret-color:transparent;user-select:text}
+.nt-pagina-titulo:focus{caret-color:var(--tx)}
 .nt-volta-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mut);font-size:16px;line-height:1;cursor:pointer;opacity:.6;transition:background .12s,color .12s,opacity .12s}
 .nt-volta-ic:hover,.nt-volta-ic:focus-visible{background:var(--card2);color:var(--tx);opacity:1}
 .nt-pagina-titulo::placeholder{color:var(--mut);opacity:.6}
@@ -1864,7 +1866,7 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:0 6px;font:600 .72
 .marcos{display:flex;flex-wrap:wrap;gap:8px}.marco{font:600 .82rem var(--fb);border:1px dashed var(--bd);border-radius:99px;padding:5px 12px;color:var(--mut)}.marco.on{border:1px solid color-mix(in srgb,var(--warn) 60%,var(--bd));color:var(--tx);background:color-mix(in srgb,var(--warn) 14%,var(--card))}.marco.on{}
 .pnw{border:1px dashed color-mix(in srgb,var(--pri) 45%,var(--bd));border-radius:16px;padding:8px;margin-bottom:14px}.pnw .card{margin-bottom:0}.pnbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 6px 8px}.pnbar span{display:flex;gap:6px}.pnbar button{padding:5px 12px;font-size:.82rem}.pnc{pointer-events:none;opacity:.85;max-height:150px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 </style>
-<header><div class="hb"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 13l3-4 3 5 2-3 2 2"/></svg>Radio<small class="versao">v1.93.3</small></div>
+<header><div class="hb"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 13l3-4 3 5 2-3 2 2"/></svg>Radio<small class="versao">v1.93.4</small></div>
 <div class="hr"><button type="button" id="rd_sync" onclick="rdSyncAbre()" aria-live="polite">Aguardando</button><span id="sync" class="local" onclick="rdSyncAbre()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();rdSyncAbre()}" role="button" tabindex="0"><i></i><span>Local</span></span><button type="button" id="of_btn" class="tg of-btn" onclick="ofAlterna()" title="Baixar offline · calculando…" aria-label="Baixar offline" aria-pressed="false" data-estado="off"></button><button class="tg" id="tg" onclick="ciclaTema()"></button><button type="button" class="tg cfg-ic" id="cfg_btn" onclick="cfgPainelAlterna()" title="Configurações" aria-label="Configurações" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div>
 <div class="rd-topo"><button type="button" id="rd_aviso" class="rd-erro" onclick="rdPerdasAbre()" hidden></button></div><nav id="nav"></nav><div id="rd_faixa" class="rd-faixa" role="alert" hidden></div></header>
 <main id="app"></main>
@@ -1872,5 +1874,5 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:0 6px;font:600 .72
 <script src="vendor/tiptap.js"></script>
 <div id="zoom" hidden><div id="zbar"><button onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><span id="zinfo"></span><button onclick="zStep(1)" aria-label="Próxima imagem">›</button><button onclick="zScale(1/1.4)" aria-label="Diminuir">−</button><button onclick="zScale(1.4)" aria-label="Aumentar">+</button><button onclick="zFit()">Ajustar</button><button onclick="zClose()">Fechar</button></div><div id="zst"><button type="button" class="znav zprev" onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><img id="zimg" alt="" draggable="false"><button type="button" class="znav znext" onclick="zStep(1)" aria-label="Próxima imagem">›</button><div id="zcap" hidden></div></div></div>
 
-<script>window.BCBR_VERSAO="1.93.3"</script><script src="shim.js?v=1.93.3"></script>
+<script>window.BCBR_VERSAO="1.93.4"</script><script src="shim.js?v=1.93.4"></script>
 </body></html>

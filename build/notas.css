@@ -17,11 +17,12 @@ html:has(.nt){scrollbar-gutter:stable}
   --ntb-cinza:#58514a;--ntb-marrom:#5e4b3f;--ntb-laranja:#6b5037;--ntb-amarelo:#6e5b2e;--ntb-verde:#475b42;--ntb-azul:#41566a;--ntb-roxo:#574a6e;--ntb-rosa:#6a4659;--ntb-vermelho:#6e4640}}
 :root[data-theme="light"] .nt-ed,:root[data-theme="light"] .nt-barra{--ntc-cinza:#62605b;--ntc-marrom:#7a4522;--ntc-laranja:#c85200;--ntc-amarelo:#a66a00;--ntc-verde:#1b7a43;--ntc-azul:#1463b8;--ntc-roxo:#7c35b8;--ntc-rosa:#c4236d;--ntc-vermelho:#cf2626;
   --ntb-cinza:#e3e2e0;--ntb-marrom:#eee0da;--ntb-laranja:#fadec9;--ntb-amarelo:#fdecc8;--ntb-verde:#dbeddb;--ntb-azul:#d3e5ef;--ntb-roxo:#e8deee;--ntb-rosa:#f5e0e9;--ntb-vermelho:#ffe2dd}
+.nt,.nt-pan{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol"}
 .nt-ed{position:relative}
-.nt-pm{outline:none;padding:6px 4px 6px 30px;line-height:1.6;font-size:1rem;color:var(--tx);overflow-wrap:anywhere;min-height:40vh;caret-color:var(--tx)}
+.nt-pm{outline:none;padding:6px 4px 6px 30px;line-height:1.5;font-size:14px;color:var(--tx);overflow-wrap:anywhere;min-height:40vh;caret-color:var(--tx)}
 .nt-pm p{margin:0;padding:3px 2px}
 .nt-pm p.is-empty::before,.nt-pm .is-empty::before{content:attr(data-placeholder);color:var(--mut);opacity:.7;float:left;height:0;pointer-events:none}
-.nt-pm h1,.nt-pm h2,.nt-pm h3{margin:1.1em 0 .2em;line-height:1.25;font-weight:650}
+.nt-pm h1,.nt-pm h2,.nt-pm h3{margin:1.1em 0 .2em;line-height:1.25;font-family:inherit;font-weight:600}
 .nt-pm h1{font-size:1.875em}.nt-pm h2{font-size:1.5em}.nt-pm h3{font-size:1.25em}
 .nt-pm a{color:var(--pri-tx);text-decoration:underline;cursor:text}
 .nt-pm ul,.nt-pm ol{margin:0;padding-left:1.6em}
@@ -347,7 +348,7 @@ body.nt-aba-pg>main{display:none}
 .nt-diff-conteudo [data-type=detailsContent]{display:block!important}
 .nt-diff-acoes{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:-14px;background:var(--card);padding:10px 0}
 .nt-diff-bloco [aria-pressed=true]{outline:2px solid var(--pri);outline-offset:1px}
-.nt-titulo-wrap{position:relative;display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;width:100%;max-width:708px;margin:88px auto 8px;padding:0 4px 0 30px}
+.nt-titulo-wrap{position:relative;display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;width:100%;max-width:708px;margin:88px auto 8px;padding:0 4px 0 30px;caret-color:transparent;user-select:none}
 .nt-lat-trilha{position:absolute;right:calc(100% - 6px);bottom:8px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:240px}
 .nt-trilha{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:auto;max-width:100%;margin:0 18px 2px 0;padding:0}
 .nt-trilha-lin{display:flex;align-items:center;gap:4px;margin-left:calc(var(--lv,0) * 16px);max-width:calc(100% - var(--lv,0) * 16px)}
@@ -370,7 +371,8 @@ body.nt-aba-pg>main{display:none}
 .nt-aparece-pop a{color:var(--tx);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .nt-aparece-pop a:hover{color:var(--pri)}
 @media(max-width:700px){.nt-aparece-wrap{margin-top:4px}}
-.nt-pagina-titulo{display:block;flex:1;min-width:0;box-sizing:border-box;width:100%;margin:0;padding:0;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;font-size:40px;font-weight:700;line-height:1.2;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word}
+.nt-pagina-titulo{display:block;flex:1;min-width:0;box-sizing:border-box;width:100%;margin:0;padding:0;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;font-size:40px;font-weight:700;line-height:1.2;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word;caret-color:transparent;user-select:text}
+.nt-pagina-titulo:focus{caret-color:var(--tx)}
 .nt-volta-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mut);font-size:16px;line-height:1;cursor:pointer;opacity:.6;transition:background .12s,color .12s,opacity .12s}
 .nt-volta-ic:hover,.nt-volta-ic:focus-visible{background:var(--card2);color:var(--tx);opacity:1}
 .nt-pagina-titulo::placeholder{color:var(--mut);opacity:.6}

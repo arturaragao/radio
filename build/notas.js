@@ -1195,7 +1195,7 @@ const NT_SLASH=[
   ['Divisória','Linha horizontal','divisoria linha ---',ed=>ed.setHorizontalRule()],
   ['Tabela','Tabela 3×3 com linha de cabeçalho','tabela table grade colunas linhas',ed=>ed.insertTable({rows:3,cols:3,withHeaderRow:true})],
   ['Imagem','Enviar uma imagem','imagem foto',null],
-  ['Página','Nova página, aberta num painel','pagina page subpagina',null],
+  ['Página','Inserir atalho para uma página','pagina page subpagina link atalho',null],
   ['Frase','Inserir uma frase-padrão salva','frase laudo modelo padrao',null],
   ['Importar do Notion','Escolher exportação HTML (.zip ou .html)','importar notion zip html',null],
 ];
@@ -1234,7 +1234,7 @@ function ntSugestao(c,{nome,char,itens,comando,allow,allowSpaces=false,semVazio=
 }
 const ntSlash=c=>ntSugestao(c,{nome:'slashNotas',char:'/',
   allow:({state,range})=>state.doc.resolve(range.from).parent.type.name!=='detailsSummary',
-  itens:query=>{const q=ntSemAcento(query);return NT_SLASH.filter(it=>!(c.pagina&&c.pagina!=='notas'&&['Página','Importar do Notion'].includes(it[0]))&&!(it[0]==='Tabela'&&c.ed?.isActive('table'))&&(!q||ntSemAcento(it[0]+' '+it[2]).includes(q)))},   // criar/importar páginas pela principal
+  itens:query=>{const q=ntSemAcento(query);return NT_SLASH.filter(it=>!(c.pagina&&c.pagina!=='notas'&&it[0]==='Importar do Notion')&&!(it[0]==='Tabela'&&c.ed?.isActive('table'))&&(!q||ntSemAcento(it[0]+' '+it[2]).includes(q)))},
   comando:(editor,range,it)=>{
     const ch=editor.chain().focus().deleteRange(range);
     if(it[3]){it[3](ch).run();return}
@@ -2046,7 +2046,50 @@ function ntPaginaCria(){
   return id;
 }
 function ntPaginaNova(){const id=ntPaginaCria();if(id){NT.focoTitulo=true;ntPainelAbre(id)}return id}   // botão "+ Nova página"
-function ntPaginaDoSlash(c){const id=ntPaginaCria();c.ed.chain().focus().insertContent({type:'paginaLink',attrs:{pagina:id}}).run();NT.focoTitulo=true;if(c===NP)ntPeekAbre(id,[...NP.pilha,NP.pagina]);else ntPainelAbre(id)}   // "/Página"
+function ntPaginaDoSlash(c){
+  if(document.querySelector('.nt-qs')||!c?.ed)return;
+  const selPos=c.ed.state.selection.from;
+  const ov=ntModal('nt-frases nt-qs',`<div class="nt-modal-t"><b>Inserir atalho de página</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><input type="text" class="nt-fr-q" placeholder="Buscar página ou digitar nome de nova…" aria-label="Buscar página" autocomplete="off"><div class="nt-fr-l" role="listbox"></div>`);
+  const q=ov.querySelector('.nt-fr-q'),l=ov.querySelector('.nt-fr-l');let sel=0,it=[];
+  const pastas=new Map(ntPastas().map(f=>[f.id,f.titulo]));
+  const todas=()=>[...ntPaginas()].filter(p=>p.id!==c.pagina).sort((a,b)=>Number(!!b.fixada)-Number(!!a.fixada)||ntPgOrdem(a,b)).map(p=>({...p,pastaNome:pastas.get(ntPastaDa(p))||''}));
+  const pinta=()=>{
+    const raw=q.value.trim(),n=ntSemAcento(raw);
+    const achadas=todas().filter(p=>!n||ntSemAcento((p.titulo||'Sem título')+' '+p.pastaNome).includes(n));
+    it=achadas.map(p=>({tipo:'pg',p}));
+    if(raw&&!achadas.some(p=>ntSemAcento(p.titulo||'')===n))it.push({tipo:'cria',titulo:raw});
+    sel=Math.min(sel,Math.max(0,it.length-1));
+    l.innerHTML=it.length?it.map((x,i)=>{
+      if(x.tipo==='cria')return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>＋ Criar página "${esc(x.titulo)}"</b><small>Cria a página e insere o atalho aqui</small></button>`;
+      const p=x.p,sub=[p.pastaNome?`📁 ${p.pastaNome}`:'',p.fixada?'📌 Fixada':'',p.oculta?'Atlas':''].filter(Boolean).join(' · ');
+      return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>${esc(p.titulo||'Sem título')}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
+    }).join(''):'<p class="mut">Nenhuma página encontrada.</p>';
+  };
+  const insere=x=>{
+    ntModalFecha(ov);
+    let pid,titulo;
+    if(x.tipo==='cria'){
+      pid=ntPaginaCria();
+      if(!pid)return;
+      titulo=x.titulo;
+      pgMuda(ls=>{const u=ls.find(y=>y.id===pid);if(u)u.titulo=titulo});
+    }else{
+      pid=x.p.id;
+      titulo=x.p.titulo||'Sem título';
+    }
+    if(!c.ed)return;
+    const pos=Math.min(selPos,c.ed.state.doc.content.size);
+    c.ed.chain().focus().setTextSelection(pos).insertContent({type:'text',text:titulo,marks:[{type:'link',attrs:{href:'./?pagina='+pid}}]}).unsetMark('link').run();
+  };
+  q.addEventListener('input',()=>{sel=0;pinta()});
+  q.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(it.length){sel=(sel+(e.key==='ArrowDown'?1:-1)+it.length)%it.length;pinta();l.querySelector('.sel')?.scrollIntoView({block:'nearest'})}}
+    else if(e.key==='Enter'&&it[sel]){e.preventDefault();insere(it[sel])}
+  });
+  l.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&it[+b.dataset.i])insere(it[+b.dataset.i])});
+  ov.querySelector('.nt-x').onclick=()=>{ntModalFecha(ov);c.ed?.commands.focus(selPos)};
+  pinta();q.focus();
+}
 function ntPaginaFixa(id){
   const p=pgAchar(id);if(!p)return;
   pgMuda(l=>{const x=l.find(y=>y.id===id),fixa=!x.fixada;x.fixada=fixa;x.atualizado=ntAgora();   // vai para o fim da seção de destino

@@ -106,6 +106,7 @@ async function bgPgHidrata(){
       if(typeof SyncNotas!=='undefined'&&SyncNotas?.paginasMeta&&!SyncNotas.paginasMeta().length&&SyncNotas.listarPaginasCache){
         await SyncNotas.listarPaginasCache().catch(()=>{});
       }
+      bgViva?.();
       const faltam=bgPgSincronizaMeta();
       if(!faltam.length){bgPgStatus='';return}
       const rede=[];
@@ -217,7 +218,8 @@ function bgDocs(){
         const com=typeof q.coment==='string'?q.coment:(q.coment&&typeof q.coment==='object'?Object.values(q.coment).join(' '):'');
         const nota=typeof pon!=='undefined'&&pon?.['n:'+q.id]?String(pon['n:'+q.id]):'';
         const corpo=[q.enunciado,alts,com,q.claudeMd,nota].filter(Boolean).join(' ');
-        const meta=[bgArea(q),...(q.cl||[]),...(q.tags||[]),...(q.pr_tags||[])].filter(Boolean).join(' ');
+        const arr=v=>Array.isArray(v)?v:typeof v==='string'?[v]:v&&typeof v==='object'?Object.values(v).flat():[];
+        const meta=[bgArea(q),...arr(q.cl),...arr(q.tags),...arr(q.pr_tags)].filter(Boolean).join(' ');
         return {tipo:'questao',id:q.id,chave:'questao:'+q.id,titulo:'Questão '+(q.n??'—'),sub:['Questões',bgArea(q),...(q.cl||[]).slice(0,2)].filter(Boolean).join(' › '),corpo,tn:ntNorma('Questão '+(q.n??'')),cn:ntNorma(corpo+' '+meta),abre:()=>bgIrQuestao(q.id)};
       });
     }
@@ -261,8 +263,7 @@ function bgIrNota(id){
   });
 }
 async function bgIrPagina(id,qStr=''){
-  go('notas');
-  await new Promise(ok=>bgEspera(ok,60));
+  if(typeof tela!=='undefined'&&tela!=='notas'&&typeof go==='function')go('notas');
   await ntPainelAbre(id);
   const tokens=bgTokens(qStr||'');if(!tokens.length)return;
   const p=typeof pgAchar==='function'?pgAchar(id):null;
@@ -323,7 +324,7 @@ function bgAbre(){
   ov.firstElementChild.classList.add('bg-m');
   const q=ov.querySelector('.bg-in'),l=ov.querySelector('.bg-l'),st=ov.querySelector('.bg-st'),freq=bgFreqLer();let docs=bgDocs(),res=[],sel=0,visto=-1,tm=0;
   const pinta=()=>{
-    const t0=performance.now();res=bgBusca(q.value,docs,freq);visto=PRL.idxv;if(bgTokens(q.value).length)res=res.concat(bgLaudos(q.value));sel=Math.min(sel,Math.max(0,res.length-1));
+    const t0=performance.now();res=bgBusca(q.value,docs,freq);visto=typeof PRL!=='undefined'?PRL.idxv:-1;if(bgTokens(q.value).length&&typeof prelBuscaLaudos==='function')res=res.concat(bgLaudos(q.value));sel=Math.min(sel,Math.max(0,res.length-1));
     const tokens=bgTokens(q.value);let h='',ult='';
     if(!tokens.length&&res.length)h='<div class="bg-h">Recentes</div>';
     res.forEach((r,i)=>{
@@ -340,22 +341,23 @@ function bgAbre(){
     const ps=[];
     if(bgPgStatus)ps.push(bgPgStatus);
     if(bgBlStatus)ps.push(bgBlStatus);
-    if(PRL.lote.rodando&&PRL.itens)ps.push(`carregando Preliminares ${PRL.nIdx}/${PRL.itens.length}`);
+    if(typeof PRL!=='undefined'&&PRL.lote?.rodando&&PRL.itens)ps.push(`carregando Preliminares ${PRL.nIdx}/${PRL.itens.length}`);
     st.textContent=ps.join(' · ');
     if(!tm){tm=setTimeout(()=>{tm=0;if(ov.isConnected){docs=bgDocs();pinta()}},300)}
   };
-  prelLaudosInicia().catch(()=>{});bgPgHidrata().catch(()=>{});bgBancoLaudosCarrega().catch(()=>{});bgViva();
+  if(typeof prelLaudosInicia==='function')prelLaudosInicia().catch(()=>{});bgPgHidrata().catch(()=>{});bgBancoLaudosCarrega().catch(()=>{});bgViva();
   q.addEventListener('input',()=>{sel=0;pinta()});
   q.addEventListener('keydown',e=>{
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(res.length){sel=(sel+(e.key==='ArrowDown'?1:-1)+res.length)%res.length;pinta()}}
     else if(e.key==='Enter'){e.preventDefault();vai(res[sel])}
   });
   l.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)vai(res[+b.dataset.i])});
-  pinta();q.focus();
+  pinta();q.focus();if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(q.isConnected)q.focus()});
 }
-document.addEventListener('keydown',e=>{
-  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||typeof SM==='undefined'||document.body.classList.contains('nt-aba-pg'))return;   // (na aba de uma página não há outras abas do app para ir)
-  const k=String(e.key).toLowerCase();if(k!=='p'&&k!=='k')return;
-  if(k==='k'&&e.target.closest?.('.ProseMirror'))return;   // dentro do texto das Notas, Ctrl+K continua sendo link
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('keydown',e=>{
+  if(e.repeat||!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||typeof SM==='undefined')return;
+  const k=String(e.key||'').toLowerCase(),ehP=k==='p'||e.code==='KeyP',ehK=k==='k'||e.code==='KeyK';
+  if(!ehP&&!ehK)return;
+  if(ehK&&e.target?.closest?.('.ProseMirror'))return;   // dentro do texto das Notas, Ctrl+K continua sendo link
   e.preventDefault();e.stopImmediatePropagation();bgAbre();
 },true);

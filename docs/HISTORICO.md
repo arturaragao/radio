@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### Não lançado
+
+- Notas: fecha barra retratil ao clicar, Enter em toggle e colar imagem abaixo da selecionada
+
 ### 1.92.4 — 10/12/2026
 
 - Radio 1.92.4: aba lateral em hover fecha quase instantaneamente ao sair

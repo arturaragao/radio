@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.94.0 — 11/12/2026
+
+- Radio 1.94.0: gerador de bloco de revisao dos erros com filtros
+
 ### 1.93.5 — 11/12/2026
 
 - Radio 1.93.5: fonte do Notion em todo o site e icone monocromatico do toggle

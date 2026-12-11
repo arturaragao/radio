@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.93.5 — 11/12/2026
+
+- Radio 1.93.5: fonte do Notion em todo o site e icone monocromatico do toggle
+
 ### 1.93.4 — 11/12/2026
 
 - Radio 1.93.4: sem caret no titulo, /pagina na fileira, Ctrl+P estavel e fonte Notion

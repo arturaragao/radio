@@ -83,6 +83,7 @@ html:has(.nt){scrollbar-gutter:stable}
 .nt-pm [data-type="details"]:not(.is-open)>.nt-tgl-c>[data-type="detailsContent"]{display:none}
 .nt-pm [data-type="details"].is-open>.nt-tgl-c>[data-type="detailsContent"]{display:block!important}   /* o atributo hidden do Tiptap perde para o [hidden]!important global do app */
 .nt-pm [data-type="detailsContent"]{padding:0}
+.nt-pm [data-type="details"].alvo-toggle>.nt-tgl-c>summary,.nt-pm [data-type="details"].alvo-toggle>.nt-tgl-c>[data-type="detailsSummary"]{background:color-mix(in srgb,var(--pri) 14%,transparent);border-radius:6px;outline:1px dashed var(--pri)}
 .nt-pm .ProseMirror-gapcursor:after{border-top-color:var(--tx)}
 /* alça ⋮⋮ e menu do bloco */
 .nt-alca{position:absolute;z-index:5;width:20px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:var(--mut);cursor:grab;font-size:.8rem;letter-spacing:-2px;user-select:none;touch-action:manipulation;opacity:.75}
@@ -213,6 +214,9 @@ html:has(.nt){scrollbar-gutter:stable}
 .nt-plink.sem{color:var(--mut);font-style:italic;cursor:default;background:none;border-color:transparent;padding:2px 4px}
 .nt-plink.sem::after{display:none}
 .nt-plink.sem:hover{background:none}
+.nt-plink.editando{cursor:text;user-select:text}
+.nt-plink.editando::after{display:none}
+.nt-plink-ed{width:100%;border:0;outline:0;background:transparent;color:inherit;font:inherit;line-height:inherit;padding:0;margin:0}
 .nt-pm a[href*="?pagina="]{color:inherit;text-decoration:none;font-weight:500;cursor:pointer}
 .nt-pm a[href*="?pagina="]:hover{text-decoration:underline;text-underline-offset:2px}
 .nt.atlas .nt-pm a[href*="?pagina="],.nt.atlas .nt-plink{font-weight:700}

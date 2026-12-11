@@ -243,3 +243,51 @@ test('1.53 duplicação: união repetida (várias gravações com base antiga) c
   }
   const t=textosTodos(a.g.files.get(path('p')).d);assert.equal(t.filter(x=>x==='b').length,1,JSON.stringify(t));
 });
+
+test('1.93.3: exclusão drenada por outra instância/após reload (sem shas em memória) não ressuscita blocos apagados',async()=>{
+  const g=github(),st=armazenamento();
+  const base={...page('p'),doc:{v:1,blocos:[bloco('A','fica'),bloco('B','apagar 1'),bloco('C','apagar 2')]}};
+  const a=setup(g,st,{aparelhoId:'aba1'});a.s.salvarPagina(base);await a.s.enviar();await a.s.abrirPagina('p');
+  a.s.salvarPagina({...base,atualizado:'2026-12-11T10:05:00Z',doc:{v:1,blocos:[bloco('A','fica')]}});
+  // Simula outra aba/reload sem `shas` nem `apagou` em memória drenando a fila persistida
+  const b=setup(g,st,{aparelhoId:'aba2'});
+  assert.equal(await b.s.enviar(),true);
+  assert.deepEqual(textos(g.files.get(path('p')).d),['fica']);
+});
+
+test('1.93.3: exclusão + conflito 409 mantém exclusão intencional e preserva edição concorrente de outro bloco',async()=>{
+  const g=github();
+  const base={...page('p'),doc:{v:1,blocos:[bloco('A','original A','2026-12-11T09:00:00Z'),bloco('B','apagar B','2026-12-11T09:00:00Z')]}};
+  const a=setup(g,armazenamento(),{aparelhoId:'ap1'});a.s.salvarPagina(base);await a.s.enviar();await a.s.abrirPagina('p');
+  const b=setup(g,armazenamento(),{aparelhoId:'ap2'});await b.s.listarPaginas();const pb=await b.s.abrirPagina('p');
+  b.s.salvarPagina({...pb,atualizado:'2026-12-11T09:05:00Z',doc:{v:1,blocos:[bloco('A','editado A no ap2','2026-12-11T09:05:00Z'),pb.doc.blocos[1]]}});
+  await b.s.enviar();
+  a.s.salvarPagina({...base,atualizado:'2026-12-11T09:06:00Z',doc:{v:1,blocos:[base.doc.blocos[0]]}});
+  assert.equal(await a.s.enviar(),true);
+  assert.deepEqual(textos(g.files.get(path('p')).d),['editado A no ap2']);
+});
+
+test('1.93.3: exclusão + conflito 409 onde outro aparelho editou o MESMO bloco mais recentemente preserva a edição mais nova',async()=>{
+  const g=github();
+  const base={...page('p'),doc:{v:1,blocos:[bloco('A','fica','2026-12-11T09:00:00Z'),bloco('B','antigo B','2026-12-11T09:00:00Z')]}};
+  const a=setup(g,armazenamento(),{aparelhoId:'ap1'});a.s.salvarPagina(base);await a.s.enviar();await a.s.abrirPagina('p');
+  const b=setup(g,armazenamento(),{aparelhoId:'ap2'});await b.s.listarPaginas();const pb=await b.s.abrirPagina('p');
+  b.s.salvarPagina({...pb,atualizado:'2026-12-11T09:10:00Z',doc:{v:1,blocos:[pb.doc.blocos[0],bloco('B','editado B depois','2026-12-11T09:10:00Z')]}});
+  await b.s.enviar();
+  a.s.salvarPagina({...base,atualizado:'2026-12-11T09:06:00Z',doc:{v:1,blocos:[base.doc.blocos[0]]}});
+  assert.equal(await a.s.enviar(),true);
+  assert.deepEqual(textos(g.files.get(path('p')).d),['fica','editado B depois']);
+});
+
+test('1.93.3: Ctrl+Z antes do envio (bloco apagado e restaurado na mesma fila) não é descartado em 409',async()=>{
+  const g=github();
+  const base={...page('p'),doc:{v:1,blocos:[bloco('A','fica','2026-12-11T09:00:00Z'),bloco('B','restaurado','2026-12-11T09:00:00Z')]}};
+  const a=setup(g,armazenamento(),{aparelhoId:'ap1'});a.s.salvarPagina(base);await a.s.enviar();await a.s.abrirPagina('p');
+  a.s.salvarPagina({...base,atualizado:'2026-12-11T09:05:00Z',doc:{v:1,blocos:[base.doc.blocos[0]]}});
+  a.s.salvarPagina({...base,atualizado:'2026-12-11T09:06:00Z',doc:{v:1,blocos:[base.doc.blocos[0],base.doc.blocos[1]]}});
+  const b=setup(g,armazenamento(),{aparelhoId:'ap2'});await b.s.listarPaginas();const pb=await b.s.abrirPagina('p');
+  b.s.salvarPagina({...pb,atualizado:'2026-12-11T09:07:00Z',doc:{v:1,blocos:[bloco('A','fica editado','2026-12-11T09:07:00Z'),pb.doc.blocos[1]]}});
+  await b.s.enviar();
+  assert.equal(await a.s.enviar(),true);
+  assert.deepEqual(textos(g.files.get(path('p')).d),['fica editado','restaurado']);
+});

@@ -1113,17 +1113,24 @@ function ntDivideToggle(ed){
   const {state,view}=ed,s=state.selection,$=s.$from;
   if($.parent.type.name!=='detailsSummary'||!$.sameParent(s.$to))return false;
   if(s.empty&&$.parentOffset===$.parent.content.size){
-    // 1.74: Enter no FIM do título do toggle (aberto ou fechado, vazio ou com conteúdo) gera outro toggle logo abaixo; título vazio num toggle vazio sai para parágrafo.
+    // 1.74 / 1.92.5: Enter no FIM do título do toggle vai para a 1ª linha dentro (se aberto) ou 1ª linha fora na mesma coluna (se fechado); título vazio num toggle vazio sai para parágrafo.
     const det=$.node($.depth-1),cont=det.lastChild,N=state.schema.nodes,ini=$.before($.depth-1);
     const vazio=cont.childCount===1&&cont.firstChild.type.name==='paragraph'&&!cont.firstChild.content.size;
     const tr=state.tr,fim=ini+det.nodeSize;
+    const attrs=det.attrs.indent?{indent:det.attrs.indent}:null;
     if(vazio&&!$.parent.content.size){
-      if($.node($.depth-2).canReplaceWith($.index($.depth-2),$.index($.depth-2)+1,N.paragraph)){tr.replaceWith(ini,fim,N.paragraph.create());tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,ini+1));view.dispatch(tr.scrollIntoView());return true}
+      if($.node($.depth-2).canReplaceWith($.index($.depth-2),$.index($.depth-2)+1,N.paragraph)){tr.replaceWith(ini,fim,N.paragraph.create(attrs));tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,ini+1));view.dispatch(tr.scrollIntoView());return true}
       return false;
     }
-    const novo=N.details.create({...det.attrs,id:null},[N.detailsSummary.create(null),N.detailsContent.create(null,[N.paragraph.create()])]);
-    tr.insert(fim,novo);
-    try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,fim+2))}catch(x){}
+    const dom=view.nodeDOM(ini),aberto=dom instanceof Element&&dom.classList.contains('is-open');
+    if(aberto){
+      const contIni=ini+1+det.firstChild.nodeSize+1;
+      if(!vazio)tr.insert(contIni,N.paragraph.create());
+      try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,contIni+1))}catch(x){}
+      view.dispatch(tr.scrollIntoView());return true;
+    }
+    tr.insert(fim,N.paragraph.create(attrs));
+    try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,fim+1))}catch(x){}
     view.dispatch(tr.scrollIntoView());return true;
   }
   const tr=state.tr;
@@ -1403,9 +1410,12 @@ function ntEditor(c,blocos,aoMudar){
       },
       handlePaste:(v,e)=>{
         const cd=e.clipboardData;if(!cd)return false;
-        ntImgSelSubstitui(v);   // 1.86.0: imagem selecionada + colar = a imagem e substituida (como em qualquer editor)
-        if(/data-nt-src="\.\/img\//.test(cd.getData('text/html')||''))return false;   // 1.56: cópia das próprias Notas (com imagens): o HTML recria os blocos de imagem
+        const html=cd.getData('text/html')||'',copiaImg=/data-nt-src="\.\/img\//.test(html);
         const texto=cd.getData('text/plain'),arq=[...(cd.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type))?.getAsFile()||[...(cd.files||[])].find(f=>/^image\//.test(f.type));
+        const ehImagem=copiaImg||(!!arq&&!(texto&&texto.trim()));
+        if(ehImagem)ntImgSelEnter(v);   // 1.92.5: imagem selecionada + colar imagem = cola abaixo, sem apagar a selecionada
+        else ntImgSelSubstitui(v);      // 1.86.0: imagem selecionada + colar texto = substitui a imagem
+        if(copiaImg)return false;       // 1.56: cópia das próprias Notas (com imagens): o HTML recria os blocos de imagem
         if(arq&&texto&&texto.trim()){e.preventDefault();v.pasteText(texto);return true}   // Excel/Word trazem imagem + texto: cola o texto
         if(arq){e.preventDefault();ntInsereImagem(arq,undefined,c);return true}
         return false},
@@ -1787,7 +1797,7 @@ function ntLaudosAbre(){
   if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(NT_LAUDOS));
   if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
 }
-function ntLaudosClique(e){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLaudosAbre();return false}
+function ntLaudosClique(e){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntLaudosAbre();return false}
 function ntPrelAbre(){
   if(!SM.d)return;ntAntes();ntLaudosDesmonta();NT.visita=(NT.visita||0)+1;
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
@@ -1797,7 +1807,7 @@ function ntPrelAbre(){
   if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(NT_PREL));
   if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
 }
-function ntPrelClique(e){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntPrelAbre();return false}
+function ntPrelClique(e){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntPrelAbre();return false}
 // ===== 1.77: painel flutuante (peek) — a página do link abre sobre a atual, que não é tocada (rolagem, toggles, editor) =====
 let ntPeekVoltou=false;
 function ntPeekMsg(c,t){if(c.msgEl)c.msgEl.textContent=t}
@@ -2000,10 +2010,11 @@ function ntPreCarrega(c){
 // 1.84.0: guarda também a página aberta antes desta ("Continuar estudando" no celular); a última continua em bcbr_ultima_pagina.
 function ntUltSalva(id){try{const u=localStorage.getItem('bcbr_ultima_pagina');if(u&&u!==id)localStorage.setItem('bcbr_pagina_anterior',u);localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}}
 function ntAbaAbre(id){ntAntes();window.open(ntAbaUrl(id),'_blank','noopener')}
-function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntPainelAbre(id);return false}
+function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntPainelAbre(id);return false}
 // 1.85.0: no celular, abrir uma pagina pelo painel de paginas fecha o painel (a pagina aparece por cima, sem o painel parado atras).
 // 1.88.0: fecha SEM history.back(): o back assíncrono desfazia a navegação para a página tocada (popstate voltava à página anterior); a entrada ntLat é trocada por replaceState em ntPainelAbre.
 function ntLateralFechaMovel(){if(typeof ntMovel==='function'&&ntMovel()&&NT.latMov){NT.latMov=false;NT.latHist=false;ntLatEntrou=false;const c=document.querySelector('.nt-corpo');c?.classList.remove('lat-hover');c?.classList.add('lat-off');document.getElementById('nt_lat_bt')?.setAttribute('aria-expanded','false')}}
+function ntLateralFechaHover(){clearTimeout(ntLatT);ntLatEntrou=false;document.querySelector('.nt-corpo.lat-hover')?.classList.remove('lat-hover')}
 function ntAbaIni(){if(NTA)go('notas')}
 setTimeout(ntAbaIni,0);
 

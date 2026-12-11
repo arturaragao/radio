@@ -68,16 +68,20 @@ test('Radio 1.74.0: Notas — resize de imagem, Enter em toggle/lista e Tab para
     await espera(80);
   });
 
-  await t.test('Enter em linha com toggle (fechado ou aberto, vazio ou com conteúdo) cria novo toggle; lista continua', async () => {
-    // Toggle aberto com conteúdo -> Enter no fim do título cria outro toggle abaixo
+  await t.test('Enter em linha com toggle aberto cria 1a linha dentro; lista continua', async () => {
+    // Toggle aberto com conteúdo -> Enter no fim do título cria 1ª linha dentro do toggle, acima do filho
     await reset(tg('T1', par('filho')), par('fim'));
     await ev(`(()=>{const d=document.querySelector('[data-type="details"]');d.classList.add('is-open')})()`);
     await foco(4); // fim de "T1"
     await especial('Enter');
     await espera(80);
-    await digita('T2');
+    await digita('novo');
     await espera(80);
-    assert.deepEqual(await resumo(), ['details:T1', 'details:T2', 'paragraph:fim']);
+    assert.deepEqual(await resumo(), ['details:T1', 'paragraph:fim']);
+    assert.deepEqual(
+      await ev("NT.ed.getJSON().content[0].content[1].content.map(n=>n.content?.map(c=>c.text||'').join('')||'')"),
+      ['novo', 'filho']
+    );
 
     // Lista de marcadores -> Enter cria outro marcador; Enter no vazio sai
     await reset({ type: 'bulletList', content: [{ type: 'listItem', content: [par('item 1')] }] }, par('fim'));

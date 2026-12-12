@@ -204,6 +204,8 @@ function ntBselExt(c){
           },
         },
         handleDrop(v,e,_s,moved){
+          if(typeof NT_DRAG_BLOCO!=='undefined'&&NT_DRAG_BLOCO){e.preventDefault();e.stopPropagation();return ntExecutaDropEditor(c,e)}
+          if(typeof ntEhDragExternoRadio==='function'&&ntEhDragExternoRadio(e)){e.preventDefault();e.stopPropagation();return ntExecutaDropEditor(c,e)}
           if(!c.grupoArrasto||!moved)return false;
           const g=c.grupoArrasto;c.grupoArrasto=null;ntBselSolta(v,e,g);return true;
         },
@@ -410,7 +412,7 @@ document.addEventListener('mouseup',()=>{
 },true);
 // Alça ⋮⋮ de um bloco do grupo arrasta o grupo inteiro (chamado pelo dragstart da alça).
 function ntBselArrasta(c,e,bloco){
-  const p=ntBselPos(c.ed.state);if(!p.length||!bloco||!p.includes(bloco.pos))return false;
+  const p=ntBselPos(c.ed.state);if(!p.length||!bloco||!(typeof ntPosDentroDeBsel==='function'?ntPosDentroDeBsel(c.ed.state.doc,p,bloco.pos):p.includes(bloco.pos)))return false;
   const {Slice,Fragment}=TT.pm.model,v=c.ed.view,nodes=ntBselNos(v.state.doc,ntBselIntervalos(v.state.doc,p));
   c.grupoArrasto=p.slice();v.dragging={slice:new Slice(Fragment.from(nodes),0,0),move:true};
   const dom=v.nodeDOM(p[0]);if(dom instanceof Element)e.dataTransfer.setDragImage(dom,0,0);

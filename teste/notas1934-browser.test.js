@@ -39,8 +39,8 @@ test('Radio 1.93.4: Notas — caret do título, /página na fileira, Ctrl+P e fo
     await ate("document.querySelector('.nt-qs .nt-fr-it b')?.textContent==='Destino 1934'");
     await tecla('Enter');
     await ate("!document.querySelector('.nt-qs')");
-    assert.equal(await ev(`NT.ed.getJSON().content[0].content[0].marks?.some(m=>m.type==='link'&&m.attrs?.href?.includes('${pgId}'))`), true);
-    assert.equal(await ev("!!document.querySelector('.nt-pm p.nt-p-link > a')"), true, 'fileira só com o atalho vira cartão');
+    assert.equal(await ev(`NT.ed.getJSON().content[0].type==='paginaLink'&&NT.ed.getJSON().content[0].attrs?.pagina==='${pgId}'`), true, 'linha vazia vira bloco paginaLink');
+    assert.equal(await ev(`!!document.querySelector('.nt-pm .nt-plink[data-pagina="${pgId}"]')`), true, 'bloco paginaLink aparece como cartão');
 
     // Abre a subpágina e testa /página no meio de uma fileira em edição
     await ev(`ntPainelAbre('${pgId}');0`);

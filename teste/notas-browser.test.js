@@ -424,10 +424,10 @@ test('Notas 1.39: página única estilo Notion no Chrome', {timeout:180000},asyn
     await digita('/pag');assert.equal(await ev("document.querySelector('.nt-slash-it b').textContent"),'Página');await enter();
     await aguarda("!!document.querySelector('.nt-qs')");
     await digita('Filha');await enter();
-    await aguarda("NT.ed.getHTML().includes('?pagina=')");
+    await aguarda("NT.ed.getJSON().content.some(n=>n.type==='paginaLink')||NT.ed.getHTML().includes('?pagina=')");
     assert.equal(await ev('ntPaginas().length'),antes+1,'página criada');
-    const id=await ev("(()=>{const a=document.querySelector('.nt-pm a[href*=\"?pagina=\"]');return new URL(a.href).searchParams.get('pagina')})()");
-    await click('.nt-pm a[href*="?pagina="]');await aguarda(`NT.pagina===${JSON.stringify(id)}`);await pronta();
+    const id=await ev("(()=>{const p=document.querySelector('.nt-pm .nt-plink[data-pagina]');if(p)return p.dataset.pagina;const a=document.querySelector('.nt-pm a[href*=\"?pagina=\"]');return new URL(a.href).searchParams.get('pagina')})()");
+    await click('.nt-pm .nt-plink[data-pagina]');await aguarda(`NT.pagina===${JSON.stringify(id)}`);await pronta();
     await ev("NT.ed.commands.focus('end')");await aguarda('NT.ed.isFocused');await digita('/pag');
     assert.equal(await ev("document.querySelector('.nt-slash-it b')?.textContent"),'Página','/Página disponível também dentro de subpáginas');
     await esc();

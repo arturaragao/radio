@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.98.0 — 12/12/2026
+
+- Radio 1.98.0: Banco de Laudos ligado ao Drive de vez, pelo servidor
+
 ### 1.97.0 — 12/12/2026
 
 - Radio 1.97.0: Banco de Laudos continua conectado ao Drive, atualiza calado e nao baixa de novo o que nao mudou

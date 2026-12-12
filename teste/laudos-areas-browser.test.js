@@ -106,3 +106,72 @@ test('Drive: renova sozinho no clique, não baixa de novo o que não mudou e vol
     assert.deepEqual(b.erros||[],[]);
   }finally{await b.fim()}
 });
+// Autorização guardada no servidor: liga uma vez e não aparece mais janela
+test('Drive pelo servidor: um clique liga de vez, renova sem janela e só desliga a pedido',{timeout:90000},async()=>{
+  const b=await iniciar({porta:8798,largura:1280,altura:900});
+  const ate=async(e,o)=>{for(let i=0;i<100;i++){if(await b.ev(e).catch(()=>false))return;await espera(60)}assert.fail(o+' '+JSON.stringify(b.erros||[]))};
+  const txt=s=>b.ev(`document.querySelector(${JSON.stringify(s)})?.innerText||''`);
+  try{
+    await b.call('Network.enable');await b.call('Network.setBlockedURLs',{urls:['*accounts.google.com*']});
+    await b.abre('notas');
+    await b.ev(semear);
+    await b.ev(`(()=>{
+      localStorage.setItem('drive.usou','true');localStorage.setItem('drive.email','"teste@exemplo.test"');localStorage.setItem('drive.pastas','{"raiz":"r","imagens":"i"}');
+      localStorage.setItem('drive.token',JSON.stringify({valor:'velho',expira:1}));
+      window.__t={pedidos:0,baixados:0,versao:1,falha:false};
+      window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>{__t.pedidos++;setTimeout(()=>__t.falha?o.error_callback({type:'popup_closed'}):o.callback({access_token:'novo',expires_in:3600}),20)}})}}};
+      const f0=window.fetch;const J=o=>new Response(JSON.stringify(o),{headers:{'content-type':'application/json'}});
+      const gz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip')));
+      const reg={acc:'7777777',data:'2026-01-05',titulo:'RM DE CRÂNIO',mod:'MR',pars:[[{t:'Conclusão: cavernoma.'}]],mudadoEm:5};
+      window.fetch=async(u,o={})=>{u=String(u);if(!u.includes('googleapis.com'))return f0(u,o);
+        if(u.includes('/about'))return J({user:{emailAddress:'teste@exemplo.test'}});
+        if((o.method||'GET')!=='GET')return J({id:'up'+Math.random(),md5Checksum:'x',version:'1'});
+        if(u.includes('alt=media')){__t.baixados++;return gz([reg])}
+        if(u.includes('/files?'))return J({files:decodeURIComponent(u).includes("'r' in parents")?[{id:'a',name:'laudos-2026-01.json.gz',md5Checksum:'igual',version:String(__t.versao++)}]:[]});
+        return J({id:'a',md5Checksum:'igual',version:String(__t.versao++)})};
+    })()`);
+    // servidor de mentira: sem autorização guardada no começo
+    await b.ev(`(()=>{
+      localStorage.setItem('bcbr_google_sessao',JSON.stringify({url:'https://servidor.test',sessionToken:'tutu_s1.a.b',email:'teste@exemplo.test',exp:9999999999,shared:false}));
+      Object.assign(window.__t,{ligado:false,token:0,codigo:0,cai:false});
+      google.accounts.oauth2.initCodeClient=o=>({requestCode:()=>{__t.codigo++;setTimeout(()=>o.callback({code:'c1',state:o.state}),20)}});
+      const f1=window.fetch;window.fetch=async(u,o={})=>{u=String(u);if(!u.startsWith('https://servidor.test/drive/'))return f1(u,o);
+        const R=(s,j)=>new Response(JSON.stringify(j),{status:s});
+        if(__t.cai)return R(502,{codigo:'google',erro:'caiu'});
+        if(u.endsWith('/conectar')){__t.code=JSON.parse(o.body).code;__t.ligado=true;return R(200,{ok:true,access_token:'s1',expires_in:3600})}
+        if(u.endsWith('/desconectar')){__t.ligado=false;return R(200,{ok:true})}
+        __t.token++;return __t.ligado?R(200,{ok:true,access_token:'s'+__t.token,expires_in:3600}):R(404,{codigo:'nao_conectado',erro:'x'})};
+    })()`);
+    const vencer=()=>b.ev(`localStorage.setItem('drive.token',JSON.stringify({valor:'velho',expira:1}))`);
+    const reabrir=()=>b.ev(`NT.laudos=false;ntLaudosDesmonta();document.getElementById('nt_raiz').innerHTML='';ntLaudosAbre()`);
+    await b.ev(`ntLaudosAbre()`);
+    // servidor pronto e ainda sem autorização: pede um clique, e o clique em outro lugar não abre janela
+    await ate(`document.querySelector('#bl_bSync')?.innerText.includes('de vez')`,'oferecer');
+    await ate(`document.querySelectorAll('.bl-area').length===2`,'áreas');await b.ev(`document.querySelector('.bl-area').click()`);await espera(300);
+    assert.deepEqual(await b.ev(`[__t.pedidos,__t.codigo]`),[0,0]);
+    await b.ev(`document.querySelector('#bl_bSync').click()`);
+    await ate(`document.querySelector('#bl_bSync').innerText.includes('Sincronizado')&&document.querySelector('#bl_contagem').innerText.includes('1201')`,'ligar');
+    assert.deepEqual(await b.ev(`[__t.pedidos,__t.codigo,__t.code]`),[0,1,'c1']);
+    await ate(`(async()=>{const d=await import('./laudos/lib/db.js');return (await d.lerMeta('nuvem',{})).ultima>0})()`,'1ª sincronização');
+    // hora vencida e aparelho que nunca conectou: renovam pelo servidor, sem janela nenhuma
+    const D=`import('./laudos/lib/drive.js?v=${(await b.ev(`fetch('./laudos/laudos-app.js').then(r=>r.text())`)).match(/drive\.js\?v=([\d.]+)/)[1]}')`;
+    assert.equal(await b.ev(`(async()=>{const d=await ${D};const a=__t.token;const r=await Promise.all([d.renovarServidor(),d.renovarServidor()]);return r.every(Boolean)&&__t.token===a+1&&d.conectado()&&d.permanente()})()`),true);
+    // queda do servidor não vira "desconectado"
+    await b.ev(`__t.cai=true`);assert.equal(await b.ev(`(async()=>{const d=await ${D};const r=await d.renovarServidor();return !r&&d.permanente()&&!d.faltaFixar()})()`),true);
+    await b.ev(`__t.cai=false`);await vencer();await reabrir();
+    await ate(`document.querySelector('#bl_bSync')?.innerText.includes('Sincronizado')`,'voltar ligado');
+    assert.deepEqual(await b.ev(`[__t.pedidos,__t.codigo,__t.baixados]`),[0,1,1]);
+    // desligar vale e não volta sozinho
+    await b.ev(`document.querySelector('#bl_oDesconectar').click()`);
+    await ate(`!__t.ligado&&/Conectar/.test(document.querySelector('#bl_bSync').innerText)`,'desligar');
+    const n=await b.ev(`__t.token`);await reabrir();await ate(`document.querySelector('#bl_bSync')`,'reabrir');await espera(1200);
+    assert.equal(await b.ev(`__t.token`),n);assert.match(await txt('#bl_bSync'),/Conectar/);
+    // clicar liga de novo, pelo servidor
+    await b.ev(`document.querySelector('#bl_bSync').click()`);await ate(`__t.ligado&&document.querySelector('#bl_bSync').innerText.includes('Sincronizado')`,'religar');
+    assert.deepEqual(await b.ev(`[__t.pedidos,__t.codigo]`),[0,2]);const n2=await b.ev(`__t.token`);
+    // PC compartilhado: nem pergunta ao servidor
+    await b.ev(`(()=>{localStorage.removeItem('drive.desligado');const s=JSON.parse(localStorage.bcbr_google_sessao);s.shared=true;localStorage.bcbr_google_sessao=JSON.stringify(s)})()`);
+    assert.equal(await b.ev(`(async()=>{const d=await ${D};return await d.renovarServidor()})()`),false);assert.equal(await b.ev(`__t.token`),n2);
+    assert.deepEqual(b.erros||[],[]);
+  }finally{await b.fim()}
+});

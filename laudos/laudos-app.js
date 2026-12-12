@@ -5,7 +5,7 @@ import CONFIG from "./config.js";
 import * as db from "./lib/db.js";
 import * as prefs from "./lib/prefs.js";
 import { sincronizar, imagemDe } from "./lib/nuvem.js";
-import * as drive from "./lib/drive.js?v=1.97.0";
+import * as drive from "./lib/drive.js?v=1.98.0";
 import { comExtensao, procurarExtensao, extensao, aoChegarNovos } from "./lib/ponte.js";
 import { camposDaEdicao, recalculo } from "./lib/regras.js";
 import { indexar, padronizar, filtrar, ordenar, termosPositivos, marcar, parecidos, estatisticas } from "./lib/indice.js";
@@ -911,9 +911,15 @@ export async function montarBancoLaudos(raiz, host = {}) {
     if (!b) return;
     const conectado = drive.conectado();
     const salvo = !conectado && drive.jaUsou();          // já conectou uma vez: continua conectado, só a hora do Google venceu
+    const fixar = drive.faltaFixar();                    // servidor pronto: um clique e fica ligado para sempre, em todos os aparelhos
     const precisa = drive.configurado() && !conectado && !salvo;
-    b.classList.toggle("alerta", precisa);
-    b.classList.toggle("ok", conectado || salvo);
+    b.classList.toggle("alerta", precisa || fixar);
+    b.classList.toggle("ok", !fixar && (conectado || salvo));
+    if (fixar) {
+      b.innerHTML = "☁ Ligar<span class=longo> o Drive de vez</span>";
+      b.title = "Autorize uma vez e o Banco fica ligado ao Google Drive em todos os seus aparelhos.";
+      return;
+    }
     if (conectado) b.innerHTML = "☁ Sincronizado";
     else if (salvo) b.innerHTML = "☁ Salvo";
     b.title = conectado ? "Ligado ao Google Drive. Clique para conferir agora." : salvo ? "Laudos salvos neste aparelho. O Drive atualiza sozinho; clique para atualizar agora." : "Sincronizar (Google Drive e extensão)";
@@ -922,12 +928,30 @@ export async function montarBancoLaudos(raiz, host = {}) {
     else b.innerHTML = "⇅<span class=longo> Sincronizar</span>";
   }
 
+  // clique no ☁: primeiro a conexão (a janelinha do Google só abre logo depois do clique), depois a atualização
+  let pedidoManual = false;
+  async function ligarESincronizar() {
+    if (drive.configurado()) {
+      drive.religar();
+      // já se sabe que precisa da janela: abre sem esperar a rede (senão Safari e celular bloqueiam)
+      if (!drive.servidorConhecido() || (drive.permanente() && !drive.conectado())) await drive.renovarServidor();
+      if (drive.faltaFixar() || !drive.conectado()) {
+        try { await drive.conectar(); }
+        catch (e) { estadoNuvem(); msg(`Não liguei o Google Drive: ${e.message}`); return; }
+      }
+      estadoNuvem();
+    }
+    await sincronizarTudo({ manual: true });
+  }
+
   async function sincronizarTudo({ manual = false } = {}) {
-    if (sincronizando || !acAtual) return;
+    if (!acAtual) return;
+    if (sincronizando) { if (manual) pedidoManual = true; return; }        // clicou durante uma atualização calada: roda de novo no fim
     sincronizando = true;
     const avisar = manual || !todos.length ? msg : () => {};         // sozinho trabalha calado: só fala se chegou coisa nova
     const partes = [];
     let acordado = null;
+    if (drive.configurado() && (!drive.conectado() || !drive.servidorConhecido())) { await drive.renovarServidor(); estadoNuvem(); }
     try { acordado = await navigator.wakeLock?.request("screen"); } catch {}
     try {
       if (await procurarExtensao()) {
@@ -935,7 +959,6 @@ export async function montarBancoLaudos(raiz, host = {}) {
         if (x.trazidos) partes.push(`${x.trazidos} da extensão`);
         if (x.levados || x.apagadosLa) partes.push(`${x.levados + x.apagadosLa} para a extensão`);
       }
-      if (!drive.conectado() && manual && drive.configurado()) await drive.conectar();
       if (drive.conectado()) {
         const n = await sincronizar(drive.adaptador, avisar);
         if (n.recebidos) partes.push(`${n.recebidos} recebido(s)`);
@@ -957,6 +980,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
       acordado?.release().catch(() => {});
       sincronizando = false;
       estadoNuvem();
+      if (pedidoManual) { pedidoManual = false; sincronizarTudo({ manual: true }); }
     }
   }
   const lendo = () => !!$("lista")?.querySelector(".bl-aberto:not(:empty)") || !!document.activeElement?.isContentEditable && rootEl.contains(document.activeElement);
@@ -971,7 +995,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
     let espaco = "";
     try { const e = await navigator.storage.estimate(); espaco = `${(e.usage / 1048576).toFixed(1)} MB usados neste aparelho`; } catch {}
     $("estado").innerHTML = [
-      `<b>Google Drive:</b> ${!drive.configurado() ? "falta o ID do cliente OAuth" : drive.conectado() ? "conectado" : "desconectado"}`,
+      `<b>Google Drive:</b> ${!drive.configurado() ? "falta o ID do cliente OAuth" : drive.permanente() ? "ligado em todos os aparelhos" : drive.conectado() ? "conectado neste aparelho" : "desconectado"}`,
       `<b>Última sincronização:</b> ${meta.ultima ? new Date(meta.ultima).toLocaleString("pt-BR") : "nunca"}`,
       `<b>Laudos aqui:</b> ${total}${pend ? ` · ${pend} para enviar` : ""}`,
       `<b>Extensão Copiar Laudos Vue:</b> ${extensao() ? `encontrada (v${extensao()})` : "não está neste navegador"}`,
@@ -1238,7 +1262,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
     if (m === "config") abrirConfig();
   }, opt);
 
-  $("bSync").addEventListener("click", () => sincronizarTudo({ manual: true }), opt);
+  $("bSync").addEventListener("click", ligarESincronizar, opt);
   // a hora do Google venceu: renova no próximo clique dele dentro do Banco e sincroniza calado
   raiz.addEventListener("click", (e) => {
     if (e.target.closest("#bl_bSync, dialog, a") || !drive.podeRenovar()) return;
@@ -1253,11 +1277,15 @@ export async function montarBancoLaudos(raiz, host = {}) {
     drive.prepararLogin();
     estadoNuvem();
   }, opt);
-  $("oConectar").addEventListener("click", async () => {
-    try { await drive.conectar(); $("dOpcoes").close(); sincronizarTudo({ manual: true }); }
-    catch (e) { alert("Não conectou: " + e.message); }
+  $("oConectar").addEventListener("click", () => {
+    $("dOpcoes").close();
+    ligarESincronizar();
   }, opt);
-  $("oDesconectar").addEventListener("click", () => { drive.desconectar(); $("dOpcoes").close(); estadoNuvem(); msg("Desconectado do Google Drive"); }, opt);
+  $("oDesconectar").addEventListener("click", async () => {
+    let aviso = "Desconectado do Google Drive";
+    try { await drive.desconectar(); } catch { aviso = "Desligado neste aparelho; o servidor não respondeu, então os outros continuam ligados"; }
+    $("dOpcoes").close(); estadoNuvem(); msg(aviso);
+  }, opt);
 
   document.addEventListener("keydown", (e) => {
     if (!rootEl.isConnected || visorAberto() || raiz.querySelector("dialog[open]")) return;

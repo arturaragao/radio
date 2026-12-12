@@ -1,7 +1,7 @@
 // Adaptador Google Drive para nuvem.js. Pasta "Banco de laudos" no Drive do Artur (com a subpasta "imagens").
-// Escopo drive.file: o app só enxerga os arquivos que ele mesmo criou. Login pelo Google Identity Services (sem servidor):
-// o token vale 1 hora (limite do Google para site sem servidor). Depois de conectar uma vez, o app renova sozinho no próximo
-// clique dele (renovarNoClique): a janelinha abre e fecha sem pedir nada. Só "Desconectar" desliga.
+// Escopo drive.file: o app só enxerga os arquivos que ele mesmo criou. O token vale 1 hora.
+// Com sessão pessoal do Google no Radio, o servidor guarda a autorização e renova sem janela, em qualquer aparelho (renovarServidor).
+// Sem ela (PC compartilhado, servidor fora), vale o jeito antigo: renova no próximo clique dele (renovarNoClique). Só "Desconectar" desliga.
 import { comprimir, descomprimir } from "./nuvem.js";
 
 const ESCOPO = "https://www.googleapis.com/auth/drive.file";
@@ -24,7 +24,7 @@ export const conectado = () => !!token && Date.now() < token.expira - 60e3;
 export const jaUsou = () => !!ler("drive.usou");
 // renovação no clique: se falhar (janela bloqueada, conta Google fora do navegador), espera 6 h para não ficar abrindo janela
 const PAUSA = 6 * 3600e3;
-export const podeRenovar = () => !!clientId && jaUsou() && !conectado() && !renovando && navigator.onLine !== false && !!window.google?.accounts?.oauth2
+export const podeRenovar = () => !!clientId && jaUsou() && !conectado() && !renovando && servidor !== "ligado" && servidor !== "ligar" && navigator.onLine !== false && !!window.google?.accounts?.oauth2
   && Date.now() - (ler("drive.falhou") || 0) > PAUSA;
 let renovando = false;
 export async function renovarNoClique() {
@@ -57,38 +57,103 @@ function carregarGis() {
 // carregar antes do toque: a janelinha do Google só abre se vier direto de um clique
 export const prepararLogin = () => (clientId ? carregarGis().catch(() => {}) : null);
 
+function guardarToken(valor, segundos) {
+  token = { valor, expira: Date.now() + (+segundos || 3600) * 1000 };
+  gravar("drive.token", token);
+  gravar("drive.usou", true);
+  gravar("drive.falhou", null);
+  gravar("drive.desligado", null);
+  guardarEmail();
+}
+
+// ---------- conexão permanente: o servidor do Radio guarda a autorização (cifrada) e entrega um token novo quando a hora vence ----------
+// "" = ainda não perguntei; "ligado"; "ligar" = servidor pronto, falta ele autorizar uma vez; "fora" = sem servidor (vale o jeito antigo)
+let servidor = "";
+const sessao = () => { const s = window.BCBR?.sessaoGoogle?.(); return s && !s.shared ? s : null; };
+async function pedirServidor(acao, dados = {}) {
+  const s = sessao();
+  if (!s) throw Object.assign(new Error("entre no Radio com o Google"), { codigo: "sem_sessao" });
+  const r = await fetch(`${s.url}/drive/${acao}`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.sessionToken}` }, body: JSON.stringify(dados),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.erro || `servidor ${r.status}`), { codigo: j.codigo || String(r.status) });
+  return j;
+}
+let renovacao = null;
+// pega um token novo sem janela nenhuma; false = não deu (o estado em "servidor" diz por quê)
+export function renovarServidor() {
+  if (ler("drive.desligado") || !sessao() || navigator.onLine === false) return Promise.resolve(false);
+  renovacao ||= pedirServidor("token").then(
+    (j) => { servidor = "ligado"; guardarToken(j.access_token, j.expires_in); return true; },
+    (e) => {
+      if (["nao_conectado", "revogado"].includes(e.codigo)) servidor = "ligar";
+      else if (servidor !== "ligado") servidor = "fora";          // queda passageira não desfaz o que já está ligado
+      return false;
+    },
+  ).finally(() => { renovacao = null; });
+  return renovacao;
+}
+// ele clicou para ligar depois de ter desligado: volta a valer o servidor
+export const religar = () => gravar("drive.desligado", null);
+export const faltaFixar = () => servidor === "ligar" && !ler("drive.desligado");
+export const servidorConhecido = () => !!servidor || !sessao();
+export const permanente = () => servidor === "ligado";
+
+const erroJanela = (e) => new Error(e?.type === "popup_closed" ? "a janela do Google foi fechada" : e?.message || e?.type || "login cancelado");
+function conectarServidor() {
+  const state = crypto.randomUUID();
+  return new Promise((ok, falha) => {
+    google.accounts.oauth2.initCodeClient({
+      client_id: clientId, scope: ESCOPO, ux_mode: "popup", state, ...(email ? { login_hint: email } : {}),
+      callback: (r) => {
+        if (r.error) return falha(new Error(r.error_description || r.error));
+        if (r.state !== state) return falha(new Error("resposta do Google não confere; tente de novo"));
+        pedirServidor("conectar", { code: r.code, email }).then((j) => { servidor = "ligado"; guardarToken(j.access_token, j.expires_in); ok(); }, (e) => {
+          if (e.codigo !== "outra_conta") servidor = "fora";          // o próximo clique usa o jeito antigo, para ele não ficar sem sincronizar
+          falha(e);
+        });
+      },
+      error_callback: (e) => falha(erroJanela(e)),
+    }).requestCode();
+  });
+}
+
 export async function conectar() {
   if (!clientId) throw new Error("falta o ID do cliente OAuth (Configurações)");
   await carregarGis();
+  if (servidor === "ligar") return conectarServidor();
   return new Promise((ok, falha) => {
     const c = google.accounts.oauth2.initTokenClient({
       client_id: clientId, scope: ESCOPO, ...(email ? { hint: email } : {}),
       callback: (r) => {
         if (r.error) return falha(new Error(r.error_description || r.error));
-        token = { valor: r.access_token, expira: Date.now() + (+r.expires_in || 3600) * 1000 };
-        gravar("drive.token", token);
-        gravar("drive.usou", true);
-        gravar("drive.falhou", null);
-        guardarEmail();
+        guardarToken(r.access_token, r.expires_in);
         ok();
       },
-      error_callback: (e) => falha(new Error(e?.type === "popup_closed" ? "a janela do Google foi fechada" : e?.message || e?.type || "login cancelado")),
+      error_callback: (e) => falha(erroJanela(e)),
     });
     c.requestAccessToken({ prompt: jaUsou() ? "" : "consent" });
   });
 }
 
-export function desconectar() {
-  try { if (token) google?.accounts?.oauth2?.revoke(token.valor, () => {}); } catch {}
-  token = null; email = "";
-  gravar("drive.token", null); gravar("drive.usou", null); gravar("drive.email", null); gravar("drive.pastas", null);
+// desliga em todos os aparelhos (apaga a autorização do servidor). Sem resposta do servidor, este aparelho fica desligado mesmo assim
+export async function desconectar() {
+  token = null; email = ""; pastas = null;
+  gravar("drive.desligado", true);
+  for (const k of ["drive.token", "drive.usou", "drive.email", "drive.pastas"]) gravar(k, null);
+  if (sessao() && servidor !== "ligar") {
+    try { await pedirServidor("desconectar"); servidor = "ligar"; return; }
+    catch (e) { if (e.codigo !== "sem_chave") throw e; }
+  }
+  // sem revogar no Google: derrubaria também a autorização dos outros aparelhos e, talvez, o acesso aos arquivos já criados
 }
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function req(url, op = {}, tentativa = 0) {
-  if (!conectado()) throw new ErroLogin();
+  if (!conectado() && !await renovarServidor()) throw new ErroLogin();
   const r = await fetch(url, { ...op, headers: { ...(op.headers || {}), Authorization: `Bearer ${token.valor}` } });
-  if (r.status === 401) { token = null; gravar("drive.token", null); throw new ErroLogin(); }
+  if (r.status === 401) { token = null; gravar("drive.token", null); if (!tentativa && await renovarServidor()) return req(url, op, 1); throw new ErroLogin(); }
   if ((r.status === 429 || r.status === 403 || r.status >= 500) && tentativa < 4) {
     const corpo = r.status === 403 ? await r.clone().text() : "";
     if (r.status !== 403 || /rate|quota/i.test(corpo)) { await espera(1000 * 2 ** tentativa); return req(url, op, tentativa + 1); }

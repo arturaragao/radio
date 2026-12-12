@@ -10,6 +10,7 @@ import { comExtensao, procurarExtensao, extensao, aoChegarNovos } from "./lib/po
 import { camposDaEdicao, recalculo } from "./lib/regras.js";
 import { indexar, padronizar, filtrar, ordenar, termosPositivos, marcar, parecidos, estatisticas } from "./lib/indice.js";
 import { normalizar } from "./lib/filtros.js";
+import { nomeBonito } from "./lib/nomes.js";
 import { destacar, definirAprendizado } from "./lib/destaque.js";
 import { feitoAMao, aprender } from "./lib/aprendizado.js";
 import { vocabulario, corrigir } from "./lib/aproximada.js";
@@ -237,6 +238,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   drive.prepararLogin();
 
   let F = { ...PADRAO, ...lerLocal("banco.f", {}), comNota: false };
+  if (F.facetas.regiao) F.facetas.regiao = F.facetas.regiao.filter((n) => Object.values(NOME_REGIAO).includes(n));
   let vista = "laudos";
   let modoLista = lerLocal("app.modoLista2", "exame"); // exame (áreas e modalidades) | cartoes
   let estudo = lerLocal("app.estudo", false);
@@ -324,10 +326,11 @@ export async function montarBancoLaudos(raiz, host = {}) {
     desenharAtivos();
   }
 
+  const rotulo = (g, v) => (g === "exame" || g === "achado" ? nomeBonito(v) : v);
   // filtros ligados, cada um com o seu ✕ (inclusive os escondidos em "Mais filtros")
   function desenharAtivos() {
     const p = [];
-    for (const g of GRUPOS) for (const v of F.facetas[g] || []) p.push([`f|${g}|${v}`, v]);
+    for (const g of GRUPOS) for (const v of F.facetas[g] || []) p.push([`f|${g}|${v}`, rotulo(g, v)]);
     if (F.normal === "normal") p.push(["normal", "Só 100% normais"]);
     if (F.sexo) p.push(["sexo", F.sexo === "F" ? "Feminino" : "Masculino"]);
     if (F.idadeMin != null || F.idadeMax != null) p.push(["idade", F.idadeMax == null ? `${F.idadeMin} anos ou mais` : `${F.idadeMin ?? 0} a ${F.idadeMax} anos`]);
@@ -362,7 +365,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
         : "";
       const q = ddAberto === g ? normalizar(ddBusca) : "";
       const lista = itens
-        .map(([v, n]) => `<button type="button" class="bl-chip ${sel.includes(v) ? "on" : ""}" data-g="${g}" data-v="${esc(v)}" ${q && !normalizar(v).includes(q) ? "hidden" : ""}><span class="nome">${esc(v)}</span><span>${n}</span></button>`)
+        .map(([v, n]) => `<button type="button" class="bl-chip ${sel.includes(v) ? "on" : ""}" data-g="${g}" data-v="${esc(v)}" ${q && !normalizar(v).includes(q) ? "hidden" : ""}><span class="nome">${esc(rotulo(g, v))}</span><span>${n}</span></button>`)
         .join("");
       const limpar = sel.length ? `<div class="bl-rodape"><button type="button" data-limpargrupo="${g}">Limpar</button></div>` : "";
       return dd(g, NOMES[g], sel.length, `${busca}<div class="bl-chips">${lista}</div>${limpar}`);
@@ -458,8 +461,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
   const ordenarMods = (m) => [...m].sort((a, b) => (ORDEM_MOD.indexOf(b[0]) + 1 ? 1 : 0) - (ORDEM_MOD.indexOf(a[0]) + 1 ? 1 : 0)
     || ORDEM_MOD.indexOf(a[0]) - ORDEM_MOD.indexOf(b[0]) || b[1].total - a[1].total || a[0].localeCompare(b[0], "pt-BR"));
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  const celula = (dados, nome, detalhe, n) => `<button type="button" class="bl-cel" data-nav="${esc(JSON.stringify(dados))}">
-    <span class="bl-cel-t">${esc(nome)}${detalhe ? `<small>${esc(detalhe)}</small>` : ""}</span><span class="bl-cel-n">${n}</span></button>`;
+  const celula = (dados, nome, n) => `<button type="button" class="bl-cel" data-nav="${esc(JSON.stringify(dados))}">
+    <span class="bl-cel-t">${esc(nome)}</span><span class="bl-cel-n">${n}</span></button>`;
 
   function desenharInicio() {
     const secao = (chave, classe, titulo, resumo, corpo) => `<details class="bl-secao ${classe}" data-sec="${esc(chave)}" ${secoes[chave] ?? chave.startsWith("a:") ? "open" : ""}>
@@ -472,16 +475,14 @@ export async function montarBancoLaudos(raiz, host = {}) {
         const m = mods.get(ix.mod);
         m.total++;
         for (const r of ix.regioes) if (rs.includes(r)) {
-          if (!m.regioes.has(r)) m.regioes.set(r, { n: 0, exames: new Map() });
-          const g = m.regioes.get(r);
-          g.n++;
-          g.exames.set(ix.exame, (g.exames.get(ix.exame) || 0) + 1);
+          if (!m.regioes.has(r)) m.regioes.set(r, { n: 0 });
+          m.regioes.get(r).n++;
         }
       }
       const colunas = ordenarMods(mods).map(([mod, m]) => `<section class="bl-col"><h4>${esc(mod)} <small>${m.total}</small></h4>
         <div class="bl-celulas">${rs.filter((r) => m.regioes.has(r)).map((r) => {
-          const g = m.regioes.get(r), ex = [...g.exames].sort((x, y) => y[1] - x[1]).map(([e]) => e);
-          return celula({ area: a.id, regiao: r, mod }, NOME_REGIAO[r], ex.length > 1 ? ex.slice(0, 3).join(" · ") + (ex.length > 3 ? ` · +${ex.length - 3}` : "") : "", g.n);
+          const g = m.regioes.get(r);
+          return celula({ area: a.id, regiao: r, mod }, NOME_REGIAO[r], g.n);
         }).join("") || `<p class="bl-nada">Nenhum laudo de ${esc(mod)}.</p>`}</div></section>`).join("");
       const sem = a.regioes.filter(([r]) => ![...mods.values()].some((m) => m.regioes.has(r))).map(([, nome]) => nome);
       return secao(`a:${a.id}`, `bl-area ${a.id}`, a.nome, plural(meus.length, "laudo", "laudos"),
@@ -496,7 +497,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
       m.exames.set(ix.exame, (m.exames.get(ix.exame) || 0) + 1);
     }
     const todosEx = ordenarMods(mods).map(([mod, m]) => secao(`m:${mod}`, "bl-modalidade", mod, `${plural(m.exames.size, "exame", "exames")} · ${plural(m.total, "laudo", "laudos")}`,
-      `<div class="bl-celulas bl-larga">${[...m.exames].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR")).map(([e, n]) => celula({ mod, exame: e }, e, "", n)).join("")}</div>`)).join("");
+      `<div class="bl-celulas bl-larga">${[...m.exames].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR")).map(([e, n]) => celula({ mod, exame: e }, nomeBonito(e), n)).join("")}</div>`)).join("");
     $("lista").innerHTML = `<div class="bl-areas">${areas}</div><h3 class="bl-h3">Todos os exames</h3>${todosEx}`;
   }
 
@@ -512,11 +513,11 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }
   function htmlNav() {
     if (!nav) return "";
-    const nome = nav.area ? NOME_REGIAO[nav.regiao] : nav.exame;
+    const nome = nav.area ? NOME_REGIAO[nav.regiao] : nomeBonito(nav.exame);
     const trilha = nav.area ? `${NOME_AREA[nav.area]} · ${nav.mod}` : nav.mod;
     const exames = (contagensAt.exame || []), sel = F.facetas.exame || [];
     const variantes = nav.area && exames.length > 1 ? `<div class="bl-chips">${exames.map(([v, n]) =>
-      `<button type="button" class="bl-chip" data-variante="${esc(v)}" aria-pressed="${sel.includes(v)}"><span class="nome">${esc(v)}</span><span>${n}</span></button>`).join("")}</div>` : "";
+      `<button type="button" class="bl-chip" data-variante="${esc(v)}" aria-pressed="${sel.includes(v)}"><span class="nome">${esc(nomeBonito(v))}</span><span>${n}</span></button>`).join("")}</div>` : "";
     return `<div class="bl-nav"><button type="button" class="bl-voltar" data-faixa="inicio" aria-label="Voltar às áreas">‹</button>
       <div><small>${esc(trilha)}</small><b>${esc(nome)}</b></div><span class="bl-nav-n">${plural(achados.length, "laudo", "laudos")}</span></div>${variantes}`;
   }

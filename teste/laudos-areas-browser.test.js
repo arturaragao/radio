@@ -25,6 +25,7 @@ test('áreas, células, filtros e volta',{timeout:120000},async()=>{
     assert.equal(await b.ev(semear),1200);
     await b.ev(`ntLaudosAbre()`);
     await ate(`document.querySelectorAll('.bl-area').length===2`,'áreas não apareceram');
+    assert.equal(await txt(cel('neuro','cranio','TC')+' .bl-cel-t'),'Crânio');assert.equal(await b.ev(`document.querySelectorAll('.bl-cel-t small').length`),0);
     await foto('pc-claro');
     for(const c of [['neuro','cranio','TC'],['neuro','cranio','RM'],['cp','seios','TC'],['cp','mastoides','TC'],['cp','pescoco','TC'],['cp','angio-cervical','TC'],['neuro','angio-cervical','TC'],['neuro','coluna-lombar','RM']])assert.ok(await b.ev(`!!document.querySelector(${JSON.stringify(cel(...c))})`),c.join());
     assert.equal(await b.ev(`document.querySelectorAll('[data-sec="m:TC"] .bl-cel').length`),9);      // todos os exames de TC continuam embaixo

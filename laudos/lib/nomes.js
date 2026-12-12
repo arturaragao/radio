@@ -17,6 +17,17 @@ export function tituloExame(t) {
   return s || "?";
 }
 
+// só para mostrar: "TC COLUNA LOMBAR" -> "TC Coluna Lombar" (siglas continuam em maiúsculas)
+const SIGLAS_EXAME = new Set(["TC", "RM", "US", "RX", "MG", "MMG", "DMO", "PET", "ATM", "ATMS", "AVC", "SNC", "HD", "3D", "II", "III"]);
+const MINUSCULAS = new Set(["de", "da", "do", "dos", "das", "e", "em", "a", "o", "com", "sem", "por", "para"]);
+export function nomeBonito(s) {
+  return String(s || "").split(" ").map((w, i) => {
+    const m = w.toLowerCase();
+    if (i && MINUSCULAS.has(m)) return m;
+    return w.replace(/[\p{L}\p{N}]+/gu, (p) => (SIGLAS_EXAME.has(p.toUpperCase()) ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1).toLowerCase()));
+  }).join(" ");
+}
+
 const PARTICULAS = new Set(["de", "da", "do", "dos", "das", "e", "di", "du", "del", "van", "von"]);
 export function nomeMedico(m) {
   let s = String(m || "").replace(/\s+/g, " ").trim();

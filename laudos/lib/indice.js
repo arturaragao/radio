@@ -3,7 +3,7 @@
 import { dividirLaudo } from "./secoes.js";
 import { textoDoParagrafo } from "./laudo2notion.js";
 import { confere, normalizar, raiz, interpretar, frasesDe, achadoNaFrase } from "./filtros.js";
-import { regioesDoExame, areasDasRegioes, NOME_AREA, NOME_REGIAO } from "./areas.js";
+import { regioesDoLaudo, areasDasRegioes, NOME_AREA, NOME_REGIAO } from "./areas.js";
 import { classificacoes } from "./classificacoes.js";
 import { analisarItem } from "./destaque.js";
 import { tituloExame, nomeMedico, grafiaOficial } from "./nomes.js";
@@ -82,7 +82,7 @@ export function indexar(r) {
     for (const w of a.achados) feat.add(raiz(w).slice(0, 8));
   }
   const mod = modalidade(r), exame = tituloExame(r.titulo);
-  const regioes = regioesDoExame(exame, mod);
+  const regioes = regioesDoLaudo(exame, r.desc, mod);
   const ix = {
     r, tudo, conclusao, regioes, areas: areasDasRegioes(regioes),
     achados: sec(SECOES.achados),

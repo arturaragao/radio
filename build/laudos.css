@@ -163,7 +163,6 @@ main:has(.nt.laudos){max-width:none}
 .bl-root .bl-celulas.bl-larga{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:1px 8px;padding:4px 8px 10px}
 .bl-root .bl-cel{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 8px;border:none;background:none;border-radius:10px;text-align:left;white-space:normal;font-size:.94rem}
 .bl-root .bl-cel-t{flex:1;min-width:0;line-height:1.3}
-.bl-root .bl-cel-t small{display:block;color:var(--suave);font-size:.76rem;line-height:1.3;margin-top:1px}
 .bl-root .bl-cel-n{font-variant-numeric:tabular-nums;font-weight:600;font-size:.86rem;min-width:34px;text-align:center;padding:2px 9px;border-radius:999px;background:var(--campo)}
 .bl-root .bl-area .bl-cel-n{background:color-mix(in srgb,var(--tom) 15%,var(--cartao))}
 @media (hover:hover){.bl-root .bl-cel:hover{background:var(--campo)}}

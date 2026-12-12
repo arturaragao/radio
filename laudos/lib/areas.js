@@ -3,16 +3,16 @@
 // Um exame combinado ("TC CRÂNIO E SEIOS DA FACE") entra em todas as regiões que cita.
 export const AREAS = [
   { id: "neuro", nome: "Neuro", regioes: [
-    ["cranio", "Crânio / encéfalo"], ["angio-cranio", "Angio de crânio"], ["hipofise", "Hipófise / sela túrcica"],
-    ["fossa", "Fossa posterior / nervos cranianos"], ["perfusao", "Perfusão, espectroscopia e liquor"],
-    ["coluna-cervical", "Coluna cervical"], ["coluna-toracica", "Coluna torácica"], ["coluna-lombar", "Coluna lombossacra"],
-    ["coluna", "Coluna (outras) / medula"], ["plexo", "Plexos"],
+    ["cranio", "Crânio"], ["angio-cranio", "Angio de Crânio"], ["hipofise", "Hipófise / Sela Túrcica"],
+    ["fossa", "Fossa Posterior / Nervos Cranianos"], ["perfusao", "Perfusão, Espectroscopia e Liquor"],
+    ["coluna-cervical", "Coluna Cervical"], ["coluna-toracica", "Coluna Torácica"], ["coluna-lombar", "Coluna Lombossacra"],
+    ["coluna", "Coluna (Outras) / Medula"], ["plexo", "Plexos"],
   ] },
   { id: "cp", nome: "Cabeça e Pescoço", regioes: [
-    ["seios", "Seios da face / face"], ["mastoides", "Mastoides / ouvidos"], ["pescoco", "Pescoço"], ["laringe", "Laringe / faringe"],
-    ["orbitas", "Órbitas"], ["base", "Base do crânio"], ["atm", "ATM"], ["mandibula", "Mandíbula / maxila / dentes"],
-    ["boca", "Boca / língua"], ["salivares", "Glândulas salivares"], ["tireoide", "Tireoide / paratireoides"],
-    ["angio-cervical", "Angio cervical / carótidas"],
+    ["seios", "Seios da Face / Face"], ["mastoides", "Mastoides / Ouvidos"], ["pescoco", "Pescoço"], ["laringe", "Laringe / Faringe"],
+    ["orbitas", "Órbitas"], ["base", "Base do Crânio"], ["atm", "ATM"], ["mandibula", "Mandíbula / Maxila / Dentes"],
+    ["boca", "Boca / Língua"], ["salivares", "Glândulas Salivares"], ["tireoide", "Tireoide / Paratireoides"],
+    ["angio-cervical", "Angio Cervical / Carótidas"],
   ] },
 ];
 // vasos do pescoço interessam às duas áreas; a base do crânio e o conduto auditivo também
@@ -49,25 +49,25 @@ export function regioesDoExame(nome, mod = "") {
     const base = tem(/\bbase (?:de |do )?cranio\b/);
     if (base) out.add("base");
     if (tem(/\bcraniocervical\b/)) out.add("coluna-cervical");
-    else if (!base && tem(/\bcranio|\bcrania|\bencefal|\bcerebr|\bintracran|\bwillis\b|\bneuroeixo\b/)) {
+    else if (!base && !tem(/\b(?:nervos?|pares) crania/) && tem(/\bcranio|\bcrania|\bencefal|\bcerebr|\bintracran|\bwillis\b|\bneuro|\bsnc\b|\bsistema nervoso|\bmening|\bhipocamp|\bepileps|\bventricul(?:o|os) cerebra|\bcabeca(?! (?:de |do |da )?(?:femur|femora|radi|umer|pancrea))/)) {
       if (tem(/\bperfusao|\bespectro|\bliquor|\bfluxo\b|\bcisterno|\btractograf|\bfuncional\b/)) out.add("perfusao");
       else out.add(angio ? "angio-cranio" : "cranio");
     } else if (tem(/\bcisternograf|\bliquoric|\btractograf/)) out.add("perfusao");
     if (tem(/\bhipofis|\bselar?\b|\bturcica\b/)) out.add("hipofise");
-    if (tem(/\bfossa posterior|\bpontocerebelar|\bponto cerebelar|\btrigem|\bnervos? (?:cranian|facia)|\bcerebel/)) out.add("fossa");
+    if (tem(/\bfossa posterior|\bpontocerebelar|\bponto cerebelar|\btrigem|\b(?:nervos?|pares) (?:cranian|facia)|\bcerebel/)) out.add("fossa");
     if (tem(/\bplexos?\b/)) out.add("plexo");
 
-    if (tem(/\bparanasa|\bseios?\b|\bface\b|\bfacia(?:l|is)\b|\bmaxilo ?facia|\bnasa(?:l|is)\b|\bnariz\b/) && !tem(/\bseio venoso|\bseios venosos|\bnervos? facia/)) out.add("seios");
-    if (tem(/\bmastoid|\bouvido|\borelha|\boss(?:o|os) tempora|\btempora(?:l|is)\b|\bcondutos? auditiv|\bcoclea/) && !tem(/\blobos? tempora/)) out.add("mastoides");
-    if (tem(/\borbita|\blacrima/)) out.add("orbitas");
+    if (tem(/\bparanasa|\bseios?\b|\bface\b|\bfacia(?:l|is)\b|\bmaxilo ?facia|\bnasa(?:l|is)\b|\bnariz\b|\bzigoma|\bsinus\b/) && !tem(/\bseio venoso|\bseios venosos|\bnervos? facia/)) out.add("seios");
+    if (tem(/\bmastoid|\bouvido|\borelha|\boss(?:o|os) tempora|\btempora(?:l|is)\b|\bcondutos? auditiv|\bcoclea|\bpetros|\brochedo/) && !tem(/\blobos? tempora/)) out.add("mastoides");
+    if (tem(/\borbita|\blacrima|\bnervos? optic|\bocular|\bolhos?\b/)) out.add("orbitas");
     if (tem(/\btemporo ?mandibul|\batms?\b/)) out.add("atm");
     else if (tem(/\bmandibul|\bmaxila(?:r|res|s)?\b|\bdent|\bodonto|\barcada/) && !tem(/\bsubmandibul/) && !tem(/\bseios?\b/)) out.add("mandibula");
-    if (tem(/\bboca\b|\blingua|\bcavidade oral|\bassoalho bucal/)) out.add("boca");
+    if (tem(/\bboca\b|\blingua|\bcavidade oral|\bassoalho bucal|\bpalato|\bglossa/)) out.add("boca");
     if (tem(/\bsalivar|\bparotid|\bsubmandibul|\bsialo/)) out.add("salivares");
     if (tem(/\btireoid|\btiroid|\bparatir/)) out.add("tireoide");
-    if (tem(/\blaring|\bfaring|\b(?:naso|rino|oro|hipo)faring|\bcavum\b|\bcordas? voca/)) out.add("laringe");
+    if (tem(/\blaring|\bfaring|\b(?:naso|rino|oro|hipo)faring|\bcavum\b|\bcordas? voca|\bpregas? voca|\badenoid|\btraqueia/)) out.add("laringe");
 
-    const cervical = tem(/\bcervica(?:l|is)\b/), pescoco = tem(/\bpescoco|\bpartes moles cervica|\bregiao cervical/);
+    const cervical = tem(/\bcervica(?:l|is)\b/), pescoco = tem(/\bpescoco|\bpartes moles cervica|\bregiao cervical|\bsupraclavicular|\blinfonodos? cervica/);
     if (tem(/\bcarotid|\btroncos? supra/) || (angio && (cervical || pescoco || tem(/\bvertebrais\b/)))) out.add("angio-cervical");
     else if (pescoco) out.add("pescoco");
     else if (cervical && !tem(/\bplexo/)) {
@@ -77,9 +77,16 @@ export function regioesDoExame(nome, mod = "") {
     if (coluna && tem(/\btoracic[ao]\b|\bdorsa(?:l|is)\b/)) out.add("coluna-toracica");
     const lombar = tem(/\blombar\b|\blombossacr|\blombosacr/) && !tem(/\bplexo|\bregiao lombar|\bparede/);
     if (lombar || (coluna && tem(/\bsacr[ao]\b|\bsacral\b|\bcoccix|\blombar/))) out.add("coluna-lombar");
+    if (!coluna && tem(/\bsacro\b|\bcoccix/) && !tem(/\biliac/)) out.add("coluna-lombar");
     if (coluna && COLUNA.test(t) && out.size === antes && !tem(/\bcervical|\btoracic|\bdorsal|\blombar|\bsacr/)) out.add("coluna");
   }
   return [...out];
+}
+
+// laudo salvo -> regiões: pelo título; se ele não disser a parte do corpo ("TC", "OUTROS LAUDOS"), pela descrição do portal
+export function regioesDoLaudo(titulo, desc, mod = "") {
+  const r = regioesDoExame(titulo, mod);
+  return r.length || !desc ? r : regioesDoExame(desc, mod);
 }
 
 export const areasDasRegioes = (rs) => AREAS.map((a) => a.id).filter((a) => rs.some((r) => areasDaRegiao(r).includes(a)));

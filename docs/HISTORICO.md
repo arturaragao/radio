@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.95.0 — 12/12/2026
+
+- Radio 1.95.0: Banco de Laudos por area (Neuro; Cabeca e Pescoco), filtros reorganizados e correcoes
+
 ### 1.94.1 — 12/12/2026
 
 - Radio 1.94.1: erro claro ao baixar banco, botoes Configuracoes/Sair e fallback gh-raw

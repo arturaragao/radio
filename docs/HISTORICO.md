@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.96.0 — 12/12/2026
+
+- Radio 1.96.0: Notas com /pagina nova, subpaginas, toggle interno, arrasto preciso e entre abas
+
 ### 1.95.1 — 12/12/2026
 
 - Radio 1.95.1: Banco de Laudos com nomes simples e mais exames classificados

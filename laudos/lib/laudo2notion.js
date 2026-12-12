@@ -135,6 +135,11 @@ export function chaveGrupo(t) {
   return k.split(" ").filter((w) => w && !["DE", "DO", "DA", "DOS", "DAS", "E"].includes(w)).join(" ");
 }
 
+// "RODACKI, RODRIGO (DR)" -> "RODACKI, RODRIGO"
+export function limparMedico(t) {
+  return String(t || "").replace(/\s*\(\s*(?:dra?|drª|dr\(a\))\s*\.?\s*\)/gi, " ").replace(/^\s*(?:dra?|drª)\.?\s+/i, "").replace(/\s+/g, " ").replace(/\s+,/g, ",").trim();
+}
+
 export function normalizarNome(t) {
   return String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/\(DRA?\.?\)|\bDRA?\.\s/g, " ").replace(/[^A-Z0-9]+/g, " ").trim();
 }

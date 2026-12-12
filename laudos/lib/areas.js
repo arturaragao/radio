@@ -3,16 +3,16 @@
 // Um exame combinado ("TC CRÂNIO E SEIOS DA FACE") entra em todas as regiões que cita.
 export const AREAS = [
   { id: "neuro", nome: "Neuro", regioes: [
-    ["cranio", "Crânio"], ["angio-cranio", "Angio de Crânio"], ["hipofise", "Hipófise / Sela Túrcica"],
-    ["fossa", "Fossa Posterior / Nervos Cranianos"], ["perfusao", "Perfusão, Espectroscopia e Liquor"],
+    ["cranio", "Crânio"], ["angio-cranio", "Angio de Crânio"], ["hipofise", "Hipófise"],
+    ["fossa", "Fossa Posterior"], ["perfusao", "Perfusão e Espectroscopia"],
     ["coluna-cervical", "Coluna Cervical"], ["coluna-toracica", "Coluna Torácica"], ["coluna-lombar", "Coluna Lombossacra"],
-    ["coluna", "Coluna (Outras) / Medula"], ["plexo", "Plexos"],
+    ["coluna", "Coluna (Outras)"], ["plexo", "Plexos"],
   ] },
   { id: "cp", nome: "Cabeça e Pescoço", regioes: [
-    ["seios", "Seios da Face / Face"], ["mastoides", "Mastoides / Ouvidos"], ["pescoco", "Pescoço"], ["laringe", "Laringe / Faringe"],
-    ["orbitas", "Órbitas"], ["base", "Base do Crânio"], ["atm", "ATM"], ["mandibula", "Mandíbula / Maxila / Dentes"],
-    ["boca", "Boca / Língua"], ["salivares", "Glândulas Salivares"], ["tireoide", "Tireoide / Paratireoides"],
-    ["angio-cervical", "Angio Cervical / Carótidas"],
+    ["seios", "Seios da Face"], ["mastoides", "Mastoides"], ["pescoco", "Pescoço"], ["laringe", "Laringe e Faringe"],
+    ["orbitas", "Órbitas"], ["base", "Base do Crânio"], ["atm", "ATM"], ["mandibula", "Mandíbula e Maxila"],
+    ["boca", "Boca"], ["salivares", "Glândulas Salivares"], ["tireoide", "Tireoide"],
+    ["angio-cervical", "Angio Cervical"],
   ] },
 ];
 // vasos do pescoço interessam às duas áreas; a base do crânio e o conduto auditivo também
@@ -82,6 +82,10 @@ export function regioesDoExame(nome, mod = "") {
   }
   return [...out];
 }
+
+// o nome cita outra parte do corpo? (para separar "não é da área" de "nome que as regras não conhecem")
+const OUTRA_PARTE = /\btorax|\btoraci|\babdo|\bpelv|\bbacia|\bquadri|\bjoelho|\btornozel|\bpes?\b|\bantepe|\bmaos?\b|\bpunho|\bcotovel|\bombro|\bumer|\bfemu|\bfemo|\bcoxa|\bpernas?\b|\bbraco|\bantebraco|\bescapul|\bclavicul|\bestern|\bcostela|\bcosta(?:l|is)\b|\bmama|\bprostat|\buter|\brins?\b|\brena(?:l|is)\b|\buri|\buro|\bhepa|\bfigado|\bcolangio|\bbilia|\bpancrea|\bentero|\bintestin|\bcolon|\bcardi|\bcoracao|\bcoronar|\baort|\biliac|\bsacro ?iliac|\bpulmo|\bmediastin|\bmembros?\b|\barticula|\boss(?:o|os|ea|eo)\b|\bmuscul|\bpartes moles|\bcalcio|\bcorpo\b|\badrena|\bsuprarrena|\bfeta|\bobstetr|\btestic|\bescrot|\bpenis|\bperin|\bana(?:l|is)\b|\bretal|\breto\b|\bparede|\bdedo|\bcalcane|\btransvagin|\btireoid|\bescanometr|\bdensitometr|\blombar/;
+export const ehOutraParte = (nome) => OUTRA_PARTE.test(limpo(nome));
 
 // laudo salvo -> regiões: pelo título; se ele não disser a parte do corpo ("TC", "OUTROS LAUDOS"), pela descrição do portal
 export function regioesDoLaudo(titulo, desc, mod = "") {

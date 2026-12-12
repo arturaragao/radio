@@ -5,7 +5,7 @@ import CONFIG from "./config.js";
 import * as db from "./lib/db.js";
 import * as prefs from "./lib/prefs.js";
 import { sincronizar, imagemDe } from "./lib/nuvem.js";
-import * as drive from "./lib/drive.js?v=1.72.3";
+import * as drive from "./lib/drive.js?v=1.97.0";
 import { comExtensao, procurarExtensao, extensao, aoChegarNovos } from "./lib/ponte.js";
 import { camposDaEdicao, recalculo } from "./lib/regras.js";
 import { indexar, padronizar, filtrar, ordenar, termosPositivos, marcar, parecidos, estatisticas } from "./lib/indice.js";
@@ -60,6 +60,7 @@ const dataBr = (iso) => (iso ? iso.split("-").reverse().join("/") : "?");
 const nImgs = (r) => Math.max(r.nImagens || 0, r.imgs?.length || 0, r.imgsLocais || 0);
 
 let acAtual = null;
+let memoria = null;                 // laudos já lidos nesta visita ao site: voltar ao Banco desenha na hora, sem "carregando"
 let intervaloSync = null;
 let observador = null;
 const urlsAtivas = [];
@@ -287,6 +288,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
     const regs = [];
     await db.percorrer((r) => { regs.push(r); });
     todos = padronizar(regs.map(indexar));
+    memoria = todos;
     reaprender(regs);
     vocab = null;
     P = await prefs.ler();
@@ -484,9 +486,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
           const g = m.regioes.get(r);
           return celula({ area: a.id, regiao: r, mod }, NOME_REGIAO[r], g.n);
         }).join("") || `<p class="bl-nada">Nenhum laudo de ${esc(mod)}.</p>`}</div></section>`).join("");
-      const sem = a.regioes.filter(([r]) => ![...mods.values()].some((m) => m.regioes.has(r))).map(([, nome]) => nome);
       return secao(`a:${a.id}`, `bl-area ${a.id}`, a.nome, plural(meus.length, "laudo", "laudos"),
-        `<div class="bl-cols">${colunas}</div>${sem.length && !F.q ? `<p class="bl-nada">Ainda sem laudos: ${esc(sem.join(", "))}.</p>` : ""}`);
+        `<div class="bl-cols">${colunas}</div>`);
     }).join("");
 
     const mods = new Map();
@@ -559,7 +560,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
     $("lista").innerHTML = "";
     if (!todos.length) {
       $("lista").innerHTML = drive.conectado() || extensao()
-        ? '<div class="bl-vazio">O banco ainda está vazio. Toque em <b>⇅ Sincronizar</b>.</div>'
+        ? `<div class="bl-vazio">${sincronizando ? "Trazendo os laudos para este aparelho…" : "O banco ainda está vazio. Toque em <b>⇅ Sincronizar</b>."}</div>`
+        : drive.jaUsou() ? '<div class="bl-vazio">Este navegador não tem mais os laudos guardados.<br>Clique aqui para trazê-los do Google Drive.</div>'
         : '<div class="bl-vazio">O banco deste aparelho está vazio.<br>Toque em <b>☁ Conectar e sincronizar</b> para trazer os laudos do Google Drive (ou abra no PC com a extensão instalada).</div>';
     } else if (!achados.length) {
       $("lista").innerHTML = `<div class="bl-vazio">${vista === "lixeira" ? "A lixeira está vazia." : "Nenhum laudo com esses filtros."}</div>`;
@@ -908,43 +910,49 @@ export async function montarBancoLaudos(raiz, host = {}) {
     const b = $("bSync");
     if (!b) return;
     const conectado = drive.conectado();
-    const precisa = drive.configurado() && !conectado;
+    const salvo = !conectado && drive.jaUsou();          // já conectou uma vez: continua conectado, só a hora do Google venceu
+    const precisa = drive.configurado() && !conectado && !salvo;
     b.classList.toggle("alerta", precisa);
-    b.classList.toggle("ok", conectado);
-    if (conectado) b.innerHTML = sincronizando ? "☁ Sincronizando…" : "☁ Sincronizado";
-    else if (precisa) b.innerHTML = "☁ Conectar<span class=longo> e sincronizar</span>";
+    b.classList.toggle("ok", conectado || salvo);
+    if (conectado) b.innerHTML = "☁ Sincronizado";
+    else if (salvo) b.innerHTML = "☁ Salvo";
+    b.title = conectado ? "Ligado ao Google Drive. Clique para conferir agora." : salvo ? "Laudos salvos neste aparelho. O Drive atualiza sozinho; clique para atualizar agora." : "Sincronizar (Google Drive e extensão)";
+    if (conectado || salvo) return;
+    if (precisa) b.innerHTML = "☁ Conectar<span class=longo> e sincronizar</span>";
     else b.innerHTML = "⇅<span class=longo> Sincronizar</span>";
   }
 
   async function sincronizarTudo({ manual = false } = {}) {
     if (sincronizando || !acAtual) return;
     sincronizando = true;
+    const avisar = manual || !todos.length ? msg : () => {};         // sozinho trabalha calado: só fala se chegou coisa nova
     const partes = [];
     let acordado = null;
     try { acordado = await navigator.wakeLock?.request("screen"); } catch {}
     try {
       if (await procurarExtensao()) {
-        const x = await comExtensao(undefined, msg);
+        const x = await comExtensao(undefined, avisar);
         if (x.trazidos) partes.push(`${x.trazidos} da extensão`);
         if (x.levados || x.apagadosLa) partes.push(`${x.levados + x.apagadosLa} para a extensão`);
       }
       if (!drive.conectado() && manual && drive.configurado()) await drive.conectar();
       if (drive.conectado()) {
-        const n = await sincronizar(drive.adaptador, msg);
+        const n = await sincronizar(drive.adaptador, avisar);
         if (n.recebidos) partes.push(`${n.recebidos} recebido(s)`);
         if (n.enviados) partes.push(`${n.enviados} enviado(s)`);
         if (n.imagens) partes.push(`${n.imagens} imagem(ns) enviada(s)`);
-        if (extensao() && n.recebidos) { const x = await comExtensao(undefined, msg); if (x.levados) partes.push(`${x.levados} para a extensão`); }
+        if (extensao() && n.recebidos) { const x = await comExtensao(undefined, avisar); if (x.levados) partes.push(`${x.levados} para a extensão`); }
       }
-      msg(partes.length ? `Sincronizado: ${partes.join(", ")}` : drive.conectado() ? "Tudo sincronizado" : "");
+      msg(partes.length ? `Sincronizado: ${partes.join(", ")}` : manual && drive.conectado() ? "Tudo sincronizado" : "");
       if (partes.length || manual) {
         await refazerResumos(false);
         // lendo ou editando um laudo: não mexe na tela; os novos entram na próxima busca ou clique
         if (!manual && lendo()) { recarregarDepois = true; msg(`Sincronizado: ${partes.join(", ")} (aparecem quando você fechar o laudo)`); }
-        else { await carregar(); buscar(); }
+        // só envio para o Drive não muda nada na tela
+        else if (manual || partes.some((p) => !/enviad|para a extensão/.test(p))) { const y = scrollY; await carregar(); await buscar(); if (!manual) scrollTo(0, y); }
       }
     } catch (e) {
-      msg(e.login ? "Conecte ao Google Drive (☁)" : `Não consegui sincronizar: ${e.message}`);
+      if (manual || !e.login) msg(e.login ? "Clique em ☁ para ligar o Google Drive" : `Não consegui sincronizar: ${e.message}`);
     } finally {
       acordado?.release().catch(() => {});
       sincronizando = false;
@@ -1231,6 +1239,12 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }, opt);
 
   $("bSync").addEventListener("click", () => sincronizarTudo({ manual: true }), opt);
+  // a hora do Google venceu: renova no próximo clique dele dentro do Banco e sincroniza calado
+  raiz.addEventListener("click", (e) => {
+    if (e.target.closest("#bl_bSync, dialog, a") || !drive.podeRenovar()) return;
+    const depois = () => (sincronizando ? setTimeout(depois, 500) : sincronizarTudo());
+    drive.renovarNoClique().then((ok) => { estadoNuvem(); if (ok) depois(); });
+  }, opt);
   $("oResumo").addEventListener("change", () => { MOSTRAR_RESUMO = $("oResumo").checked; gravarLocal("app.mostrarResumo", MOSTRAR_RESUMO); buscar(); }, opt);
   $("oCliente").addEventListener("change", () => {
     const v = $("oCliente").value.trim();
@@ -1277,6 +1291,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }, { ...opt, capture: true });
 
   estadoNuvem();
+  navigator.storage?.persist?.().catch(() => {});          // pede ao navegador para não apagar os laudos quando faltar espaço
+  if (memoria?.length) { todos = memoria; await buscar(); }
   await carregar();
   try { window.bgBancoLaudosInvalida?.(); } catch {}
   if (typeof window !== "undefined") {

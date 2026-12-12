@@ -1,6 +1,7 @@
 // Adaptador Google Drive para nuvem.js. Pasta "Banco de laudos" no Drive do Artur (com a subpasta "imagens").
 // Escopo drive.file: o app só enxerga os arquivos que ele mesmo criou. Login pelo Google Identity Services (sem servidor):
-// o token vale 1 hora; depois disso precisa de um toque em "Conectar" (abre a janelinha do Google e fecha sozinha).
+// o token vale 1 hora (limite do Google para site sem servidor). Depois de conectar uma vez, o app renova sozinho no próximo
+// clique dele (renovarNoClique): a janelinha abre e fecha sem pedir nada. Só "Desconectar" desliga.
 import { comprimir, descomprimir } from "./nuvem.js";
 
 const ESCOPO = "https://www.googleapis.com/auth/drive.file";
@@ -21,6 +22,17 @@ export function configurar(id) { clientId = String(id || "").trim(); }
 export const configurado = () => !!clientId;
 export const conectado = () => !!token && Date.now() < token.expira - 60e3;
 export const jaUsou = () => !!ler("drive.usou");
+// renovação no clique: se falhar (janela bloqueada, conta Google fora do navegador), espera 6 h para não ficar abrindo janela
+const PAUSA = 6 * 3600e3;
+export const podeRenovar = () => !!clientId && jaUsou() && !conectado() && !renovando && navigator.onLine !== false && !!window.google?.accounts?.oauth2
+  && Date.now() - (ler("drive.falhou") || 0) > PAUSA;
+let renovando = false;
+export async function renovarNoClique() {
+  renovando = true;
+  try { await conectar(); return true; }
+  catch { gravar("drive.falhou", Date.now()); return false; }
+  finally { renovando = false; }
+}
 
 async function guardarEmail() {
   if (email || !token?.valor) return;
@@ -32,6 +44,7 @@ async function guardarEmail() {
 
 let gis = null;
 function carregarGis() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();          // o login do Radio já carregou
   gis ||= new Promise((ok, falha) => {
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
@@ -55,6 +68,7 @@ export async function conectar() {
         token = { valor: r.access_token, expira: Date.now() + (+r.expires_in || 3600) * 1000 };
         gravar("drive.token", token);
         gravar("drive.usou", true);
+        gravar("drive.falhou", null);
         guardarEmail();
         ok();
       },
@@ -162,29 +176,32 @@ export function escolherRepetidas(arquivos, usados) {
   return apagar;
 }
 
+// o "version" do Drive muda sozinho (indexação, abrir o arquivo) e fazia baixar os meses de novo: vale a soma do CONTEÚDO
+const versaoDe = (f) => f.md5Checksum || f.version;
+
 export const adaptador = {
   async listar() {
     const { raiz } = await pastasDoApp();
     const out = [];
     let pag = "";
     do {
-      const r = await json(`${API}/files?q=${q(`'${raiz}' in parents and trashed=false and mimeType!='${PASTA_TIPO}'`)}&fields=nextPageToken,files(id,name,version)&pageSize=1000${pag ? `&pageToken=${pag}` : ""}`);
-      for (const f of r.files || []) if (/^(laudos-.*|preferencias)\.json\.gz$/.test(f.name)) out.push({ nome: f.name, id: f.id, versao: f.version });
+      const r = await json(`${API}/files?q=${q(`'${raiz}' in parents and trashed=false and mimeType!='${PASTA_TIPO}'`)}&fields=nextPageToken,files(id,name,md5Checksum,version)&pageSize=1000${pag ? `&pageToken=${pag}` : ""}`);
+      for (const f of r.files || []) if (/^(laudos-.*|preferencias)\.json\.gz$/.test(f.name)) out.push({ nome: f.name, id: f.id, versao: versaoDe(f) });
       pag = r.nextPageToken || "";
     } while (pag);
     return out;
   },
   async ler(id) { return descomprimir(await (await req(`${API}/files/${id}?alt=media`)).blob()); },
-  async versao(id) { return (await json(`${API}/files/${id}?fields=version`)).version; },
+  async versao(id) { return versaoDe(await json(`${API}/files/${id}?fields=md5Checksum,version`)); },
   async gravar(nome, id, regs) {
     const blob = await comprimir(regs);
     if (id) {
-      const r = await json(`${UP}/files/${id}?uploadType=media&fields=id,version`, { method: "PATCH", headers: { "Content-Type": "application/gzip" }, body: blob });
-      return { id: r.id, versao: r.version };
+      const r = await json(`${UP}/files/${id}?uploadType=media&fields=id,md5Checksum,version`, { method: "PATCH", headers: { "Content-Type": "application/gzip" }, body: blob });
+      return { id: r.id, versao: versaoDe(r) };
     }
     const { raiz } = await pastasDoApp();
-    const r = await json(`${UP}/files?uploadType=multipart&fields=id,version`, { method: "POST", ...multipart({ name: nome, parents: [raiz], mimeType: "application/gzip" }, blob) });
-    return { id: r.id, versao: r.version };
+    const r = await json(`${UP}/files?uploadType=multipart&fields=id,md5Checksum,version`, { method: "POST", ...multipart({ name: nome, parents: [raiz], mimeType: "application/gzip" }, blob) });
+    return { id: r.id, versao: versaoDe(r) };
   },
   // nada repetido: antes de enviar, procura uma imagem igual (mesmo conteúdo = mesmo hash SHA-256, ou mesmo nome
   // "acesso_i" das que foram enviadas antes do hash existir) e reaproveita

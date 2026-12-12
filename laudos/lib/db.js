@@ -14,7 +14,8 @@ export function abrir() {
       db.createObjectStore("imagens");
       db.createObjectStore("meta");
     };
-    r.onsuccess = () => ok(r.result);
+    // o navegador pode fechar a conexão (memória, aba parada): a próxima leitura abre outra em vez de mostrar o banco vazio
+    r.onsuccess = () => { r.result.onclose = () => { conexao = null; }; r.result.onversionchange = () => { r.result.close(); conexao = null; }; ok(r.result); };
     r.onerror = () => { conexao = null; falha(r.error); };
   });
   return conexao;

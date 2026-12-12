@@ -65,3 +65,44 @@ test('áreas, células, filtros e volta',{timeout:120000},async()=>{
     assert.deepEqual(b.erros||[],[]);
   }finally{await b.fim()}
 });
+// Conectou uma vez = continua conectado: hora do Google vencida não vira "Conectar", o clique renova, e mês igual não baixa de novo
+test('Drive: renova sozinho no clique, não baixa de novo o que não mudou e volta sem zerar',{timeout:90000},async()=>{
+  const b=await iniciar({porta:8796,largura:1280,altura:900});
+  const ate=async(e,o)=>{for(let i=0;i<100;i++){if(await b.ev(e).catch(()=>false))return;await espera(60)}assert.fail(o+' '+JSON.stringify(b.erros||[]))};
+  const txt=s=>b.ev(`document.querySelector(${JSON.stringify(s)})?.innerText||''`);
+  try{
+    await b.call('Network.enable');await b.call('Network.setBlockedURLs',{urls:['*accounts.google.com*']});
+    await b.abre('notas');
+    await b.ev(semear);
+    await b.ev(`(()=>{
+      localStorage.setItem('drive.usou','true');localStorage.setItem('drive.email','"teste@exemplo.test"');localStorage.setItem('drive.pastas','{"raiz":"r","imagens":"i"}');
+      localStorage.setItem('drive.token',JSON.stringify({valor:'velho',expira:1}));
+      window.__t={pedidos:0,baixados:0,versao:1,falha:false};
+      window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>{__t.pedidos++;setTimeout(()=>__t.falha?o.error_callback({type:'popup_closed'}):o.callback({access_token:'novo',expires_in:3600}),20)}})}}};
+      const f0=window.fetch;const J=o=>new Response(JSON.stringify(o),{headers:{'content-type':'application/json'}});
+      const gz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip')));
+      const reg={acc:'7777777',data:'2026-01-05',titulo:'RM DE CRÂNIO',mod:'MR',pars:[[{t:'Conclusão: cavernoma.'}]],mudadoEm:5};
+      window.fetch=async(u,o={})=>{u=String(u);if(!u.includes('googleapis.com'))return f0(u,o);
+        if(u.includes('/about'))return J({user:{emailAddress:'teste@exemplo.test'}});
+        if((o.method||'GET')!=='GET')return J({id:'up'+Math.random(),md5Checksum:'x',version:'1'});
+        if(u.includes('alt=media')){__t.baixados++;return gz([reg])}
+        if(u.includes('/files?'))return J({files:decodeURIComponent(u).includes("'r' in parents")?[{id:'a',name:'laudos-2026-01.json.gz',md5Checksum:'igual',version:String(__t.versao++)}]:[]});
+        return J({id:'a',md5Checksum:'igual',version:String(__t.versao++)})};
+    })()`);
+    await b.ev(`ntLaudosAbre()`);
+    await ate(`document.querySelectorAll('.bl-area').length===2`,'áreas');
+    assert.match(await txt('#bl_bSync'),/Salvo/);assert.equal(await b.ev(`__t.pedidos`),0);
+    await b.ev(`document.querySelector('.bl-area').click()`);
+    await ate(`document.querySelector('#bl_bSync').innerText.includes('Sincronizado')`,'renovar');
+    await ate(`document.querySelector('#bl_contagem').innerText.includes('1201')`,'laudo do Drive');
+    assert.deepEqual(await b.ev(`[__t.pedidos,__t.baixados]`),[1,1]);
+    await ate(`(async()=>{const d=await import('./laudos/lib/db.js');return (await d.lerMeta('nuvem',{})).ultima>0})()`,'fim da 1ª sincronização');
+    // sai e volta: desenha na hora, sem passar por 0 nem "carregando", e não baixa de novo
+    await b.ev(`(()=>{window.__vistos=[];const o=new MutationObserver(()=>{const c=document.querySelector('#bl_contagem');if(c)__vistos.push(c.innerText)});o.observe(document.body,{subtree:true,childList:true,characterData:true})})()`);
+    await b.ev(`NT.laudos=false;ntLaudosDesmonta();document.getElementById('nt_raiz').innerHTML='';ntLaudosAbre()`);
+    await ate(`document.querySelectorAll('.bl-area').length===2&&__vistos.some(x=>x.includes('1201'))`,'voltar');await espera(1500);
+    assert.ok(!(await b.ev(`__vistos`)).some(x=>/^0 de|de 0 /.test(x)));
+    assert.equal(await b.ev(`__t.baixados`),1);assert.equal(await b.ev(`__t.pedidos`),1);
+    assert.deepEqual(b.erros||[],[]);
+  }finally{await b.fim()}
+});

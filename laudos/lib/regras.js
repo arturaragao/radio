@@ -35,7 +35,7 @@ export function camposDaEdicao(r, pars, resumoDigitado, destaqueManual = true, a
 // Não mexe no mudadoEm: todos os aparelhos refazem igual, não precisa viajar pela nuvem.
 export function recalculo(r, forcar = false) {
   if (!r.pars?.length || (!forcar && (r.resumoVersao || 0) >= RESUMO_VERSAO)) return null;
-  const c = { resumoVersao: RESUMO_VERSAO };
+  const c = { resumoVersao: RESUMO_VERSAO, normal: laudoNormal(dividirLaudo(r.pars)) };
   let pars = r.pars;
   const sep = separarLinhas(pars);
   if (JSON.stringify(sep) !== JSON.stringify(pars)) { pars = sep; Object.assign(c, { pars }, derivados(dividirLaudo(pars))); }

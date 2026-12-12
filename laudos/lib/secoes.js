@@ -95,20 +95,42 @@ const VARIACOES = [
   "variac", "variant", "acessori", "bifid", "duplic", "hipoplas", "agenes", "ectop", "persistenc", "septad", "lobulac",
   "fusao", "rotac", "assimetri", "proeminen", "calcif", "granulom", "cisto", "divertic", "hipertrof", "aderenc",
   "incidental", "achado adicional", "incipiente", "discret", "pequen", "leve", "minim",
+  // neuro e cabeça e pescoço, e sinais de manipulação: nada disso é "só a máscara"
+  "reduca", "alargament", "acentuac", "apagament", "obliterac", "velament", "velad", "retenc", "megacistern", "cavum", "encefalomalac",
+  "cavernom", "meningiom", "schwannom", "mucocel", "malformac", "fistul", "perfurac", "deiscenc", "hiperplas", "craniotom", "craniectom",
+  "pos operat", "pos cirurg", "derivac", "cateter", "clipe", "stent", "ressecc", "tortuos", "alongament", "dolico", "aracnoid", "lipoma",
+  "osteoma", "exostos", "torus", "bolhos", "involuc", "involut", "senil", "propri da faixa etaria", "propria da faixa etaria", "cerume", "opacificac",
 ];
 const NORMAL_FRASE = /dentro dos limites d[ae] normalidade|sem alterac|aspecto normal|exame normal|sem anormalidade|nao ha alterac|estudo normal|normal para a faixa etaria/;
 
 const termos = (lista) => lista.map((t) => ({ p: t.split(" ").map((w) => [w]), frase: t.includes(" ") }));
 const TERMOS_ANORMAL = termos(ANORMAL);
 const TERMOS_NAO_NORMAL = termos([...ANORMAL, ...VARIACOES]);
-function fraseAnormal(palavras) {
-  return TERMOS_ANORMAL.some((termo) => achadoNaFrase(palavras, termo, true));
+// anatomia e frases de máscara que começam igual a um achado ("cisterna" x "cisto"): saem antes de procurar
+const MASCARA = /\bcisternas?\b|\bcalcificac\w+ fisiologic\w+|\b(?:cavum|torus) (?:da |do |de )?(?:naso ?faring|rino ?faring|faring|tubari)\w*|\b(?:cavum|torus)(?= (?:livre|simetric|preservad|normal|sem|de aspecto))|\bopacificacao (?:habitual|normal|adequada|preservada|homogenea|satisfatoria)\b/g;
+// negação: só o trecho negado sai. A vírgula seguida de "há", "com", "exceto", "associado"... volta a afirmar e vira outra frase;
+// "não" no meio ("Lesão não captante") não apaga o que veio antes, e "não se pode afastar lesão" conta como achado.
+const VOLTA = /[,(]\s*(?=(?:e\s+)?(?:h[áa]|com|existindo|havendo|associad[oa]s?|exceto|salvo|al[ée]m|mas|por[ée]m|entretanto|contudo|todavia|apenas|apresentando|mostrando|medindo|sugerindo|(?:observ|not|evidenci|identific|destac|caracteriz)[a-zà-ú]+(?:-se)?)(?![\p{L}]))/giu;
+const frasesClaras = (texto) => frasesDe(String(texto || "").replace(VOLTA, ". "));
+const CONTRASTE = /^(?:salv|excet|alem|porem|mas|entretanto|contudo|todavia|apena)/;
+const AFIRMA = /^(?:nota|observ|evidenci|identific|destac|apresent|mostr|caracteriz|exib|existind|havend|associad)/;
+const INCERTO = /^(?:afast|descart|exclu)/;
+function semNegacao(p) {
+  const ini = p[0] === "e" ? 1 : 0;
+  if (!["nao", "sem", "ausencia", "nenhum", "nenhuma"].includes(p[ini])) return p;
+  const inc = p.findIndex((w, k) => k > ini && k <= ini + 4 && INCERTO.test(w));
+  if (inc >= 0) return p.slice(inc + 1);
+  const i = p.findIndex((w, k) => (k > ini && CONTRASTE.test(w)) || (k >= ini + 3 && (AFIRMA.test(w) || (w === "ha" && p[k - 1] !== "nao"))));
+  return i < 0 ? [] : p.slice(i);
 }
-const fraseNaoNormal = (palavras) => TERMOS_NAO_NORMAL.some((termo) => achadoNaFrase(palavras, termo, true));
+const semMascara = (p) => { const t = p.join(" "), l = t.replace(MASCARA, " "); return l === t ? p : l.split(/\s+/).filter(Boolean); };
+const temTermo = (termos) => (palavras) => { const p = semNegacao(semMascara(palavras)); return termos.some((t) => achadoNaFrase(p, t, true)); };
+const fraseAnormal = temTermo(TERMOS_ANORMAL);
+const fraseNaoNormal = temTermo(TERMOS_NAO_NORMAL);
 
 // o parágrafo descreve alguma alteração? (heurística: algum termo de anormalidade não negado)
 export function paragrafoAlterado(par) {
-  return frasesDe(textoDoParagrafo(par)).some(fraseAnormal);
+  return frasesClaras(textoDoParagrafo(par)).some(fraseAnormal);
 }
 
 // laudo 100% normal: a conclusão diz que é normal E nada no corpo do laudo (achados, comparação, comentários,
@@ -117,7 +139,7 @@ export function laudoNormal(div) {
   const conc = (div.secoes.conclusao || []).map(textoDoParagrafo).join(". ");
   if (!conc.trim() || !NORMAL_FRASE.test(normalizar(conc))) return false;
   const corpo = ["achados", "comparacao", "comentarios", "recomendacao", "conclusao"].flatMap((c) => div.secoes[c] || []);
-  return !corpo.some((p) => frasesDe(textoDoParagrafo(p)).some(fraseNaoNormal));
+  return !corpo.some((p) => frasesClaras(textoDoParagrafo(p)).some(fraseNaoNormal));
 }
 
 export { cabecalho };
@@ -132,7 +154,7 @@ export const conclusaoNumerada = (div) => itensConclusao(div).map((t, i) => `${i
 
 // Resumo = só os diagnósticos da conclusão, curtos: "CAM. Condropatia de baixo grau. Ossificações periacetabulares. Rotura labrum."
 // Versão das regras: quando muda, os resumos já guardados são refeitos na próxima sincronização.
-export const RESUMO_VERSAO = 8;
+export const RESUMO_VERSAO = 9;
 
 // recomendações e frases de "o resto é normal": não entram
 const DESCARTA = /^(sugere se|sugerimos|recomenda se|recomendamos|controle evolutivo|seguimento|correlacionar|correlacao|a criterio|considerar|demais (estruturas|achados|aspectos|orgaos|segmentos)|restante do (exame|estudo)|sem outras alterac|nao ha outras|ausencia de outras|nota |obs |(analise )?comparativ|em comparacao|comparad|quando comparad|em relacao (ao|aos|a|com) (o |os )?(exame|estudo|controle)|estabilidade|estave(l|is)|inalterad|sem (alteracoes|modificacoes|mudancas) (significativas |evolutivas )|(nao )?(dispomos|ha|houve) (de )?exames? (anterior|previo)|exames? (anterior|previo)|ausencia de exames)/;
@@ -318,20 +340,34 @@ export function destacarConclusao(p) {
   return out;
 }
 
-// resumo de 1 linha: todos os diagnósticos da conclusão, na ordem do laudo. Laudo normal -> "Sem alterações."
+// frase que só conta como o exame foi feito ("Estudo por tomografia computadorizada."): nunca é o resumo
+const SO_TECNICA = /^(?:o |a )?(?:presente |atual )?(?:estudo|exame|tomografia|ressonancia|aquisicao|cortes|imagens)\b[^.]{0,60}\b(?:por|de|com|em|realizad[oa]s?|obtid[oa]s?)\b(?!.*\b(?:mostr|demonstr|evidenci|revel|identific|caracteriz|apresent|exib))[^.]{0,90}$/;
+const limparFrase = (f) => f.replace(NUMERACAO, "").replace(/[.;:\s]+$/, "").trim();
+function frasesDoCorpo(div, teste) {
+  return ["achados", "comparacao", "comentarios"].flatMap((c) => div.secoes[c] || [])
+    .flatMap((p) => textoDoParagrafo(p).replace(VOLTA, ". ").split(/(?<=[.;])\s+|\n+/))
+    .map((f) => limparFrase(f.replace(/^\s*(?:e\s+)?(?:(?:observ|not|evidenci|identific|destac|caracteriz)[a-zà-ú]+-se|h[áa]|com|existindo|havendo|exceto|salvo|al[ée]m d[eo]|mas|por[ée]m)(?:\s+por)?\s+/i, "")))
+    .map((f) => f.charAt(0).toUpperCase() + f.slice(1))
+    .filter((f) => f && !SO_TECNICA.test(normalizar(f)) && frasesClaras(f).some(teste));
+}
+
+// resumo de 1 linha: todos os diagnósticos da conclusão, na ordem do laudo. "Sem alterações." só quando o laudo é a máscara
+// normal inteira (laudoNormal); se a conclusão diz normal mas o corpo descreve algo (variação, achado menor), mostra o que é.
 export function resumoLaudo(div, max = 12) {
   const todos = itensConclusao(div);
   const itens = todos.filter((t) => {
     const n = normalizar(t);
-    return !DESCARTA.test(n) && !NORMAL_FRASE.test(n) && !IRRELEVANTE.test(n);
+    return !DESCARTA.test(n) && !NORMAL_FRASE.test(n) && !IRRELEVANTE.test(n) && !SO_TECNICA.test(n);
   }).map(diagnostico).filter((t) => t.length > 1);
   const unicos = [...new Map(itens.map((t) => [espelho(t), t])).values()];
   if (!unicos.length) {
-    if (laudoNormal(div) || todos.some((t) => NORMAL_FRASE.test(normalizar(t)))) return "Sem alterações.";
-    // sem conclusão: a 1ª frase dos parágrafos alterados dos achados
-    const alt = ["achados", "comparacao", "comentarios"].flatMap((c) => div.secoes[c] || []).filter(paragrafoAlterado)
-      .map((p) => textoDoParagrafo(p).split(/(?<=\.)\s/)[0].trim()).filter(Boolean);
-    return alt.slice(0, 2).map(diagnostico).filter(Boolean).map((t) => t + ".").join(" ");
+    if (laudoNormal(div)) return "Sem alterações.";
+    // sem diagnóstico na conclusão: as frases dos achados que descrevem alteração; na falta, variação ou achado menor
+    const alt = frasesDoCorpo(div, fraseAnormal);
+    const frases = (alt.length ? alt : frasesDoCorpo(div, fraseNaoNormal)).slice(0, 3);
+    const curtas = frases.map((f) => (diagnostico(f) || f).replace(/\s+(?:para|com|de|do|da|em|no|na|ao?|à|e)$/i, ""));
+    if (!curtas.length) curtas.push(...todos.filter((t) => frasesClaras(t).some(fraseNaoNormal)).slice(0, 2).map(limparFrase));
+    return curtas.map((t) => t + ".").join(" ");
   }
   const mais = unicos.length > max ? ` (+${unicos.length - max})` : "";
   return unicos.slice(0, max).map((t) => t + ".").join(" ") + mais;

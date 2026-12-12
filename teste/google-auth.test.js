@@ -5,12 +5,12 @@ const vm = require('node:vm');
 
 const fonte = fs.readFileSync(require.resolve('../shim.js'), 'utf8');
 
-function criarAmbiente({ memLocal = new Map(), memSess = new Map(), cacheAuth = null, fetchFn } = {}) {
+function criarAmbiente({ memLocal = new Map(), memSess = new Map(), cacheAuth = null, fetchFn, semCache = false } = {}) {
   const els = new Map();
   const cacheMap = new Map();
   if (cacheAuth) cacheMap.set('./__auth', new Response(JSON.stringify(cacheAuth)));
   const recarregamentos = [];
-  const kv = new Map([['f:questoes.json', { txt: '[]' }]]);
+  const kv = new Map(semCache ? [] : [['f:questoes.json', { txt: '[]' }]]);
 
   const el = (id) => {
     if (!els.has(id)) els.set(id, { innerHTML: '', value: '', textContent: '' });
@@ -160,4 +160,68 @@ test('401 na sessão Google limpa sessão e exibe tela de login', async () => {
   await assert.rejects(env.c.window.BCBR.api('/repos/arturaragao/banco-cbr-app/contents/dados'));
   assert.equal(env.memLocal.get('bcbr_google_sessao'), undefined, 'sessão expirada deve ser limpa');
   assert.match(env.els.get('app').innerHTML, /cf_gprep/, 'deve exibir tela de login Google');
+});
+
+test('falha 502 com erro do Worker no carregamento inicial exibe motivo, configurações e sair sem deslogar Google', async () => {
+  const sess = {
+    url: 'https://laudos-ia.teste.workers.dev',
+    sessionToken: 'tutu_s1.ativa.sig',
+    email: 'medico@exemplo.com',
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    shared: false,
+  };
+  const memLocal = new Map([['bcbr_google_sessao', JSON.stringify(sess)]]);
+  const env = criarAmbiente({
+    memLocal,
+    semCache: true,
+    fetchFn: async (u) => {
+      if (String(u).includes('versao.txt')) return new Response('1.83.0');
+      return new Response(
+        JSON.stringify({ erro: "Chave do GitHub configurada no Worker para 'radio' foi recusada ou expirou (401).", codigo: 'github_token_invalido', upstreamStatus: 401 }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
+      );
+    },
+  });
+  await new Promise((r) => setTimeout(r, 40));
+
+  assert.ok(env.memLocal.get('bcbr_google_sessao'), '502 upstream não deve apagar a sessão Google');
+  const html = env.els.get('app').innerHTML;
+  assert.match(html, /recusada ou expirou \(401\)/, 'deve exibir o motivo retornado pelo Worker');
+  assert.match(html, /bcbr_cfg_err/, 'deve oferecer botão de Configurações / Chave manual');
+  assert.match(html, /bcbr_sair_err/, 'deve oferecer botão de Sair da conta Google');
+});
+
+test('carregarDados usa fallback /gh-raw/radio quando git/blobs falha com 502', async () => {
+  const chamadas = [];
+  const sess = {
+    url: 'https://laudos-ia.teste.workers.dev',
+    sessionToken: 'tutu_s1.ativa.sig',
+    email: 'medico@exemplo.com',
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    shared: false,
+  };
+  const memLocal = new Map([['bcbr_google_sessao', JSON.stringify(sess)]]);
+  const env = criarAmbiente({
+    memLocal,
+    semCache: true,
+    fetchFn: async (u) => {
+      const s = String(u);
+      chamadas.push(s);
+      if (s.includes('versao.txt')) return new Response('1.83.0');
+      if (s.endsWith('/gh/radio/contents/dados')) {
+        return new Response(JSON.stringify([{ name: 'questoes.json', sha: 'sha-q1', path: 'dados/questoes.json' }]), { status: 200 });
+      }
+      if (s.includes('/gh/radio/git/blobs/sha-q1')) {
+        return new Response(JSON.stringify({ erro: 'falha temporária no blob' }), { status: 502 });
+      }
+      if (s.endsWith('/gh-raw/radio/dados/questoes.json')) {
+        return new Response(JSON.stringify([{ id: 'q1', n: 1, enunciado: 'Enunciado', alts: { A: 'Alt A' }, gab: 'A' }]), { status: 200 });
+      }
+      return new Response('[]', { status: 404 });
+    },
+  });
+  await new Promise((r) => setTimeout(r, 60));
+
+  assert.ok(chamadas.some((u) => u.includes('/gh-raw/radio/dados/questoes.json')), 'deve acionar fallback /gh-raw/radio');
+  assert.equal(env.c.window.QUESTOES?.length, 1, 'deve carregar as questões pelo fallback');
 });

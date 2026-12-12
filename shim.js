@@ -248,7 +248,7 @@
     let r;
     try { r = await fetch(url, {
       ...opt, cache: "no-store",
-      signal: opt.signal || (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(opt.body ? 300000 : 90000) : undefined),   // 1.88.0 (PUT com corpo/imagem: 5 min; resto 90 s): sem isto um fetch pendurado prendia a fila de sincronizacao por horas
+      signal: opt.signal || (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(opt.body ? 300000 : opt.accept === "raw" ? 180000 : 90000) : undefined),   // 1.88.0 (PUT com corpo/imagem: 5 min; raw/blobs: 3 min; resto 90 s): sem isto um fetch pendurado prendia a fila de sincronizacao por horas
       headers: { Authorization: "Bearer " + cred, Accept: opt.accept === "raw" ? "application/vnd.github.raw" : opt.accept || "application/vnd.github+json", ...(opt.body ? { "Content-Type": "application/json" } : {}), ...(opt.etag ? { "If-None-Match": opt.etag } : {}) },
     }); } catch (e) { window.BCBR.semRede = true; avisaSyncEstado(); throw e; }   // 1.42: falha de rede (mesmo com navigator.onLine verdadeiro) alimenta o indicador offline
     window.BCBR.semRede = false;
@@ -270,21 +270,26 @@
     }
     if (!r.ok) {
       const resp = await r.text().catch(() => "");
+      let respJson = null;
+      try { respJson = resp ? JSON.parse(resp) : null; } catch (e) {}
+      const detalhe = typeof respJson?.erro === "string" ? respJson.erro.trim() : "";
+      const codigo = typeof respJson?.codigo === "string" ? respJson.codigo.trim() : "";
+      const upstreamStatus = typeof respJson?.upstreamStatus === "number" ? respJson.upstreamStatus : 0;
       if (ehLimite(r.status, r.headers, resp)) {
         const ate = Math.max(window.BCBR.pausaAte || 0, Date.now() + calculaEspera(r.headers));
         const msg = "Limite do GitHub, tenta às " + fmtHora(ate);
         window.BCBR.pausaAte = ate; window.BCBR.limiteMsg = msg;
         avisaSyncEstado();
-        throw Object.assign(new Error(msg), { status: r.status, resp, limite: true, ate });
+        throw Object.assign(new Error(msg), { status: r.status, resp, detalhe: detalhe || msg, codigo, upstreamStatus, limite: true, ate });
       }
       if (r.status === 403) {
         window.BCBR.chaveErro = "Chave do GitHub sem permissão ou vencida (403)";
         window.BCBR.chaveErroStatus = 403;
         window.BCBR.chaveErroToken = chave;
         avisaSyncEstado();
-        throw Object.assign(new Error("chave"), { chave: true, status: 403, resp });
+        throw Object.assign(new Error("chave"), { chave: true, status: 403, resp, detalhe, codigo, upstreamStatus });
       }
-      throw Object.assign(new Error("GitHub " + r.status), { status: r.status, resp });
+      throw Object.assign(new Error(detalhe || ("GitHub " + r.status)), { status: r.status, resp, detalhe, codigo, upstreamStatus });
     }
     window.BCBR.pausaAte = 0; window.BCBR.limiteMsg = "";
     window.BCBR.chaveErro = ""; window.BCBR.chaveErroStatus = 0; window.BCBR.chaveErroToken = "";
@@ -293,8 +298,24 @@
   }
   const raw = (sha) => api(`/repos/${REPO}/git/blobs/${sha}`, { accept: "raw" }).then(r => r.text());
   const rawItem = async (f) => {
-    if (!sessaoGoogle() && f && f.download_url) {
+    const sess = !tok() ? sessaoGoogle() : null;
+    if (!sess && f && f.download_url) {
       try { const r = await fetch(f.download_url, { cache: "no-store" }); if (r.ok) return r.text(); } catch (e) {}
+    }
+    if (sess) {
+      try {
+        return await raw(f.sha);
+      } catch (e) {
+        if (!e?.chave && e?.status !== 401 && e?.status !== 403 && f?.path) {
+          const r = await fetch(`${sess.url}/gh-raw/radio/${encPath(f.path)}`, {
+            cache: "no-store",
+            signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined,
+            headers: { Authorization: "Bearer " + sess.sessionToken },
+          });
+          if (r.ok) return r.text();
+        }
+        throw e;
+      }
     }
     return raw(f.sha);
   };
@@ -392,13 +413,19 @@
       const txt = await lerTxt(item[nome]); mudou = true; await kvSet("f:" + nome, { sha: sha[nome], txt }); return txt;
     };
     const metodos = async () => {
-      if (sha["metodos.json"]) return pegar("metodos.json");
+      if (sha["metodos.json"]) {
+        try { return await pegar("metodos.json"); }
+        catch (e) { if (e?.chave) throw e; const c = await kvGet("f:metodos.json"); return c ? c.txt : ""; }
+      }
       // Apaga a cópia antiga se o arquivo deixou de existir no repositório.
       if (await kvGet("f:metodos.json")) { await kvSet("f:metodos.json", null); mudou = true; }
       return "";
     };
     const opcional = async (nome) => {
-      if (sha[nome]) return pegar(nome);
+      if (sha[nome]) {
+        try { return await pegar(nome); }
+        catch (e) { if (e?.chave) throw e; const c = await kvGet("f:" + nome); return c ? c.txt : ""; }
+      }
       if (await kvGet("f:" + nome)) { await kvSet("f:" + nome, null); mudou = true; }
       return "";
     };
@@ -415,7 +442,12 @@
         if (!f) { if (await kvGet(cacheKey)) { await kvSet(cacheKey, null); mudou = true; } return ""; }
         const c = await kvGet(cacheKey);
         if (c && c.sha === f.sha) return c.txt;
-        const txt = await lerTxt(f); mudou = true; await kvSet(cacheKey, { sha: f.sha, txt }); return txt;
+        try {
+          const txt = await lerTxt(f); mudou = true; await kvSet(cacheKey, { sha: f.sha, txt }); return txt;
+        } catch (e) {
+          if (e?.chave) throw e;
+          return c ? c.txt : "";
+        }
       }));
     };
     const lerResumos = (t) => { try { const j = t ? JSON.parse(t) : null; return Array.isArray(j) ? j : null; } catch (e) { return null; } };
@@ -429,7 +461,7 @@
     const lerFcQuestoes = (t) => { try { const j = t ? JSON.parse(t) : null; return j && Array.isArray(j.cards) ? j : (Array.isArray(j) ? { v: 1, cards: j } : null); } catch (e) { return null; } };
     const [q, m, mt, tax, sim, resArr, fqArr] = await Promise.all([
       pegar("questoes.json"),
-      sha["metodologia.md"] ? pegar("metodologia.md") : "",
+      opcional("metodologia.md"),
       metodos(),
       opcional("taxonomia-pr.json"),
       opcional("simulados-pr.json"),
@@ -902,6 +934,14 @@
     i.focus();
   }
 
+  const motivoErro = (e) => {
+    if (e?.detalhe) return e.detalhe;
+    if (e?.status === 404 && sessaoGoogle()) return "O servidor não encontrou o repositório do banco do Radio (404). Verifique se a chave do GitHub do Radio no Worker tem acesso ao repositório.";
+    if (e?.status) return "Erro HTTP " + e.status + " ao baixar o banco.";
+    if (e?.name === "TimeoutError" || e?.name === "AbortError") return "Tempo esgotado ao baixar o banco.";
+    return "Sem conexão ou bloqueio de rede ao acessar o servidor.";
+  };
+  const escHtml = (v) => String(v || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   // ---------- início ----------
   async function iniciar() {
     await recuperarChave();
@@ -918,8 +958,15 @@
       if (e.chave && e.status === 401 && !window.BCBR_APP_ATIVO) { carregamentoPendente = true; return; }
       ok = await dadosDoCache();   // sem internet: usa o que já está no aparelho
       if (!ok) {
-        document.getElementById("app").innerHTML = '<div class="card"><p>Não foi possível baixar o banco. Verifique a conexão e tente novamente.</p><button class="b" id="bcbr_tentar">Tentar novamente</button></div>';
-        document.getElementById("bcbr_tentar").onclick = iniciar;
+        const motivo = motivoErro(e);
+        const temGoogle = Boolean(sessaoGoogle());
+        document.getElementById("app").innerHTML = `<div class="card"><p>Não foi possível baixar o banco.</p><p class="mut">${escHtml(motivo)}</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="b" id="bcbr_tentar">Tentar novamente</button><button class="b s" id="bcbr_cfg_err">Configurações / Chave manual</button>${temGoogle ? '<button class="b s" id="bcbr_sair_err">Sair da conta Google</button>' : ""}</div></div>`;
+        const bTentar = document.getElementById("bcbr_tentar");
+        if (bTentar) bTentar.onclick = iniciar;
+        const bCfg = document.getElementById("bcbr_cfg_err");
+        if (bCfg) bCfg.onclick = () => telaConfig(motivo);
+        const bSair = document.getElementById("bcbr_sair_err");
+        if (bSair) bSair.onclick = () => sairGoogle(true);
         return;
       }
     }

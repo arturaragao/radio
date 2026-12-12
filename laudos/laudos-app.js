@@ -15,11 +15,14 @@ import { feitoAMao, aprender } from "./lib/aprendizado.js";
 import { vocabulario, corrigir } from "./lib/aproximada.js";
 import { abreviarTitulo, separarLinhas, textoDoParagrafo } from "./lib/laudo2notion.js";
 import { dividirLaudo, resumoLaudo, itensConclusao, cabecalho } from "./lib/secoes.js";
+import { AREAS, NOME_AREA, NOME_REGIAO, regioesDaArea } from "./lib/areas.js";
 import { initVisor, abrirVisor, visorAberto } from "./ui/visor.js";
 
-const GRUPOS = ["origem", "mod", "exame", "medico", "classe", "colecao"];
+const GRUPOS = ["area", "regiao", "exame", "achado", "classe", "medico", "origem", "colecao"];   // "mod" fica nas cápsulas de cima
 const NOMES = {
-  origem: "Hospital / Portal",
+  area: "Área",
+  regiao: "Região",
+  origem: "Hospital",
   mod: "Modalidade",
   exame: "Exame",
   medico: "Médico",
@@ -38,6 +41,9 @@ const PADRAO = {
   fav: false,
   img: false,
   comNota: false,
+  sexo: "",
+  idadeMin: null,
+  idadeMax: null,
   ordem: "recente",
   facetas: {},
 };
@@ -71,7 +77,7 @@ export function desmontarBancoLaudos() {
 function htmlTopoBar() {
   return `<div class="bl-topo-bar">
     <h2>Banco de Laudos <small id="bl_contagem">carregando…</small></h2>
-    <button type="button" id="bl_bModo" title="Alternar entre Por modalidade e Cartões">Por modalidade</button>
+    <span class="bl-seg" role="group" aria-label="Como mostrar"><button type="button" data-modo="exame">Por exame</button><button type="button" data-modo="cartoes">Lista</button></span>
     <button type="button" id="bl_bSync" title="Sincronizar (Google Drive e extensão)">⇅ Sincronizar</button>
     <button type="button" class="bl-icone" id="bl_bMenu" title="Mais opções" aria-label="Mais opções">⋯</button>
   </div>`;
@@ -92,26 +98,37 @@ function htmlEstrutura(comTopoBar = true) {
       </select>
     </div>
     <div class="bl-l3">
-      <button type="button" class="bl-pilula" data-periodo="" title="Todo o período">Tudo</button>
-      <button type="button" class="bl-pilula" data-periodo="hoje" title="Hoje">Hoje</button>
-      <button type="button" class="bl-pilula" data-periodo="3d" title="Últimos 3 dias">3d</button>
-      <button type="button" class="bl-pilula" data-periodo="7d" title="Últimos 7 dias">7d</button>
-      <button type="button" class="bl-pilula" data-periodo="30d" title="Últimos 30 dias">30d</button>
-      <button type="button" class="bl-pilula" data-periodo="3m" title="Últimos 3 meses">3m</button>
-      <button type="button" class="bl-pilula" data-periodo="12m" title="Últimos 12 meses">12m</button>
-      <button type="button" class="bl-pilula" id="bl_pFav" title="Só favoritos">★</button>
-      <button type="button" class="bl-pilula" id="bl_pImg" title="Só com imagem-chave">🖼</button>
-      <span id="bl_facetas"></span>
-      <select id="bl_ordem" title="Ordenar">
+      <span id="bl_mods" class="bl-grupo-pil"></span>
+      <span class="bl-grupo-pil">
+        <button type="button" class="bl-pilula" id="bl_pAlt">Com alteração</button>
+        <button type="button" class="bl-pilula" id="bl_pImg">Com imagem</button>
+        <button type="button" class="bl-pilula" id="bl_pFav">Favoritos</button>
+      </span>
+      <select id="bl_periodo" aria-label="Período">
+        <option value="">Todo o período</option>
+        <option value="hoje">Hoje</option>
+        <option value="3d">Últimos 3 dias</option>
+        <option value="7d">Últimos 7 dias</option>
+        <option value="30d">Últimos 30 dias</option>
+        <option value="3m">Últimos 3 meses</option>
+        <option value="12m">Últimos 12 meses</option>
+        <option value="datas">Escolher datas…</option>
+      </select>
+      <select id="bl_ordem" aria-label="Ordenar">
         <option value="recente">Mais recentes</option>
         <option value="antigo">Mais antigos</option>
         <option value="relevancia">Relevância</option>
       </select>
+      <button type="button" class="bl-pilula bl-mais" id="bl_bFiltros" aria-expanded="false">Mais filtros</button>
     </div>
+    <div id="bl_datas" class="bl-datas" hidden><label>De <input type="date" id="bl_fDe"></label><label>Até <input type="date" id="bl_fAte"></label></div>
+    <div id="bl_facetas" hidden></div>
+    <div id="bl_ativos" class="bl-ativos"></div>
     <div id="bl_aviso" class="bl-aviso"></div>
   </header>
 
   <div class="bl-corpo">
+    <div id="bl_nav"></div>
     <div id="bl_faixa" class="bl-faixa"></div>
     <section id="bl_lista"><div class="bl-vazio">Carregando…</div></section>
   </div>
@@ -198,7 +215,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   const { signal } = acAtual;
 
   const barraTopo = document.getElementById("nt_barra");
-  const usaBarraTopo = !!barraTopo;
+  const usaBarraTopo = !!barraTopo && getComputedStyle(barraTopo).display !== "none";      // no celular a barra de cima das Notas fica escondida
   raiz.innerHTML = htmlEstrutura(!usaBarraTopo);
   if (usaBarraTopo) barraTopo.innerHTML = htmlTopoBar();
   const rootEl = raiz.querySelector(".bl-root");
@@ -221,12 +238,16 @@ export async function montarBancoLaudos(raiz, host = {}) {
 
   let F = { ...PADRAO, ...lerLocal("banco.f", {}), comNota: false };
   let vista = "laudos";
-  let modoLista = lerLocal("app.modoLista2", "exame"); // exame (por modalidade) | cartoes
+  let modoLista = lerLocal("app.modoLista2", "exame"); // exame (áreas e modalidades) | cartoes
   let estudo = lerLocal("app.estudo", false);
   let MOSTRAR_RESUMO = lerLocal("app.mostrarResumo", false);
   let todos = [];
   let achados = [];
-  let gruposExame = new Map();
+  let contagensAt = {};
+  let nav = null;                    // célula aberta: {area, regiao, mod} ou {mod, exame}
+  const secoes = lerLocal("app.blSecoes", {});       // seção aberta/fechada por ele; padrão: áreas abertas, modalidades fechadas
+  let maisFiltros = lerLocal("app.blMaisFiltros", false);
+  let recarregarDepois = false;
   let mostrando = 0;
   let termos = [];
   let consultaUsada = "";
@@ -275,7 +296,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }
 
   function dataMenos(dias) {
-    return new Date(Date.now() - dias * DIA).toISOString().slice(0, 10);
+    const d = new Date(Date.now() - dias * DIA);          // data local: em UTC, depois das 21h "hoje" já era amanhã
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
   function filtroEfetivo() {
     const f = { ...F };
@@ -285,17 +307,35 @@ export async function montarBancoLaudos(raiz, host = {}) {
     return f;
   }
 
+  const MODS_FIXAS = ["TC", "RM"];
   function desenharTopo() {
     if ($("q").value !== F.q) $("q").value = F.q;
     $("onde").value = F.onde;
     $("ordem").value = F.ordem;
-    raiz.querySelectorAll("[data-periodo]").forEach((b) =>
-      b.classList.toggle("on", b.dataset.periodo === F.periodo || (b.dataset.periodo === "" && !F.periodo))
-    );
-    $("pFav").classList.toggle("on", !!F.fav);
-    $("pImg").classList.toggle("on", !!F.img);
-    $("bModo").textContent = modoLista === "exame" ? "Por modalidade" : "Cartões";
-    $("bModo").classList.toggle("on", modoLista === "exame");
+    $("periodo").value = F.periodo;
+    $("datas").hidden = F.periodo !== "datas";
+    if (F.periodo === "datas") { if ($("fDe").value !== F.de) $("fDe").value = F.de; if ($("fAte").value !== F.ate) $("fAte").value = F.ate; }
+    const ligar = (id, on) => $(id).setAttribute("aria-pressed", String(!!on));
+    ligar("pFav", F.fav); ligar("pImg", F.img); ligar("pAlt", F.normal === "alt");
+    const sel = F.facetas.mod || [], cont = new Map(contagensAt.mod || []);
+    $("mods").innerHTML = [...new Set([...MODS_FIXAS, ...cont.keys(), ...sel])]
+      .map((m) => `<button type="button" class="bl-pilula" data-mod="${esc(m)}" aria-pressed="${sel.includes(m)}">${esc(m)}</button>`).join("");
+    document.querySelectorAll(".bl-seg [data-modo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === modoLista)));
+    desenharAtivos();
+  }
+
+  // filtros ligados, cada um com o seu ✕ (inclusive os escondidos em "Mais filtros")
+  function desenharAtivos() {
+    const p = [];
+    for (const g of GRUPOS) for (const v of F.facetas[g] || []) p.push([`f|${g}|${v}`, v]);
+    if (F.normal === "normal") p.push(["normal", "Só 100% normais"]);
+    if (F.sexo) p.push(["sexo", F.sexo === "F" ? "Feminino" : "Masculino"]);
+    if (F.idadeMin != null || F.idadeMax != null) p.push(["idade", F.idadeMax == null ? `${F.idadeMin} anos ou mais` : `${F.idadeMin ?? 0} a ${F.idadeMax} anos`]);
+    const rapidos = (F.facetas.mod?.length || 0) + (F.normal === "alt" ? 1 : 0) + (F.img ? 1 : 0) + (F.fav ? 1 : 0) + (F.periodo ? 1 : 0);
+    $("bFiltros").textContent = `Mais filtros${p.length ? ` (${p.length})` : ""}`;
+    $("bFiltros").setAttribute("aria-expanded", String(maisFiltros));
+    $("ativos").innerHTML = p.map(([k, nome]) => `<button type="button" class="bl-chip on" data-tirar="${esc(k)}" aria-label="Tirar o filtro ${esc(nome)}"><span class="nome">${esc(nome)}</span><span aria-hidden="true">✕</span></button>`).join("") +
+      (p.length + rapidos ? `<button type="button" class="bl-limpar" id="bl_bLimparTudo">Limpar tudo</button>` : "");
   }
 
   function posicionarPop() {
@@ -307,7 +347,9 @@ export async function montarBancoLaudos(raiz, host = {}) {
     pop.style.left = `${Math.round(Math.max(8, Math.min(b.left, innerWidth - pop.offsetWidth - 8)))}px`;
   }
 
-  function desenharFacetas(cont) {
+  function desenharFacetas(cont = contagensAt) {
+    $("facetas").hidden = !maisFiltros;
+    if (!maisFiltros) { $("facetas").innerHTML = ""; return; }
     const dd = (k, rotulo, n, corpo) =>
       `<span class="bl-dd ${ddAberto === k ? "aberto" : ""}"><button type="button" class="bl-pilula ${n ? "on" : ""}" data-dd="${k}">${rotulo}${n ? ` (${n})` : ""}</button><div class="bl-pop">${corpo}</div></span>`;
     const chips = (g) => {
@@ -326,19 +368,18 @@ export async function montarBancoLaudos(raiz, host = {}) {
       return dd(g, NOMES[g], sel.length, `${busca}<div class="bl-chips">${lista}</div>${limpar}`);
     };
     const salvas = prefs.ativos(P, "buscas");
-    const nDatas = F.periodo === "datas" ? 1 : 0;
-    const total = GRUPOS.reduce((s, g) => s + (F.facetas[g]?.length || 0), 0) + (F.normal ? 1 : 0) + nDatas + (F.img ? 1 : 0) + (F.comNota ? 1 : 0) + (F.fav ? 1 : 0);
     $("facetas").innerHTML = [
       ...GRUPOS.map(chips),
-      dd("laudos", "Laudos", F.normal ? 1 : 0, `<select id="bl_fNormal"><option value="">todos</option><option value="alt" ${F.normal === "alt" ? "selected" : ""}>só com alteração</option><option value="normal" ${F.normal === "normal" ? "selected" : ""}>só 100% normais</option></select>`),
-      dd("datas", "Datas", nDatas, `<div class="bl-datas"><input type="date" id="bl_fDe" value="${F.periodo === "datas" ? esc(F.de) : ""}" title="De"><input type="date" id="bl_fAte" value="${F.periodo === "datas" ? esc(F.ate) : ""}" title="Até"></div>`),
-      dd("buscas", "Buscas salvas", 0, `<div class="bl-chips">${salvas.length ? salvas.map(([n]) => `<button type="button" class="bl-chip" data-busca="${esc(n)}"><span class="nome">${esc(n)}</span><span data-apagarbusca="${esc(n)}" title="Apagar">✕</span></button>`).join("") : '<small style="color:var(--suave)">Nenhuma ainda.</small>'}</div><div class="bl-rodape"><button type="button" id="bl_bSalvarBusca">★ Salvar a busca atual</button></div>`),
-      total ? `<button type="button" class="bl-pilula" id="bl_bLimparTudo">✕ Limpar (${total})</button>` : "",
+      dd("paciente", "Paciente", (F.sexo ? 1 : 0) + (F.idadeMin != null || F.idadeMax != null ? 1 : 0), `<div class="bl-paciente"><label>Sexo <select id="bl_fSexo"><option value="">Todos</option><option value="F" ${F.sexo === "F" ? "selected" : ""}>Feminino</option><option value="M" ${F.sexo === "M" ? "selected" : ""}>Masculino</option></select></label>
+        <label>Idade de <input type="number" id="bl_fIdMin" min="0" max="120" value="${F.idadeMin ?? ""}"></label><label>até <input type="number" id="bl_fIdMax" min="0" max="120" value="${F.idadeMax ?? ""}"></label></div>`),
+      dd("laudos", "Normais", F.normal === "normal" ? 1 : 0, `<label class="bl-check"><input type="checkbox" id="bl_fNormal" ${F.normal === "normal" ? "checked" : ""}> Só laudos 100% normais</label>`),
+      dd("buscas", "Buscas salvas", 0, `<div class="bl-chips">${salvas.length ? salvas.map(([n]) => `<button type="button" class="bl-chip" data-busca="${esc(n)}"><span class="nome">${esc(n)}</span><span data-apagarbusca="${esc(n)}" title="Apagar">✕</span></button>`).join("") : '<small style="color:var(--suave)">Nenhuma ainda.</small>'}</div><div class="bl-rodape"><button type="button" id="bl_bSalvarBusca">Salvar a busca atual</button></div>`),
     ].join("");
     posicionarPop();
   }
 
   function desenharFaixa() {
+    $("nav").innerHTML = htmlNav();
     const partes = [];
     if (vista === "lixeira") partes.push(`🗑 Lixeira — os laudos saem de vez depois de ${LIXEIRA_DIAS} dias. <button type="button" data-faixa="esvaziar">Esvaziar agora</button> <button type="button" data-faixa="sairLixeira">Voltar aos laudos</button>`);
     if (estudo) partes.push(`🎓 Modo estudo — imagens primeiro, conclusão escondida. <button type="button" data-faixa="sairEstudo">Sair do modo estudo</button>`);
@@ -411,48 +452,73 @@ export async function montarBancoLaudos(raiz, host = {}) {
     $("lista").querySelectorAll('.bl-imgs[data-lazy="1"]').forEach((el) => { el.dataset.lazy = "2"; observador.observe(el); });
   }
 
-  const MODALIDADE_NOME = { CT: "TC", MR: "RM", US: "US", DX: "RX", CR: "RX", MG: "MMG", BMD: "DMO", NM: "Medicina Nuclear", PT: "PET", XA: "Angiografia", RF: "Fluoroscopia" };
-  function modalidadeDe(ix) {
-    const m = String(ix.mod || "").trim().toUpperCase();
-    if (MODALIDADE_NOME[m]) return MODALIDADE_NOME[m];
-    const ex = String(ix.exame || "").trim().toUpperCase();
-    if (/^(TC|ANGIOTC)\b/.test(ex)) return "TC";
-    if (/^(RM|ANGIORM|COLANGIORM)\b/.test(ex)) return "RM";
-    if (/^(US|USG|ECO|DOPPLER)\b/.test(ex)) return "US";
-    if (/^(RX|RADIOGRAFIA)\b/.test(ex)) return "RX";
-    if (/^(MMG|MAMOGRAFIA)\b/.test(ex)) return "MMG";
-    if (/^(DMO|DENSITOMETRIA)\b/.test(ex)) return "DMO";
-    return m || "Outros";
-  }
+  // ---------- tela inicial: áreas do Artur (Neuro; Cabeça e Pescoço) e, embaixo, todos os exames por modalidade ----------
+  const passaNav = (ix, n) => !n || (ix.mod === n.mod && (n.area ? ix.areas.includes(n.area) && ix.regioes.includes(n.regiao) : ix.exame === n.exame));
+  const ORDEM_MOD = ["TC", "RM"];
+  const ordenarMods = (m) => [...m].sort((a, b) => (ORDEM_MOD.indexOf(b[0]) + 1 ? 1 : 0) - (ORDEM_MOD.indexOf(a[0]) + 1 ? 1 : 0)
+    || ORDEM_MOD.indexOf(a[0]) - ORDEM_MOD.indexOf(b[0]) || b[1].total - a[1].total || a[0].localeCompare(b[0], "pt-BR"));
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const celula = (dados, nome, detalhe, n) => `<button type="button" class="bl-cel" data-nav="${esc(JSON.stringify(dados))}">
+    <span class="bl-cel-t">${esc(nome)}${detalhe ? `<small>${esc(detalhe)}</small>` : ""}</span><span class="bl-cel-n">${n}</span></button>`;
 
-  function desenharAgrupadoPorExame() {
-    gruposExame = new Map();
+  function desenharInicio() {
+    const secao = (chave, classe, titulo, resumo, corpo) => `<details class="bl-secao ${classe}" data-sec="${esc(chave)}" ${secoes[chave] ?? chave.startsWith("a:") ? "open" : ""}>
+      <summary><span class="bl-sec-t">${esc(titulo)}</span><small>${resumo}</small></summary>${corpo}</details>`;
+    const areas = AREAS.map((a) => {
+      const meus = achados.filter((ix) => ix.areas.includes(a.id));
+      const rs = regioesDaArea(a.id), mods = new Map(ORDEM_MOD.map((m) => [m, { total: 0, regioes: new Map() }]));
+      for (const ix of meus) {
+        if (!mods.has(ix.mod)) mods.set(ix.mod, { total: 0, regioes: new Map() });
+        const m = mods.get(ix.mod);
+        m.total++;
+        for (const r of ix.regioes) if (rs.includes(r)) {
+          if (!m.regioes.has(r)) m.regioes.set(r, { n: 0, exames: new Map() });
+          const g = m.regioes.get(r);
+          g.n++;
+          g.exames.set(ix.exame, (g.exames.get(ix.exame) || 0) + 1);
+        }
+      }
+      const colunas = ordenarMods(mods).map(([mod, m]) => `<section class="bl-col"><h4>${esc(mod)} <small>${m.total}</small></h4>
+        <div class="bl-celulas">${rs.filter((r) => m.regioes.has(r)).map((r) => {
+          const g = m.regioes.get(r), ex = [...g.exames].sort((x, y) => y[1] - x[1]).map(([e]) => e);
+          return celula({ area: a.id, regiao: r, mod }, NOME_REGIAO[r], ex.length > 1 ? ex.slice(0, 3).join(" · ") + (ex.length > 3 ? ` · +${ex.length - 3}` : "") : "", g.n);
+        }).join("") || `<p class="bl-nada">Nenhum laudo de ${esc(mod)}.</p>`}</div></section>`).join("");
+      const sem = a.regioes.filter(([r]) => ![...mods.values()].some((m) => m.regioes.has(r))).map(([, nome]) => nome);
+      return secao(`a:${a.id}`, `bl-area ${a.id}`, a.nome, plural(meus.length, "laudo", "laudos"),
+        `<div class="bl-cols">${colunas}</div>${sem.length && !F.q ? `<p class="bl-nada">Ainda sem laudos: ${esc(sem.join(", "))}.</p>` : ""}`);
+    }).join("");
+
     const mods = new Map();
     for (const ix of achados) {
-      const mod = modalidadeDe(ix);
-      const exNome = ix.exame || "Outros";
-      if (!mods.has(mod)) mods.set(mod, { total: 0, exames: new Map() });
-      const gm = mods.get(mod);
-      gm.total++;
-      if (!gm.exames.has(exNome)) gm.exames.set(exNome, []);
-      gm.exames.get(exNome).push(ix);
+      if (!mods.has(ix.mod)) mods.set(ix.mod, { total: 0, exames: new Map() });
+      const m = mods.get(ix.mod);
+      m.total++;
+      m.exames.set(ix.exame, (m.exames.get(ix.exame) || 0) + 1);
     }
-    const modsOrd = [...mods].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0], "pt-BR"));
-    let seq = 0;
-    $("lista").innerHTML = modsOrd.map(([mod, gm]) => {
-      const exOrd = [...gm.exames].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "pt-BR"));
-      return `<details class="bl-grupo-mod">
-        <summary><span>${esc(mod)}</span><small>${exOrd.length} exame(s) · ${gm.total} laudo(s)</small></summary>
-        <div class="bl-grupo-mod-itens">${exOrd.map(([nome, itens]) => {
-          const k = `g${++seq}`;
-          gruposExame.set(k, itens);
-          return `<details class="bl-grupo-exame" data-exkey="${k}">
-            <summary><span>${esc(nome)}</span><small>${itens.length} laudo(s)</small></summary>
-            <div class="bl-grupo-itens"></div>
-          </details>`;
-        }).join("")}</div>
-      </details>`;
-    }).join("");
+    const todosEx = ordenarMods(mods).map(([mod, m]) => secao(`m:${mod}`, "bl-modalidade", mod, `${plural(m.exames.size, "exame", "exames")} · ${plural(m.total, "laudo", "laudos")}`,
+      `<div class="bl-celulas bl-larga">${[...m.exames].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR")).map(([e, n]) => celula({ mod, exame: e }, e, "", n)).join("")}</div>`)).join("");
+    $("lista").innerHTML = `<div class="bl-areas">${areas}</div><h3 class="bl-h3">Todos os exames</h3>${todosEx}`;
+  }
+
+  // abre/fecha uma célula: a lista dela usa os mesmos filtros e cartões
+  let rolagemInicio = 0;
+  function irNav(n) {
+    if (n && !nav) rolagemInicio = scrollY;
+    const voltando = !n && nav;
+    if (nav && nav.area && F.facetas.exame?.length) F.facetas = { ...F.facetas, exame: [] };      // o exame escolhido dentro da célula não vaza para fora
+    nav = n;
+    buscar();
+    if (n) rootEl.scrollIntoView({ block: "start" }); else if (voltando) scrollTo(0, rolagemInicio);
+  }
+  function htmlNav() {
+    if (!nav) return "";
+    const nome = nav.area ? NOME_REGIAO[nav.regiao] : nav.exame;
+    const trilha = nav.area ? `${NOME_AREA[nav.area]} · ${nav.mod}` : nav.mod;
+    const exames = (contagensAt.exame || []), sel = F.facetas.exame || [];
+    const variantes = nav.area && exames.length > 1 ? `<div class="bl-chips">${exames.map(([v, n]) =>
+      `<button type="button" class="bl-chip" data-variante="${esc(v)}" aria-pressed="${sel.includes(v)}"><span class="nome">${esc(v)}</span><span>${n}</span></button>`).join("")}</div>` : "";
+    return `<div class="bl-nav"><button type="button" class="bl-voltar" data-faixa="inicio" aria-label="Voltar às áreas">‹</button>
+      <div><small>${esc(trilha)}</small><b>${esc(nome)}</b></div><span class="bl-nav-n">${plural(achados.length, "laudo", "laudos")}</span></div>${variantes}`;
   }
 
   function mostrarMais() {
@@ -465,6 +531,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }
 
   async function buscar() {
+    if (recarregarDepois) { recarregarDepois = false; await carregar(); }
     gravarLocal("banco.f", F);
     for (const u of urlsAtivas.splice(0)) URL.revokeObjectURL(u);
     const q = F.q.trim();
@@ -477,12 +544,13 @@ export async function montarBancoLaudos(raiz, host = {}) {
     }
     termos = /^\d{5,}$/.test(q) ? [] : termosPositivos(consultaUsada);
     const base = todos.filter((ix) => (vista === "lixeira" ? ix.r.lixeiraEm : !ix.r.lixeiraEm));
-    const { lista, contagens } = filtrar(base, filtroEfetivo(), consultaUsada);
+    const { lista, contagens } = filtrar(nav && vista !== "lixeira" ? base.filter((ix) => passaNav(ix, nav)) : base, filtroEfetivo(), consultaUsada);
+    contagensAt = contagens;
     achados = ordenar(lista, F.ordem, consultaUsada, base);
     $("aviso").dataset.troca = trocas.length ? `Busquei por <b>${esc(consultaUsada)}</b> (você digitou ${trocas.map(([a]) => `“${esc(a)}”`).join(", ")})` : "";
     mostrarAviso();
     desenharTopo();
-    desenharFacetas(contagens);
+    desenharFacetas();
     desenharFaixa();
     const total = base.length;
     $("contagem").textContent = vista === "lixeira" ? `lixeira: ${achados.length}` : `${achados.length} de ${total} laudo(s)`;
@@ -494,8 +562,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
         : '<div class="bl-vazio">O banco deste aparelho está vazio.<br>Toque em <b>☁ Conectar e sincronizar</b> para trazer os laudos do Google Drive (ou abra no PC com a extensão instalada).</div>';
     } else if (!achados.length) {
       $("lista").innerHTML = `<div class="bl-vazio">${vista === "lixeira" ? "A lixeira está vazia." : "Nenhum laudo com esses filtros."}</div>`;
-    } else if (modoLista === "exame") {
-      desenharAgrupadoPorExame();
+    } else if (modoLista === "exame" && vista !== "lixeira" && !nav && !(q && achados.length <= POR_PAGINA)) {
+      desenharInicio();               // busca com poucos resultados já mostra os laudos
     } else {
       mostrarMais();
     }
@@ -583,22 +651,10 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }
 
   async function irPara(acc) {
+    nav = null;
     F = { ...PADRAO, q: acc, ordem: F.ordem };
     vista = "laudos";
     await buscar();
-    if (modoLista === "exame") {
-      const detMod = $("lista").querySelector(".bl-grupo-mod");
-      const detEx = $("lista").querySelector(".bl-grupo-exame");
-      if (detMod) detMod.open = true;
-      if (detEx) {
-        detEx.open = true;
-        const itens = gruposExame.get(detEx.dataset.exkey);
-        if (itens && !detEx.dataset.renderizado) {
-          detEx.dataset.renderizado = "1";
-          detEx.querySelector(".bl-grupo-itens").innerHTML = itens.map(cartao).join("");
-        }
-      }
-    }
     const item = $("lista").querySelector(".bl-item");
     if (item) { abrir(item); selecionar(item, true); }
   }
@@ -732,7 +788,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   function abrirDD(k) {
     ddAberto = ddAberto === k ? "" : k;
     ddBusca = "";
-    buscar();
+    desenharFacetas();                // só o filtro muda de aparência: a lista fica como está
     if (ddAberto && innerWidth >= 1000) raiz.querySelector(".bl-dd.aberto [data-filtrardd]")?.focus();
   }
 
@@ -842,7 +898,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
       if (["resumo", "conclusao", "titulo", "pars"].some((k) => k in c && JSON.stringify(c[k]) !== JSON.stringify(r[k]))) mudaram++;
       await db.atualizar(r.acc, c);
     }
-    if (mudaram) { msg(`Resumos atualizados em ${mudaram} laudo(s)`); await carregar(); buscar(); }
+    if (mudaram && !forcar && lendo()) recarregarDepois = true;
+    else if (mudaram) { msg(`Resumos atualizados em ${mudaram} laudo(s)`); await carregar(); buscar(); }
     else if (forcar) msg("Os resumos já estão no formato atual");
   }
 
@@ -879,7 +936,12 @@ export async function montarBancoLaudos(raiz, host = {}) {
         if (extensao() && n.recebidos) { const x = await comExtensao(undefined, msg); if (x.levados) partes.push(`${x.levados} para a extensão`); }
       }
       msg(partes.length ? `Sincronizado: ${partes.join(", ")}` : drive.conectado() ? "Tudo sincronizado" : "");
-      if (partes.length || manual) { await refazerResumos(false); await carregar(); buscar(); }
+      if (partes.length || manual) {
+        await refazerResumos(false);
+        // lendo ou editando um laudo: não mexe na tela; os novos entram na próxima busca ou clique
+        if (!manual && lendo()) { recarregarDepois = true; msg(`Sincronizado: ${partes.join(", ")} (aparecem quando você fechar o laudo)`); }
+        else { await carregar(); buscar(); }
+      }
     } catch (e) {
       msg(e.login ? "Conecte ao Google Drive (☁)" : `Não consegui sincronizar: ${e.message}`);
     } finally {
@@ -888,6 +950,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
       estadoNuvem();
     }
   }
+  const lendo = () => !!$("lista")?.querySelector(".bl-aberto:not(:empty)") || !!document.activeElement?.isContentEditable && rootEl.contains(document.activeElement);
   function agendarSincronia() { clearTimeout(tempoSinc); tempoSinc = setTimeout(() => sincronizarTudo(), 4000); }
 
   async function abrirConfig() {
@@ -922,7 +985,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   addEventListener("resize", posicionarPop, opt);
   addEventListener("scroll", posicionarPop, { passive: true, signal });
   document.addEventListener("click", (e) => {
-    if (ddAberto && e.target.isConnected && !e.target.closest(".bl-dd")) { ddAberto = ""; buscar(); }
+    if (ddAberto && e.target.isConnected && !e.target.closest(".bl-dd")) { ddAberto = ""; desenharFacetas(); }
     if (e.target.closest?.("#bl_root_close") || (e.target.closest?.("[data-fechar]") && rootEl.contains(e.target))) {
       e.target.closest("dialog")?.close();
     }
@@ -932,6 +995,8 @@ export async function montarBancoLaudos(raiz, host = {}) {
 
   $("lista").addEventListener("click", async (e) => {
     if (e.target.id === "bl_mostrarMais") return mostrarMais();
+    const cel = e.target.closest("[data-nav]");
+    if (cel) return irNav(JSON.parse(cel.dataset.nav));
     const item = e.target.closest(".bl-item");
     const tag = e.target.closest("[data-g]");
     if (tag && item) { ligarFaceta(tag.dataset.g, tag.dataset.v, true); return; }
@@ -1011,14 +1076,13 @@ export async function montarBancoLaudos(raiz, host = {}) {
     const ap = e.target.closest("[data-apagarbusca]");
     if (ap) { e.stopPropagation(); if (confirm(`Apagar a busca salva "${ap.dataset.apagarbusca}"?`)) { P = await prefs.apagar("buscas", ap.dataset.apagarbusca); agendarSincronia(); buscar(); } return; }
     const b = e.target.closest("[data-busca]");
-    if (b) { const s = P.buscas[b.dataset.busca]; if (s) { F = { ...PADRAO, ...s.f }; vista = "laudos"; buscar(); } return; }
+    if (b) { const s = P.buscas[b.dataset.busca]; if (s) { F = { ...PADRAO, ...s.f }; nav = null; vista = "laudos"; ddAberto = ""; buscar(); } return; }
     const c = e.target.closest(".bl-chip[data-g]");
     if (c) return ligarFaceta(c.dataset.g, c.dataset.v);
     const d = e.target.closest("[data-dd]");
     if (d) return abrirDD(d.dataset.dd);
     const lg = e.target.closest("[data-limpargrupo]");
     if (lg) { F.facetas[lg.dataset.limpargrupo] = []; return buscar(); }
-    if (e.target.id === "bl_bLimparTudo") { F = { ...PADRAO, ordem: F.ordem }; ddAberto = ""; return buscar(); }
     if (e.target.id === "bl_bSalvarBusca") {
       const nome = prompt("Nome desta busca:", F.q || "Minha busca");
       if (!nome?.trim()) return;
@@ -1035,21 +1099,39 @@ export async function montarBancoLaudos(raiz, host = {}) {
     e.target.closest(".bl-pop").querySelectorAll(".bl-chip").forEach((c) => { c.hidden = !!q && !normalizar(c.dataset.v).includes(q); });
   }, opt);
   $("facetas").addEventListener("change", (e) => {
-    if (e.target.id === "bl_fNormal") { F.normal = e.target.value; buscar(); }
-    if (e.target.id === "bl_fDe" || e.target.id === "bl_fAte") {
-      F.de = $("fDe").value; F.ate = $("fAte").value;
-      F.periodo = F.de || F.ate ? "datas" : "";
-      buscar();
-    }
+    const idade = (v) => (v === "" ? null : Math.max(0, Math.min(120, +v || 0)));
+    if (e.target.id === "bl_fNormal") { F.normal = e.target.checked ? "normal" : ""; buscar(); }
+    if (e.target.id === "bl_fSexo") { F.sexo = e.target.value; buscar(); }
+    if (e.target.id === "bl_fIdMin") { F.idadeMin = idade(e.target.value); buscar(); }
+    if (e.target.id === "bl_fIdMax") { F.idadeMax = idade(e.target.value); buscar(); }
+  }, opt);
+  $("datas").addEventListener("change", () => { F.de = $("fDe").value; F.ate = $("fAte").value; buscar(); }, opt);
+  $("mods").addEventListener("click", (e) => { const b = e.target.closest("[data-mod]"); if (b) ligarFaceta("mod", b.dataset.mod); }, opt);
+  $("bFiltros").addEventListener("click", () => { maisFiltros = !maisFiltros; gravarLocal("app.blMaisFiltros", maisFiltros); ddAberto = ""; desenharFacetas(); desenharAtivos(); }, opt);
+  $("ativos").addEventListener("click", (e) => {
+    if (e.target.id === "bl_bLimparTudo") { F = { ...PADRAO, q: F.q, onde: F.onde, ordem: F.ordem }; ddAberto = ""; return buscar(); }
+    const k = e.target.closest("[data-tirar]")?.dataset.tirar;
+    if (!k) return;
+    if (k === "normal") F.normal = "";
+    else if (k === "sexo") F.sexo = "";
+    else if (k === "idade") F.idadeMin = F.idadeMax = null;
+    else { const [, g, ...v] = k.split("|"); return ligarFaceta(g, v.join("|")); }
+    buscar();
+  }, opt);
+  $("nav").addEventListener("click", (e) => {
+    if (e.target.closest("[data-faixa=inicio]")) return irNav(null);
+    const v = e.target.closest("[data-variante]")?.dataset.variante;
+    if (v) ligarFaceta("exame", v);
   }, opt);
 
   $("q").addEventListener("input", () => { F.q = $("q").value; clearTimeout(tempoBusca); tempoBusca = setTimeout(buscar, 300); }, opt);
   $("onde").addEventListener("change", () => { F.onde = $("onde").value; buscar(); }, opt);
   $("ordem").addEventListener("change", () => { F.ordem = $("ordem").value; buscar(); }, opt);
-  raiz.querySelectorAll("[data-periodo]").forEach((b) => b.addEventListener("click", () => { F.periodo = b.dataset.periodo; F.de = F.ate = ""; buscar(); }, opt));
+  $("periodo").addEventListener("change", () => { F.periodo = $("periodo").value; if (F.periodo !== "datas") F.de = F.ate = ""; buscar(); }, opt);
+  $("pAlt").addEventListener("click", () => { F.normal = F.normal === "alt" ? "" : "alt"; buscar(); }, opt);
   $("pFav").addEventListener("click", () => { F.fav = !F.fav; buscar(); }, opt);
   $("pImg").addEventListener("click", () => { F.img = !F.img; buscar(); }, opt);
-  $("bModo").addEventListener("click", () => { modoLista = modoLista === "cartoes" ? "exame" : "cartoes"; gravarLocal("app.modoLista2", modoLista); buscar(); }, opt);
+  document.querySelectorAll(".bl-seg [data-modo]").forEach((b) => b.addEventListener("click", () => { modoLista = b.dataset.modo; nav = null; gravarLocal("app.modoLista2", modoLista); buscar(); }, opt));
   $("faixa").addEventListener("click", async (e) => {
     const a = e.target.dataset.faixa;
     if (a === "sairLixeira") { vista = "laudos"; buscar(); }
@@ -1133,7 +1215,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
     if (m === "frases") { desenharFrases(); $("dFrases").showModal(); }
     if (m === "csv") exportarCsv();
     if (m === "pdf") exportarPdf();
-    if (m === "lixeira") { vista = "lixeira"; buscar(); }
+    if (m === "lixeira") { vista = "lixeira"; nav = null; buscar(); }
     if (m === "filtradosLixeira") {
       const n = achados.length;
       if (!n || vista === "lixeira") return msg("Nenhum laudo na busca atual");
@@ -1165,7 +1247,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   document.addEventListener("keydown", (e) => {
     if (!rootEl.isConnected || visorAberto() || raiz.querySelector("dialog[open]")) return;
     const digitando = e.target.matches?.("input, textarea, select") || e.target.isContentEditable;
-    if (e.key === "Escape") { if (digitando) e.target.blur(); else selecionar(null); return; }
+    if (e.key === "Escape") { if (digitando) e.target.blur(); else if ($("lista").querySelector(".bl-item.sel")) selecionar(null); else if (nav) irNav(null); return; }
     if (digitando || e.ctrlKey || e.metaKey || e.altKey) return;
     const itens = [...$("lista").querySelectorAll(".bl-item")];
     const atual = $("lista").querySelector(".bl-item.sel");
@@ -1187,13 +1269,10 @@ export async function montarBancoLaudos(raiz, host = {}) {
   aoChegarNovos(() => { sincronizarTudo(); });
 
   $("lista").addEventListener("toggle", (e) => {
-    const det = e.target;
-    if (!(det instanceof HTMLDetailsElement) || !det.open || !det.matches(".bl-grupo-exame") || det.dataset.renderizado) return;
-    const itens = gruposExame.get(det.dataset.exkey);
-    if (!itens) return;
-    det.dataset.renderizado = "1";
-    det.querySelector(".bl-grupo-itens").innerHTML = itens.map(cartao).join("");
-    ativarLazyEstudo();
+    const k = e.target.dataset?.sec;
+    if (!k || !e.target.isConnected) return;
+    secoes[k] = e.target.open;
+    gravarLocal("app.blSecoes", secoes);
   }, { ...opt, capture: true });
 
   estadoNuvem();
@@ -1201,12 +1280,13 @@ export async function montarBancoLaudos(raiz, host = {}) {
   try { window.bgBancoLaudosInvalida?.(); } catch {}
   if (typeof window !== "undefined") {
     window._blIrPara = (qStr) => {
-      F.q = String(qStr || "");
+      nav = null;
+      F = { ...PADRAO, q: String(qStr || ""), ordem: F.ordem };
       if ($("q")) $("q").value = F.q;
       buscar();
     };
     if (window._blBuscaInicial) {
-      F.q = window._blBuscaInicial;
+      F = { ...PADRAO, q: window._blBuscaInicial, ordem: F.ordem };
       window._blBuscaInicial = "";
       if ($("q")) $("q").value = F.q;
     }

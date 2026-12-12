@@ -2,7 +2,8 @@
 // Tudo por regras (lib/filtros.js, lib/secoes.js, lib/classificacoes.js, lib/destaque.js); nada sai do aparelho.
 import { dividirLaudo } from "./secoes.js";
 import { textoDoParagrafo } from "./laudo2notion.js";
-import { confere, normalizar, raiz, interpretar } from "./filtros.js";
+import { confere, normalizar, raiz, interpretar, frasesDe, achadoNaFrase } from "./filtros.js";
+import { regioesDoExame, areasDasRegioes, NOME_AREA, NOME_REGIAO } from "./areas.js";
 import { classificacoes } from "./classificacoes.js";
 import { analisarItem } from "./destaque.js";
 import { tituloExame, nomeMedico, grafiaOficial } from "./nomes.js";
@@ -43,6 +44,24 @@ export function origemLaudo(r) {
   return "Ecomax";
 }
 
+// achados que interessam à neuro e à cabeça e pescoço (só na conclusão, sem negados); somam-se às etiquetas gerais do laudo
+const ACHADOS_AREA = [
+  ["microangiopatia / gliose", "microangiopatia; gliose; fazekas; leucoaraiose"], ["atrofia / redução volumétrica", "atrofia; reducao volumetrica"],
+  ["hidrocefalia", "hidrocefalia; dilatacao ventricular"], ["hematoma subdural / extradural", "hematoma subdural; hematoma extradural; hematoma epidural"],
+  ["hemorragia subaracnoide", "hemorragia subaracnoide"], ["trombose venosa cerebral", "trombose venosa; trombose seio"],
+  ["malformação vascular", "cavernoma; malformacao arteriovenosa; anomalia desenvolvimento venoso; fistula dural"],
+  ["meningioma", "meningioma"], ["glioma", "glioma; glioblastoma; astrocitoma; oligodendroglioma"], ["schwannoma", "schwannoma"],
+  ["adenoma hipofisário", "adenoma hipofis; microadenoma; macroadenoma"], ["desmielinização", "desmieliniz; esclerose multipla"],
+  ["mielopatia", "mielopatia; mielite"], ["estenose de canal / forame", "estenose canal; estenose foramin; estreitamento foramin; reducao foramin"],
+  ["sinusopatia", "sinusopatia; sinusite; rinossinusite; espessamento mucoso; cisto retencao"], ["polipose / pólipo nasal", "polipose; polipo nasa; polipo antro"],
+  ["desvio do septo nasal", "desvio septo; desvio septal"], ["otomastoidite", "otomastoid; mastoidite; otite"], ["colesteatoma", "colesteatoma"],
+  ["nódulo de tireoide", "nodulo tireoid"], ["lesão de glândula salivar", "nodulo parotid; lesao parotid; sialolit; sialoadenite"],
+].map(([nome, expr]) => [nome, interpretar(expr).flatMap((a) => a.inc)]);
+function achadosDaArea(conclusao) {
+  const frases = frasesDe(conclusao);
+  return ACHADOS_AREA.filter(([, termos]) => termos.some((t) => frases.some((p) => achadoNaFrase(p, t, true)))).map(([nome]) => nome);
+}
+
 export function indexar(r) {
   const chave = `${r.mudadoEm || 0}|${r.anotEm || 0}|${r.resumoVersao || 0}|${r.origem || ""}`;
   const c = cache.get(r.acc);
@@ -62,14 +81,16 @@ export function indexar(r) {
     gravidade += a.gravidade;
     for (const w of a.achados) feat.add(raiz(w).slice(0, 8));
   }
+  const mod = modalidade(r), exame = tituloExame(r.titulo);
+  const regioes = regioesDoExame(exame, mod);
   const ix = {
-    r, tudo, conclusao,
+    r, tudo, conclusao, regioes, areas: areasDasRegioes(regioes),
     achados: sec(SECOES.achados),
     indicacao: sec(SECOES.indicacao) || r.indicacao || "",
     classes,
-    achadosEtq: r.etiquetas || [],
-    mod: modalidade(r),
-    exame: tituloExame(r.titulo),
+    achadosEtq: [...(regioes.length ? achadosDaArea(conclusao) : []), ...(r.etiquetas || [])],
+    mod,
+    exame,
     medico: nomeMedico(r.medico),
     origem: origemLaudo(r),
     temImg: Math.max(r.nImagens || 0, r.imgs?.length || 0) > 0,
@@ -89,8 +110,8 @@ export function padronizar(ixs) {
 
 // ---------- filtros ----------
 // f = {q, onde, de, ate, normal, fav, img, comNota, facetas: {origem: [], mod: [], exame: [], medico: [], classe: [], achado: [], colecao: []}}
-export const GRUPOS = ["origem", "mod", "exame", "medico", "classe", "achado", "colecao"];
-const valoresDe = (ix, g) => (g === "origem" ? [ix.origem] : g === "mod" ? [ix.mod] : g === "exame" ? [ix.exame] : g === "medico" ? (ix.medico ? [ix.medico] : [])
+export const GRUPOS = ["area", "regiao", "origem", "mod", "exame", "medico", "classe", "achado", "colecao"];
+const valoresDe = (ix, g) => (g === "area" ? ix.areas.map((a) => NOME_AREA[a]) : g === "regiao" ? ix.regioes.map((x) => NOME_REGIAO[x]) : g === "origem" ? [ix.origem] : g === "mod" ? [ix.mod] : g === "exame" ? [ix.exame] : g === "medico" ? (ix.medico ? [ix.medico] : [])
   : g === "classe" ? ix.classes : g === "achado" ? ix.achadosEtq : g === "colecao" ? (ix.r.colecoes || []) : []);
 
 function passaBase(ix, f, consulta) {
@@ -100,6 +121,8 @@ function passaBase(ix, f, consulta) {
   if (f.normal === "alt" && r.normal) return false;
   if (f.normal === "normal" && !r.normal) return false;
   if (f.fav && !r.fav) return false;
+  if (f.sexo && r.sexo !== f.sexo) return false;
+  if ((f.idadeMin != null && !(r.idade >= f.idadeMin)) || (f.idadeMax != null && !(r.idade != null && r.idade <= f.idadeMax))) return false;
   if (f.img && !ix.temImg) return false;
   if (f.comNota && !String(r.nota || "").trim()) return false;
   if (consulta) {

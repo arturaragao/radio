@@ -43,13 +43,13 @@ test("build do Radio 1.68.0 inclui Banco de Laudos em Notas, CSS escopado e cach
   const swJs = fs.readFileSync(path.join(R, "sw.js"), "utf8");
   const versao = fs.readFileSync(path.join(R, "versao.txt"), "utf8").trim();
 
-  assert.equal(versao, "1.75.1");
   assert.match(appJs, /NT_LAUDOS='banco-laudos'/);
   assert.match(appJs, /function ntLaudosAbre\(/);
   assert.match(appJs, /Banco de Laudos/);
   assert.match(appJs, /c\.buscaAbertos/);
   assert.match(indexHtml, /\.bl-root\{/);
-  assert.match(swJs, /bcbr-1.75.1/);
+  assert.ok(swJs.includes(`bcbr-${versao}`));
+  assert.match(swJs, /laudos\/lib\/areas\.js/);
   assert.match(swJs, /\.\/laudos\/laudos-app\.js/);
 });
 
@@ -60,4 +60,22 @@ test("busca numérica encontra também por pid e accOriginal", () => {
   const ixs = padronizar(regs.map(indexar));
   assert.equal(filtrar(ixs, { facetas: {} }, "554433").lista.length, 1);
   assert.equal(filtrar(ixs, { facetas: {} }, "9001").lista.length, 1);
+});
+
+test("áreas, região, achados da área, sexo e idade filtram", () => {
+  const reg = (acc, titulo, mod, conc, extra = {}) => ({ acc, data: "2026-11-26", titulo, mod, pars: [[{ t: "Conclusão:" }], [{ t: conc }]], ...extra });
+  const ixs = padronizar([
+    reg("1", "TC DE CRÂNIO E SEIOS DA FACE", "CT", "Sinusopatia maxilar. Sem sinais de hidrocefalia.", { sexo: "F", idade: 30 }),
+    reg("2", "RM DA COLUNA LOMBAR", "MR", "Estenose do canal vertebral.", { sexo: "M", idade: 70 }),
+    reg("3", "TC DE TÓRAX", "CT", "Exame normal.", { sexo: "F" }),
+  ].map(indexar));
+  const accs = (f) => filtrar(ixs, f, "").lista.map((x) => x.r.acc);
+  assert.deepEqual(accs({ facetas: { area: ["Neuro"] } }), ["1", "2"]);
+  assert.deepEqual(accs({ facetas: { area: ["Cabeça e Pescoço"] } }), ["1"]);
+  assert.deepEqual(accs({ facetas: { achado: ["sinusopatia"] } }), ["1"]);
+  assert.deepEqual(accs({ facetas: { achado: ["hidrocefalia"] } }), []);
+  assert.deepEqual(accs({ facetas: { achado: ["estenose de canal / forame"] } }), ["2"]);
+  assert.deepEqual(accs({ sexo: "F", facetas: {} }), ["1", "3"]);
+  assert.deepEqual(accs({ idadeMin: 60, idadeMax: null, facetas: {} }), ["2"]);
+  assert.deepEqual(accs({ idadeMin: null, idadeMax: 40, facetas: {} }), ["1"]);      // sem idade não entra
 });

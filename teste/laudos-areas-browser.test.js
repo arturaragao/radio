@@ -1,0 +1,66 @@
+// Banco de Laudos (1.95): áreas Neuro / Cabeça e Pescoço, células, filtros e navegação, no Chrome headless com laudos INVENTADOS.
+// PRINTS=<pasta> grava as telas (claro/escuro, PC/celular).
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {iniciar,espera}=require('./chrome-util.js');
+const semear=`(async()=>{
+  const db=await import('./laudos/lib/db.js');
+  const EX=[['TC DE CRÂNIO','CT',9],['RM DE CRÂNIO','MR',8],['ANGIO-RM DE CRÂNIO','MR',3],['RM DE HIPÓFISE','MR',2],['TC COLUNA LOMBAR','CT',3],['RM DA COLUNA CERVICAL','MR',4],['RM DA COLUNA LOMBAR','MR',5],
+    ['TC DOS SEIOS DA FACE','CT',6],['TC DE FACE','CT',2],['TC DE MASTOIDES','CT',3],['TC DO PESCOÇO','CT',4],['RM DE ÓRBITAS','MR',1],['ANGIO-TC DE CARÓTIDAS E VERTEBRAIS','CT',2],['TC DE TÓRAX','CT',9],['TC DE ABDOME TOTAL','CT',8],['RM DO JOELHO','MR',6],['US DE TIREOIDE','US',1]];
+  const saco=EX.flatMap(e=>Array(e[2]).fill(e)),C=['Sinusopatia maxilar com espessamento mucoso.','Microangiopatia, Fazekas 2.','Hematoma subdural agudo à direita.','Exame sem alterações significativas.','Protrusão discal com estenose do canal.'];
+  const regs=[];const h=new Date();
+  for(let i=0;i<1200;i++){const e=saco[(i*7)%saco.length],c=C[i%5],d=new Date(h-(i%400)*864e5);
+    const data=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const pars=[[{t:e[0],b:true}],[{t:'Indicação: controle.'}],[{t:'Achados:',b:true}],[{t:'Estruturas avaliadas descritas neste laudo inventado número '+i+'.'}],[{t:'Conclusão:',b:true}],[{t:c}]];
+    regs.push({acc:String(9000000+i),pid:String(i),origem:i%3?'ecomax':'hsi',data,titulo:e[0],mod:e[1],medico:['Ana Teste','Beto Teste'][i%2],sexo:i%2?'F':'M',idade:i%90,pars,texto:pars.map(p=>p[0].t).join('\\n'),conclusao:c,normal:i%5===3,etiquetas:[],mudadoEm:1,nuvemEm:1,resumoVersao:999});}
+  await db.salvar(regs);return regs.length})()`;
+test('áreas, células, filtros e volta',{timeout:120000},async()=>{
+  const b=await iniciar({porta:8795,largura:1280,altura:900});
+  const P=process.env.PRINTS,foto=async n=>{if(!P)return;const r=await b.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(P,n+'.png'),Buffer.from(r.data,'base64'))};
+  const ate=async(e,o)=>{for(let i=0;i<100;i++){if(await b.ev(e).catch(()=>false))return;await espera(60)}assert.fail(o+' '+JSON.stringify(b.erros||[]))};
+  const clica=s=>b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(!e)throw Error('sem '+${JSON.stringify(s)});e.click()})()`);
+  const cel=(area,regiao,mod)=>`[data-nav*='"area":"${area}","regiao":"${regiao}","mod":"${mod}"']`;
+  const txt=s=>b.ev(`document.querySelector(${JSON.stringify(s)})?.innerText||''`);
+  try{
+    await b.abre('notas');
+    assert.equal(await b.ev(semear),1200);
+    await b.ev(`ntLaudosAbre()`);
+    await ate(`document.querySelectorAll('.bl-area').length===2`,'áreas não apareceram');
+    await foto('pc-claro');
+    for(const c of [['neuro','cranio','TC'],['neuro','cranio','RM'],['cp','seios','TC'],['cp','mastoides','TC'],['cp','pescoco','TC'],['cp','angio-cervical','TC'],['neuro','angio-cervical','TC'],['neuro','coluna-lombar','RM']])assert.ok(await b.ev(`!!document.querySelector(${JSON.stringify(cel(...c))})`),c.join());
+    assert.equal(await b.ev(`document.querySelectorAll('[data-sec="m:TC"] .bl-cel').length`),9);      // todos os exames de TC continuam embaixo
+    // célula -> cartões só daquele grupo; variantes filtram; volta
+    const n=+await txt(cel('cp','seios','TC')+' .bl-cel-n');
+    await clica(cel('cp','seios','TC'));await ate(`document.querySelectorAll('.bl-item').length===40`,'cartões');
+    assert.match(await txt('#bl_nav'),new RegExp(n+' laudos'));assert.match(await txt('#bl_nav'),/Cabeça e Pescoço · TC/);
+    await foto('pc-celula');
+    await clica('[data-variante="TC FACE"]');await ate(`document.querySelector('#bl_nav .bl-nav-n').innerText!=='${n} laudos'&&!!document.querySelector('[data-variante][aria-pressed=true]')`,'variante');
+    // abrir um filtro não redesenha a lista nem fecha o laudo aberto
+    await clica('.bl-item .bl-cab');await ate(`!!document.querySelector('.bl-aberto:not(:empty)')`,'laudo aberto');
+    await clica('#bl_bFiltros');await clica('[data-dd=achado]');
+    assert.ok(await b.ev(`!!document.querySelector('.bl-aberto:not(:empty)')&&!!document.querySelector('.bl-dd.aberto')`));
+    await foto('pc-filtros');
+    await b.ev(`document.body.click()`);
+    await clica('[data-faixa=inicio]');await ate(`document.querySelectorAll('.bl-area').length===2`,'voltar');
+    assert.equal(await b.ev(`document.querySelectorAll('#bl_ativos [data-tirar]').length`),0);
+    // filtros: modalidade, sexo/idade, período de hoje, limpar
+    await clica('#bl_mods [data-mod=RM]');await ate(`!document.querySelector('[data-sec="m:TC"]')`,'só RM');
+    await clica('[data-dd=paciente]');await b.ev(`(()=>{const s=document.querySelector('#bl_fSexo');s.value='F';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    await ate(`document.querySelectorAll('#bl_ativos [data-tirar]').length===1`,'sexo');
+    await clica('#bl_bLimparTudo');await ate(`!!document.querySelector('[data-sec="m:TC"]')`,'limpar');
+    await b.ev(`(()=>{const s=document.querySelector('#bl_periodo');s.value='hoje';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);await espera(200);
+    assert.match(await b.ev(`document.querySelector('#bl_contagem').innerText`),/^3 de 1200/);
+    await clica('#bl_bLimparTudo');
+    // busca: muitos resultados seguem por área; poucos já mostram os laudos
+    const busca=async q=>{await b.ev(`(()=>{const i=document.querySelector('#bl_q');i.value=${JSON.stringify('%')}.replace('%',${JSON.stringify(q)});i.dispatchEvent(new Event('input',{bubbles:true}))})()`);await espera(900)};
+    await busca('sinusopatia');assert.equal(await b.ev(`document.querySelectorAll('.bl-area').length`),2);
+    await busca('9000007');assert.equal(await b.ev(`document.querySelectorAll('.bl-item').length`),1);
+    await busca('');
+    const ms=await b.ev(`(async()=>{const m=await import('./laudos/lib/indice.js'),d=await import('./laudos/lib/db.js');const r=await d.todos();const t=performance.now();const x=m.padronizar(r.map(m.indexar));const a=performance.now();m.filtrar(x,{facetas:{}},'hematoma');return [Math.round(a-t),Math.round(performance.now()-a)]})()`);
+    console.log('índice de 1200 laudos, busca (ms):',ms.join(', '));
+    await b.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await b.ev(`document.documentElement.dataset.theme='dark'`);await espera(300);await foto('pc-escuro');
+    await b.ev(`document.documentElement.dataset.theme='light'`);await b.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await b.ev(`localStorage.removeItem('app.blMaisFiltros')`);await b.abre('notas');await b.ev(`ntLaudosAbre()`);await ate(`document.querySelectorAll('.bl-area').length===2`,'áreas no celular');await foto('celular');
+    assert.ok(await b.ev(`document.querySelector('#bl_bSync').getBoundingClientRect().height>0`),'Sincronizar some no celular');
+    assert.ok(await b.ev(`document.documentElement.scrollWidth<=innerWidth+1`),'vaza na largura do celular');
+    assert.deepEqual(b.erros||[],[]);
+  }finally{await b.fim()}
+});

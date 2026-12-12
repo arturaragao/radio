@@ -9,6 +9,8 @@
 // Maiúsculas, acentos, plural e singular não importam; o começo da palavra basta ("esteat" acha "esteatose").
 // Com sinônimos ligados, "tumor renal" também acha "neoplasia do rim", "lesão expansiva renal", "massa renal"...
 
+import { NOME_REGIAO } from "./areas.js";
+
 export function normalizar(t) {
   return String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
     .replace(/[^a-z0-9%]+/g, " ").trim();
@@ -268,7 +270,8 @@ const SIGLAS = [
   ["ressonancia", "rm"], ["angiorressonancia", "angio rm"], ["colangiorressonancia", "colangio rm"], ["ultrassonografia", "us"],
   ["ultrassom", "us"], ["ecografia", "us"], ["doppler", "us doppler"], ["mamografia", "mmg"], ["radiografia", "rx"],
   ["raio x", "rx"], ["densitometria", "dmo"], ["cranio", "encefalo"], ["encefalo", "cranio"],
-  ["abdomen", "abdome"], ["abdome", "abdomen"], ["torax", "pulmao"],
+  ["abdomen", "abdome"], ["abdome", "abdomen"], ["abdominal", "abdome"], ["abdomino", "abdome"], ["abd", "abdome"],
+  ["torax", "pulmao"], ["toracica", "torax"], ["toracico", "torax"], ["pelvica", "pelve"], ["pelvico", "pelve"],
 ];
 const MODALIDADES = { ct: "tc", mr: "rm", us: "us", dx: "rx", cr: "rx", mg: "mmg", nm: "medicina nuclear", pt: "pet", xa: "angiografia", rf: "fluoroscopia", bmd: "dmo" };
 export function textoDoExame(desc, mod = "", titulo = "") {
@@ -296,14 +299,14 @@ export function modalidadesDoFiltro(expr) {
 
 export function filtrosVazios(f) {
   return !f || !["medico", "exame", "indicacao", "achados"].some((k) => String(f[k] || "").trim()) &&
-    !f.sexo && f.idadeMin == null && f.idadeMax == null && !f.pularNormais && !f.data;
+    !f.sexo && f.idadeMin == null && f.idadeMax == null && !f.pularNormais && !f.data && !f.mods?.length && !f.regioes?.length && !f.soImagem;
 }
 
 const ONDE = { laudo: "laudo todo", achados: "só nos achados", conclusao: "só na conclusão" };
 const DATAS = { hoje: "hoje", d3: "últimos 3 dias", d7: "últimos 7 dias", d30: "últimos 30 dias", m3: "últimos 3 meses", m6: "últimos 6 meses", m12: "últimos 12 meses" };
 export function descreverData(f) {
   if (!f?.data) return "";
-  if (f.data === "periodo") return `de ${f.dataDe || "?"} até ${f.dataAte || "hoje"}`;
+  if (f.data === "periodo" || f.data === "intervalo") return `de ${f.dataDe || "?"} até ${f.dataAte || "hoje"}`;
   return DATAS[f.data] || "";
 }
 export function descreverFiltros(f) {
@@ -311,6 +314,8 @@ export function descreverFiltros(f) {
   const p = [];
   if (f.data) p.push(`data: ${descreverData(f)}`);
   if (f.medico?.trim()) p.push(`médico: ${f.medico.trim()}`);
+  if (f.mods?.length) p.push(`modalidade: ${f.mods.join(", ")}`);
+  if (f.regioes?.length) p.push(`regiões: ${f.regioes.map((r) => NOME_REGIAO[r] || r).join(", ")}`);
   if (f.exame?.trim()) p.push(`exame: ${f.exame.trim()}`);
   if (f.indicacao?.trim()) p.push(`indicação: ${f.indicacao.trim()}`);
   if (f.achados?.trim()) {
@@ -319,6 +324,7 @@ export function descreverFiltros(f) {
   }
   if (f.sexo) p.push(`sexo: ${f.sexo}`);
   if (f.idadeMin != null || f.idadeMax != null) p.push(`idade: ${f.idadeMin ?? 0}–${f.idadeMax ?? "∞"}`);
+  if (f.soImagem) p.push("só com imagem-chave");
   if (f.pularNormais) p.push("pulando laudos 100% normais");
   return p.join(" · ");
 }

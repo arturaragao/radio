@@ -1,9 +1,9 @@
 // Service worker do Banco CBR: guarda o app para abrir sem internet e serve as imagens (./img/<arquivo>)
 // lendo do repositório privado com a chave do aparelho. Imagem vista uma vez fica no aparelho.
-const VERSAO = "bcbr-1.94.1";
+const VERSAO = "bcbr-1.95.0";
 const APP = ["./", "./index.html", "./shim.js", "./app.js", "./vendor/tiptap.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-mask.png", "./apple-touch-icon.png",
   "./laudos/config.js", "./laudos/laudos-app.js", "./laudos/ui/visor.js",
-  "./laudos/lib/aprendizado.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
+  "./laudos/lib/aprendizado.js", "./laudos/lib/areas.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
   "./laudos/lib/destaque.js", "./laudos/lib/drive.js", "./laudos/lib/filtros.js", "./laudos/lib/indice.js",
   "./laudos/lib/laudo2notion.js", "./laudos/lib/nomes.js", "./laudos/lib/nuvem.js", "./laudos/lib/ponte.js",
   "./laudos/lib/prefs.js", "./laudos/lib/regras.js", "./laudos/lib/secoes.js"];
@@ -20,7 +20,7 @@ function esperaLimite(r) {
   if (Number.isFinite(rst) && rst > 0) { const ms = rst * 1000 - Date.now() + 1000; if (ms > 0) return ms; }
   return 60000;
 }
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(APP)).catch(() => {})); self.skipWaiting(); });
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(APP.map((u) => new Request(u, { cache: "reload" })))).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => (k.startsWith("bcbr-v") || /^bcbr-\d/.test(k)) && k !== VERSAO).map((k) => caches.delete(k))))); self.clients.claim(); });
 async function token() { const c = await caches.open("bcbr-cfg"); const r = await c.match("./__token"); return r ? r.text() : ""; }
 async function authProxy() { try { const c = await caches.open("bcbr-cfg"); const r = await c.match("./__auth"); return r ? r.json() : null; } catch (e) { return null; } }

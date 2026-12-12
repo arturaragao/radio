@@ -24,6 +24,8 @@ Fonte da verdade do projeto: `CLAUDE.md` do repo PRIVADO de dados (questões e p
 - Notas: nunca perder texto (união de blocos por id, página vazia nunca sobrescreve remoto); toggle aberto/fechado fica só no aparelho.
 - Sem depurar por navegador/site; teste com dados fictícios (`teste/servidor.js --simulado`).
 
+- Banco de Laudos (1.95.0): tela inicial por área (Neuro; Cabeça e Pescoço › TC/RM › região) e "Todos os exames"; regras em `laudos/lib/areas.js` (cópia idêntica na extensão do repo Artur-); prova: `node --test teste/laudos-areas-browser.test.js`.
+
 ## Armadilhas ativas
 - `app.js`/`index.html` editados à mão somem no próximo build → altere `build/` ou `fonte/` e regenere.
 - A versão do Radio é controlada por `VERSAO` em `build/montar.py` (nunca editar `versao.txt` direto, pois o build sobrescreve `versao.txt`, `index.html`, `app.js` e `sw.js`).

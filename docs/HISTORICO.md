@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.98.1 — 13/12/2026
+
+- Radio 1.98.1: pastas da aba lateral do Notas iniciam fechadas, exceto Laudos
+
 ### 1.98.0 — 12/12/2026
 
 - Radio 1.98.0: Banco de Laudos ligado ao Drive de vez, pelo servidor

@@ -112,8 +112,38 @@ let ntAbertosCache=null;
 function ntAbertosLer(){if(ntAbertosCache)return ntAbertosCache;try{return ntAbertosCache=new Set(JSON.parse(localStorage.getItem(NT_ABERTOS)||'[]'))}catch(e){return ntAbertosCache=new Set()}}
 function ntAbertosGrava(s){ntAbertosCache=s;try{localStorage.setItem(NT_ABERTOS,JSON.stringify([...s]))}catch(e){}}
 if(typeof window!=='undefined')window.addEventListener('storage',e=>{if(e.key===NT_ABERTOS)ntAbertosCache=null});
-function ntAberto(id){return !!id&&ntAbertosLer().has(id)}
-function ntAbertoSalva(id,aberto){if(!id)return;const s=ntAbertosLer();aberto?s.add(id):s.delete(id);ntAbertosGrava(s)}
+function ntEhToggleImg(node){
+  if(!node||node.type.name!=='details'||node.childCount!==2)return false;
+  const cont=node.lastChild;if(!cont||!cont.childCount)return false;
+  let temImg=false;
+  for(let i=0;i<cont.childCount;i++){
+    const f=cont.child(i);
+    if(f.type.name==='details')return false;
+    if(f.type.name==='image')temImg=true;
+  }
+  return temImg;
+}
+function ntEhToggleImgJson(n){
+  if(!n||n.type!=='details'||!Array.isArray(n.content)||n.content.length!==2)return false;
+  const c=n.content[1]?.content||[];if(!c.length)return false;
+  let temImg=false;
+  for(const f of c){if(f.type==='details')return false;if(f.type==='image')temImg=true}
+  return temImg;
+}
+function ntAberto(id,padraoAberto=false){
+  if(!id)return !!padraoAberto;
+  const s=ntAbertosLer();
+  if(s.has('!'+id))return false;
+  if(s.has(id))return true;
+  return !!padraoAberto;
+}
+function ntAbertoSalva(id,aberto,padraoAberto=false){
+  if(!id)return;
+  const s=ntAbertosLer();
+  if(aberto){s.add(id);s.delete('!'+id)}
+  else{s.delete(id);if(padraoAberto)s.add('!'+id);else s.delete('!'+id)}
+  ntAbertosGrava(s);
+}
 function ntPoeAberto(dom,aberto,semLazy){if(aberto&&!semLazy)ntLazyDom(dom);dom.classList.toggle('is-open',aberto);dom.querySelector(':scope>button')?.setAttribute('aria-expanded',String(aberto))}
 // 1.53: abrir/fechar à mão mantém o toggle onde está na tela. Ao fechar, o editor guarda a altura que tinha (min-height até a próxima edição) para a página
 // não encolher e subir sozinha no fim da rolagem; o resto (altura mudando acima) é compensado pela diferença de `top`.
@@ -130,12 +160,12 @@ function ntTodosNo(c){
   const abrir=!(ds.length&&ds.every(d=>d.classList.contains('is-open')));
   if(abrir&&c.lazy?.size){ntLazyTudo(c);ds=[...c.el.querySelectorAll('[data-type="details"]')]}   // 1.79: abrir tudo = montar tudo
   ds.forEach(d=>ntPoeAberto(d,abrir));
-  const s=ntAbertosLer();ds.forEach(d=>{if(d.dataset.id)abrir?s.add(d.dataset.id):s.delete(d.dataset.id)});ntAbertosGrava(s);   // (só os desta página: os das outras guardam o seu)
+  const s=ntAbertosLer();ds.forEach(d=>{if(!d.dataset.id)return;const pImg=d.dataset.imgTgl==='1';if(abrir){s.add(d.dataset.id);s.delete('!'+d.dataset.id)}else{s.delete(d.dataset.id);if(pImg)s.add('!'+d.dataset.id);else s.delete('!'+d.dataset.id)}});ntAbertosGrava(s);   // (só os desta página: os das outras guardam o seu)
   return true;
 }
 function ntToggleCursor(c){
   const sel=c.ed.state.selection,$=sel.$from,n=sel.node;
-  const abre=(pos,no)=>{const dom=c.ed.view.nodeDOM(pos);if(dom instanceof Element){const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(no.attrs.id,a)}return true};
+  const abre=(pos,no)=>{const dom=c.ed.view.nodeDOM(pos);if(dom instanceof Element){const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(no.attrs.id,a,dom.dataset.imgTgl==='1')}return true};
   if(n?.type.name==='details')return abre(sel.from,n);
   for(let d=$.depth;d>=1;d--)if($.node(d).type.name==='details')return abre($.before(d),$.node(d));
   return false;
@@ -155,7 +185,7 @@ function ntLazyPoda(c,n,vistos){
   if(!n||!n.content)return n;
   if(n.type==='details'&&n.content.length===2){
     const id=n.attrs?.id,[sum,cont]=n.content;
-    if(id&&!vistos.has(id)&&cont?.type==='detailsContent'&&cont.content?.length&&!(cont.content.length===1&&!cont.content[0].content)&&!ntAberto(id)){
+    if(id&&!vistos.has(id)&&cont?.type==='detailsContent'&&cont.content?.length&&!(cont.content.length===1&&!cont.content[0].content)&&!ntAberto(id,ntEhToggleImgJson(n))){
       vistos.add(id);c.lazy.set(id,cont.content);
       return {...n,content:[sum,{...cont,content:[{type:'paragraph'}]}]};
     }
@@ -970,9 +1000,10 @@ function ntToggle(){
       const dom=document.createElement('div');dom.setAttribute('data-type','details');
       const tg=document.createElement('button');tg.type='button';tg.className='nt-seta';tg.contentEditable='false';tg.tabIndex=-1;tg.setAttribute('aria-label','Abrir ou fechar o toggle');tg.textContent='▶';
       const conteudo=document.createElement('div');conteudo.className='nt-tgl-c';dom.append(tg,conteudo);
-      let id=node.attrs.id;const poe=()=>{if(id)dom.dataset.id=id;ntPoeAberto(dom,ntAberto(id),true)};poe();
+      let id=node.attrs.id,padrao=ntEhToggleImg(node);
+      const poe=()=>{if(id)dom.dataset.id=id;if(padrao)dom.dataset.imgTgl='1';else delete dom.dataset.imgTgl;ntPoeAberto(dom,ntAberto(id,padrao),true)};poe();
       let toq=null,ultToq=0;
-      const alterna=()=>{const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(id,a)};
+      const alterna=()=>{const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(id,a,padrao)};
       tg.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation()});   // não rouba o foco do editor (teclado do celular não aparece)
       tg.addEventListener('touchstart',e=>{const t=e.changedTouches?.[0];if(!t)return;toq={x:t.clientX,y:t.clientY,mov:false,focado:!!document.activeElement?.closest?.('.ProseMirror')}},{passive:true});
       tg.addEventListener('touchmove',e=>{if(!toq)return;const t=e.changedTouches?.[0];if(t&&Math.hypot(t.clientX-toq.x,t.clientY-toq.y)>8)toq.mov=true},{passive:true});
@@ -984,7 +1015,7 @@ function ntToggle(){
       tg.addEventListener('click',()=>{if(Date.now()-ultToq<450)return;alterna()});
       return {dom,contentDOM:conteudo,
         ignoreMutation:m=>m.type==='selection'?false:tg.contains(m.target)||!dom.contains(m.target)||dom===m.target,
-        update(n){if(n.type!==node.type)return false;if(n.attrs.id!==id){id=n.attrs.id;poe()}return true}};
+        update(n){if(n.type!==node.type)return false;padrao=ntEhToggleImg(n);if(padrao)dom.dataset.imgTgl='1';else delete dom.dataset.imgTgl;if(n.attrs.id!==id){id=n.attrs.id;poe()}return true}};
     }},
   });
 }
@@ -2304,7 +2335,7 @@ function ntEditor(c,blocos,aoMudar){
           const info=c._tglToq;c._tglToq=null;if(!info||info.mov)return false;
           const dom=info.sm.closest('[data-type="details"]');if(!dom)return false;
           e.preventDefault();e.stopPropagation();c._tglToqAt=Date.now();
-          const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(dom.dataset.id,a);
+          const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(dom.dataset.id,a,dom.dataset.imgTgl==='1');
           if(!info.focado&&document.activeElement?.closest?.('.ProseMirror'))document.activeElement.blur();
           return true;
         },

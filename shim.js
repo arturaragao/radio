@@ -877,7 +877,28 @@
     imgDireto(nome).then((u) => { const w = el.closest(".fc-img-w"); if (w) w.hidden = false; el.hidden = false; el.src = u; }).catch(() => { if (el.classList.contains("fc-img")) (el.closest(".fc-img-w") || el).hidden = true; });
   }, true);
   // 1.79: sem listener "load" que relia toda <img> pela API; só a falha (listener "error" acima) aciona imgDireto.
-  Object.assign(window.BCBR, { imgDireto, passarChaveSW, carregarDados, kvGet });
+  // 2.5.0: Notas Laudos — JSON da pasta glossario/ do repo privado. juntar(meu, remoto) resolve conflito item a item.
+  const glCam = (n) => `/repos/${REPO}/contents/glossario/${n}.json`;
+  async function glLer(nome) {
+    let f;
+    try { f = await api(glCam(nome)); } catch (e) { if (e.status === 404) return { d: null, sha: "" }; throw e; }
+    const t = f.content ? decB64(f.content) : f.size > 0 ? await raw(f.sha) : "";
+    return { d: t ? JSON.parse(t) : null, sha: f.sha };
+  }
+  const glossario = {
+    ler: async (nome) => (await glLer(nome)).d,
+    gravar: async (nome, dado, juntar) => {
+      for (let t = 1; ; t++) {
+        const at = await glLer(nome), d = juntar && at.d ? juntar(dado, at.d) : dado, txt = JSON.stringify(d);
+        if (at.d && JSON.stringify(at.d) === txt) return d;
+        try {
+          await api(glCam(nome), { method: "PUT", body: JSON.stringify({ message: "glossario: " + nome, content: b64(txt), branch: "main", ...(at.sha ? { sha: at.sha } : {}) }) });
+          return d;
+        } catch (e) { if (t >= 4 || (e.status !== 409 && e.status !== 422)) throw e; }
+      }
+    },
+  };
+  Object.assign(window.BCBR, { imgDireto, passarChaveSW, carregarDados, kvGet, glossario });
 
   // ---------- aviso "versão nova / questões novas" (o app abre na hora com a cópia do aparelho e se atualiza por trás) ----------
   function aviso() {

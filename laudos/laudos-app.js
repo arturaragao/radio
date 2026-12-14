@@ -533,6 +533,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }
 
   async function buscar() {
+    if (signal.aborted) return;                        // saiu da página durante a sincronização
     if (recarregarDepois) { recarregarDepois = false; await carregar(); }
     gravarLocal("banco.f", F);
     for (const u of urlsAtivas.splice(0)) URL.revokeObjectURL(u);

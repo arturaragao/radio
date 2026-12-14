@@ -26,6 +26,9 @@ Fonte da verdade do projeto: `CLAUDE.md` do repo PRIVADO de dados (questões e p
 
 - Banco de Laudos (1.95.0): tela inicial por área (Neuro; Cabeça e Pescoço › TC/RM › região) e "Todos os exames"; regras em `laudos/lib/areas.js` (cópia idêntica na extensão do repo Artur-); prova: `node --test teste/laudos-areas-browser.test.js`.
 
+- Notas Laudos (2.5.0): `laudos/notas-laudos.js` (tela) + `laudos/lib/glossario.js` (motor puro, sem IA) + `laudos/lib/glossario-mapa.js` (temas e termos; o id de cada nó é PERMANENTE). Na tela é `NT.laudos` + `NT.nl`. Mudou regra do motor: subir `MOTOR` em notas-laudos.js (refaz o cache).
+- Edições e lote da IA ficam no repo privado, `glossario/` (`edicoes`, `lote`, `mapa`, `ia`.json), sem nº de acesso; pedido "classifica o glossário" = `scripts/glossario_lote.py` de lá. Prova: `node --test teste/glossario.test.js teste/notas-laudos-browser.test.js`.
+
 ## Armadilhas ativas
 - `app.js`/`index.html` editados à mão somem no próximo build → altere `build/` ou `fonte/` e regenere.
 - A versão do Radio é controlada por `VERSAO` em `build/montar.py` (nunca editar `versao.txt` direto, pois o build sobrescreve `versao.txt`, `index.html`, `app.js` e `sw.js`).

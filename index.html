@@ -1733,6 +1733,70 @@ main:has(.nt.laudos){max-width:none}
   .bl-root .bl-impressao{display:block;color:#000;font-size:11pt}
   .bl-root .bl-impressao .p{border-bottom:1px solid #ccc;padding:6pt 0;break-inside:avoid}
 }
+
+/* 2.5.0 Notas Laudos: toggles no formato das Notas */
+.nl{max-width:980px;margin:0 auto;padding:0 18px 80px}
+.nl .nl-topo{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0 14px}
+.nl .nl-abas{display:flex;gap:4px;background:var(--campo);border-radius:12px;padding:4px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.nl .nl-abas button{border:none;background:none;border-radius:9px;padding:6px 13px;font-size:.88rem;font-weight:600;color:var(--suave)}
+.nl .nl-abas button[aria-selected=true]{background:var(--cartao);color:var(--texto);box-shadow:var(--sombra)}
+.nl .nl-topo input{flex:1 1 220px;width:auto;min-width:0;border-radius:12px;padding:9px 13px}
+.nl .nl-n{font-size:.76rem;font-weight:500;color:var(--suave);font-variant-numeric:tabular-nums}
+.nl .nl-cab{display:flex;align-items:flex-start;gap:4px;border-radius:8px;padding:3px 4px;cursor:pointer;line-height:1.55}
+.nl .nl-cab:hover{background:color-mix(in srgb,var(--campo) 55%,transparent)}
+.nl .nl-seta{flex:none;width:24px;height:24px;display:grid;place-items:center;border:none!important;background:none!important;padding:0!important;color:var(--texto);border-radius:6px}
+.nl .nl-seta svg{transition:transform .15s}
+.nl .nl-seta[aria-expanded=true] svg{transform:rotate(90deg)}
+.nl .nl-tit{flex:1;min-width:0;overflow-wrap:anywhere;user-select:text}
+.nl .nl-c{padding-left:26px}
+.nl [hidden]{display:none!important}
+.nl .nl-tema>.nl-cab{font-size:1.06rem;margin-top:4px}
+.nl .nl-folha>.nl-cab{cursor:default}
+.nl .nl-conc,.nl .nl-jc{font-weight:600}
+.nl .nl-sut{color:var(--suave);font-size:.84rem}
+.nl .nl-lk,.nl .nl-ac,.nl .nl-mais{border:none!important;background:none!important;padding:1px 5px!important;font-size:.82rem!important;color:var(--acento-texto)!important;border-radius:6px;min-height:24px}
+.nl .nl-lk:hover,.nl .nl-ac:hover,.nl .nl-mais:hover{background:var(--campo)!important}
+.nl .nl-ac{color:var(--suave)!important;font-variant-numeric:tabular-nums}
+.nl .nl-mais{flex:none;color:var(--suave)!important;font-size:1rem!important}
+.nl .nl-bj[aria-pressed=true]{background:var(--campo)!important;font-weight:600}
+@media(hover:hover){.nl .nl-cab>.nl-mais,.nl .nl-cab>.nl-bj,.nl .nl-solta>.nl-mais{opacity:0}.nl .nl-cab:hover>.nl-mais,.nl .nl-cab:hover>.nl-bj,.nl .nl-solta:hover>.nl-mais,.nl .nl-mais:focus-visible,.nl .nl-bj:focus-visible,.nl .nl-cab>.nl-bj[aria-pressed=true]{opacity:1}}
+.nl .nl-solta{display:flex;align-items:flex-start}
+.nl .nl-solta>.nl-t{flex:1;min-width:0}
+.nl .nl-sel{font-size:.72rem;font-weight:600;background:var(--classe);color:var(--classe-texto);border-radius:999px;padding:1px 8px}
+.nl .nl-ex{margin:2px 0 6px}
+.nl .nl-par{padding-left:26px}
+.nl .nl-modelo{background:var(--campo);border-radius:12px;padding:10px 14px;margin:6px 0 10px}
+.nl .nl-modelo b{font-size:.78rem;color:var(--suave)}
+.nl .nl-modelo p,.nl .nl-jeito p{margin:3px 0}
+.nl .nl-jeitos h4{margin:12px 0 4px;font-size:.9rem;color:var(--suave)}
+.nl .nl-jeito{border-left:2px solid var(--borda);padding:2px 0 4px 12px;margin:0 0 10px}
+.nl .nl-imgs{display:flex;flex-wrap:wrap;gap:10px;padding:6px 0 12px}
+.nl .nl-fig{margin:0;width:190px;max-width:100%}
+.nl .nl-fig img{display:block;width:100%;height:190px;object-fit:contain;background:#000;border-radius:10px;cursor:zoom-in}
+.nl .nl-esp{height:190px;display:grid;place-items:center;text-align:center;background:var(--campo);border-radius:10px;font-size:.82rem;color:var(--suave);padding:8px}
+.nl .nl-mk{width:100%;margin-top:4px;border-color:transparent!important;font-size:.78rem!important;color:var(--suave)!important;padding:4px!important}
+.nl .nl-mk[aria-pressed=true]{background:var(--classe)!important;color:var(--classe-texto)!important;font-weight:600}
+.nl .nl-bt{background:var(--chip-on)!important;color:var(--chip-on-texto)!important;border-color:transparent!important;font-weight:600;border-radius:10px;padding:8px 14px!important}
+.nl .nl-vazio{text-align:center;color:var(--suave);padding:48px 12px;line-height:2}
+.nl .nl-lote{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.nl .nl-lote .nl-sut{flex:1 1 260px}
+.nl .nl-fi{display:flex;gap:6px;align-items:baseline;padding:8px 4px;border-bottom:1px solid var(--borda)}
+.nl .nl-fi>div{flex:1;min-width:0}
+.nl .nl-laudo{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);z-index:120;overflow:auto;background:var(--cartao);border-left:1px solid var(--borda);box-shadow:-12px 0 32px rgba(0,0,0,.18)}
+.nl .nl-laudo header,.nl .nl-laudo header b,.nl .nl-laudo header .bl-icone{color:var(--texto)}
+.nl .nl-laudo header{position:sticky;top:0;display:flex;gap:8px;align-items:center;background:var(--cartao);border-bottom:1px solid var(--borda);padding:12px 16px;margin:0}
+.nl .nl-laudo header div{flex:1;min-width:0;display:flex;flex-direction:column}
+.nl .nl-folhao{padding:14px 20px 60px;line-height:1.6;user-select:text}
+.nl .nl-folhao p{margin:0 0 8px}
+.nl .nl-menu{position:fixed;z-index:121;background:var(--cartao);border:1px solid var(--borda);border-radius:12px;padding:5px;box-shadow:0 10px 28px rgba(0,0,0,.2);display:flex;flex-direction:column}
+.nl .nl-menu button{border:none;background:none;text-align:left;padding:8px 12px}
+.nl .nl-menu button:hover,.nl .nl-ops button:hover{background:var(--campo)}
+.nl .nl-ops{max-height:46vh;overflow:auto;margin-top:8px;display:flex;flex-direction:column}
+.nl .nl-ops button{border:none;background:none;text-align:left;white-space:normal;padding:7px 8px}
+.nl .nl-dlg form{display:flex;gap:8px}
+.nl .nl-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;background:var(--texto);color:var(--cartao);border-radius:12px;padding:9px 14px;font-size:.88rem;max-width:calc(100vw - 24px)}
+.nl .nl-toast button{border:none;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:2px 4px}
+@media(max-width:600px){.nl{padding:0 10px 110px}.nl .nl-c,.nl .nl-par{padding-left:16px}.nl .nl-fig{width:calc(50% - 5px)}.nl .nl-fig img,.nl .nl-esp{height:150px}.nl .nl-no>.nl-cab{flex-wrap:wrap}.nl .nl-no>.nl-cab>.nl-tit{flex:1 1 calc(100% - 40px)}.nl .nl-cab:has(>.nl-seta[aria-expanded=false])>:is(.nl-bj,.nl-bj+.nl-mais){display:none}.nl .nl-no>.nl-cab>.nl-bj{margin-left:24px;opacity:1}.nl .nl-cab>.nl-mais,.nl .nl-solta>.nl-mais{opacity:1}.nl .nl-fi{flex-wrap:wrap}.nl .nl-fi>div{flex:1 1 100%}.nl .nl-toast{bottom:84px}}
 /* 1.89.0: seletor em cascata "Selecionar temas" (Estudar e Flashcards) */
 .cas{position:relative;display:inline-block}
 .cas-fundo{display:none}
@@ -1993,7 +2057,7 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:0 6px;font:600 .72
 .marcos{display:flex;flex-wrap:wrap;gap:8px}.marco{font:600 .82rem var(--fb);border:1px dashed var(--bd);border-radius:99px;padding:5px 12px;color:var(--mut)}.marco.on{border:1px solid color-mix(in srgb,var(--warn) 60%,var(--bd));color:var(--tx);background:color-mix(in srgb,var(--warn) 14%,var(--card))}.marco.on{}
 .pnw{border:1px dashed color-mix(in srgb,var(--pri) 45%,var(--bd));border-radius:16px;padding:8px;margin-bottom:14px}.pnw .card{margin-bottom:0}.pnbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 6px 8px}.pnbar span{display:flex;gap:6px}.pnbar button{padding:5px 12px;font-size:.82rem}.pnc{pointer-events:none;opacity:.85;max-height:150px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 </style>
-<header><div class="hb"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 13l3-4 3 5 2-3 2 2"/></svg>Radio<small class="versao">v2.4.3</small></div>
+<header><div class="hb"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 13l3-4 3 5 2-3 2 2"/></svg>Radio<small class="versao">v2.5.0</small></div>
 <div class="hr"><button type="button" id="rd_sync" onclick="rdSyncAbre()" aria-live="polite">Aguardando</button><span id="sync" class="local" onclick="rdSyncAbre()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();rdSyncAbre()}" role="button" tabindex="0"><i></i><span>Local</span></span><button type="button" id="of_btn" class="tg of-btn" onclick="ofAlterna()" title="Baixar offline · calculando…" aria-label="Baixar offline" aria-pressed="false" data-estado="off"></button><button class="tg" id="tg" onclick="ciclaTema()"></button><button type="button" class="tg cfg-ic" id="cfg_btn" onclick="cfgPainelAlterna()" title="Configurações" aria-label="Configurações" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div>
 <div class="rd-topo"><button type="button" id="rd_aviso" class="rd-erro" onclick="rdPerdasAbre()" hidden></button></div><nav id="nav"></nav><div id="rd_faixa" class="rd-faixa" role="alert" hidden></div></header>
 <main id="app"></main>
@@ -2001,5 +2065,5 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:0 6px;font:600 .72
 <script src="vendor/tiptap.js"></script>
 <div id="zoom" hidden><div id="zbar"><button onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><span id="zinfo"></span><button onclick="zStep(1)" aria-label="Próxima imagem">›</button><button onclick="zScale(1/1.4)" aria-label="Diminuir">−</button><button onclick="zScale(1.4)" aria-label="Aumentar">+</button><button onclick="zFit()">Ajustar</button><button onclick="zClose()">Fechar</button></div><div id="zst"><button type="button" class="znav zprev" onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><img id="zimg" alt="" draggable="false"><button type="button" class="znav znext" onclick="zStep(1)" aria-label="Próxima imagem">›</button><div id="zcap" hidden></div></div></div>
 
-<script>window.BCBR_VERSAO="2.4.3"</script><script src="shim.js?v=2.4.3"></script>
+<script>window.BCBR_VERSAO="2.5.0"</script><script src="shim.js?v=2.5.0"></script>
 </body></html>

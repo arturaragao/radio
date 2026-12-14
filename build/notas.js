@@ -1543,7 +1543,7 @@ function ntCalculaAlvoDrop(v,e,dragPosicoes,ehItensLista){
   const plDom=e.target?.closest?.('.nt-plink[data-pagina], p.nt-p-link > a[href]');
   if(plDom&&v.dom.contains(plDom)){
     const destId=ntBlocoDestHref(plDom);
-    if(destId&&destId!==NT_PREL&&destId!==NT_LAUDOS&&destId!==NT_ATLAS){
+    if(destId&&destId!==NT_PREL&&destId!==NT_LAUDOS&&destId!==NT_NLAUDOS&&destId!==NT_ATLAS){
       const pr=plDom.getBoundingClientRect(),relY=(e.clientY-pr.top)/Math.max(1,pr.height);
       const origC=NT_DRAG_BLOCO?.c;
       if(relY>=0.25&&relY<=0.75&&(!origC||destId!==origC.pagina)){
@@ -1852,7 +1852,7 @@ function ntMoverBlocosParaToggle(c,posicoes,detPos){
   return ntAplicarDrop(c,nodes,false,{tipo:'toggle',pos:detPos},posicoes);
 }
 async function ntInserirNosEmPagina(c,nodes,destId){
-  if(!destId||!nodes?.length||destId===NT_PREL||destId===NT_LAUDOS||destId===NT_ATLAS){toast('Não é possível mover blocos para esta página.');return false}
+  if(!destId||!nodes?.length||destId===NT_PREL||destId===NT_LAUDOS||destId===NT_NLAUDOS||destId===NT_ATLAS){toast('Não é possível mover blocos para esta página.');return false}
   let dest;
   try{dest=await SyncNotas.abrirPagina(destId)}catch(e){dest=null}
   if(!dest){toast('Não consegui abrir a página de destino.');return false}
@@ -1877,7 +1877,7 @@ async function ntInserirNosEmPagina(c,nodes,destId){
 }
 async function ntMoverBlocosParaPagina(c,posicoes,destId){
   if(!c?.ed||!destId||destId===c.pagina||!posicoes?.length)return false;
-  if(destId===NT_PREL||destId===NT_LAUDOS||destId===NT_ATLAS){toast('Não é possível mover blocos para esta página.');return false}
+  if(destId===NT_PREL||destId===NT_LAUDOS||destId===NT_NLAUDOS||destId===NT_ATLAS){toast('Não é possível mover blocos para esta página.');return false}
   const st0=c.ed.state,rs0=ntBselIntervalos(st0.doc,posicoes);
   if(!rs0.length)return false;
   if(c.lazy?.size)ntLazyExp(c,{de:rs0[0].from,ate:rs0[rs0.length-1].to});
@@ -2831,6 +2831,7 @@ function ntPaginaMove(id,ref,depois,pasta){
 // laudos-tutu-dados em tempo de execução (build/preliminares.js). Não existe em SyncNotas: sem editor, sem menu, sem exclusão, sem sincronização.
 const NT_PREL='preliminares';
 const NT_LAUDOS='banco-laudos';
+const NT_NLAUDOS='notas-laudos';   // 2.5.0: glossário das alterações; na tela é NT.laudos + NT.nl (mesmas travas do Banco de Laudos)
 const NT_ATLAS='atlas-vivo';
 const NT_ATLAS_AREAS=['Tórax','Neuro e Cabeça & Pescoço','Abdome','Mama','MSK','Geral'];
 function ntAtlasOrdemAreas(){
@@ -3004,13 +3005,18 @@ function ntAtlasAbre(area=''){
   if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
 }
 function ntAtlasClique(e,area=''){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntAtlasAbre(area);return false}
-function ntLaudosDesmonta(){NT._laudosRaiz=null;try{NT._laudosMod?.desmontarBancoLaudos?.()}catch(e){}}
+function ntLaudosDesmonta(){NT._laudosRaiz=null;try{NT._laudosMod?.desmontarBancoLaudos?.()}catch(e){}try{NT._nlMod?.desmontarNotasLaudos?.()}catch(e){}}
 async function ntLaudosMonta(){
   const raiz=document.getElementById('nt_raiz');if(!raiz||!NT.laudos||NT._laudosRaiz===raiz)return;
   NT._laudosRaiz=raiz;
   try{
+    if(NT.nl){
+      const m=NT._nlMod||(NT._nlMod=await import('./laudos/notas-laudos.js?v='+encodeURIComponent(window.BCBR_VERSAO||'1')));
+      if(NT.laudos&&NT.nl&&raiz.isConnected)await m.montarNotasLaudos(raiz,{abrirBanco:()=>ntLaudosAbre()});
+      return;
+    }
     const mod=NT._laudosMod||(NT._laudosMod=await import('./laudos/laudos-app.js?v='+encodeURIComponent(window.BCBR_VERSAO||'1')));
-    if(!NT.laudos||!raiz.isConnected)return;
+    if(!NT.laudos||NT.nl||!raiz.isConnected)return;
     await mod.montarBancoLaudos(raiz,{
       listarPaginasNotas:()=>ntPaginasMeta().map(p=>({id:p.id,titulo:p.titulo||'Sem título'})),
       criarFlashcard:({f,v,tg})=>{
@@ -3033,19 +3039,19 @@ async function ntLaudosMonta(){
       toast:t=>{if(typeof toast==='function')toast(t)},
     });
   }catch(e){
-    if(raiz.isConnected)raiz.innerHTML=`<div class="card"><p class="mut">Erro ao carregar Banco de Laudos: ${esc(e.message)}</p></div>`;
+    if(raiz.isConnected)raiz.innerHTML=`<div class="card"><p class="mut">Erro ao carregar ${NT.nl?'Notas Laudos':'Banco de Laudos'}: ${esc(e.message)}</p></div>`;
   }
 }
-function ntLaudosAbre(){
-  if(!SM.d)return;ntAntes();ntAtlasDesmonta();NT.visita=(NT.visita||0)+1;
+function ntLaudosAbre(nl=false){
+  if(!SM.d)return;ntAntes();ntLaudosDesmonta();ntAtlasDesmonta();NT.visita=(NT.visita||0)+1;
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
-  NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;NT.pagina=null;NT.paginaDados=null;NT.erro='';NT.carregando=false;NT.sujo=false;NT.latMov=false;NT.prel=false;NT.atlas=false;NT.laudos=true;
-  document.title='Banco de Laudos';
-  try{localStorage.setItem('bcbr_ultima_pagina',NT_LAUDOS)}catch(e){}
-  if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(NT_LAUDOS));
+  NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;NT.pagina=null;NT.paginaDados=null;NT.erro='';NT.carregando=false;NT.sujo=false;NT.latMov=false;NT.prel=false;NT.atlas=false;NT.laudos=true;NT.nl=nl===true;
+  document.title=NT.nl?'Notas Laudos':'Banco de Laudos';
+  try{localStorage.setItem('bcbr_ultima_pagina',NT.nl?NT_NLAUDOS:NT_LAUDOS)}catch(e){}
+  if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(NT.nl?NT_NLAUDOS:NT_LAUDOS));
   if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
 }
-function ntLaudosClique(e){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntLaudosAbre();return false}
+function ntLaudosClique(e,nl=false){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntLaudosAbre(nl);return false}
 function ntPrelAbre(){
   if(!SM.d)return;ntAntes();ntLaudosDesmonta();ntAtlasDesmonta();NT.visita=(NT.visita||0)+1;
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
@@ -3061,7 +3067,7 @@ let ntPeekVoltou=false;
 function ntPeekMsg(c,t){if(c.msgEl)c.msgEl.textContent=t}
 async function ntPeekAbre(id,pilha=[]){
   if(!SM.d||!id)return;
-  if(id===NT_PREL||id===NT_LAUDOS||id===NT_ATLAS){ntPeekFecha();ntPainelAbre(id);return}
+  if(id===NT_PREL||id===NT_LAUDOS||id===NT_NLAUDOS||id===NT_ATLAS){ntPeekFecha();ntPainelAbre(id);return}
   if(id===NT.pagina){toast('Esta página já está aberta atrás do painel.');return}
   if(!window.TT)return;
   const tinha=!!NP,hist=tinha?NP.hist:false;ntPeekDesmonta(true);
@@ -3167,6 +3173,7 @@ document.addEventListener('keydown',e=>{
 async function ntPainelAbre(id,bloco,op={}){
   if(id===NT_PREL){ntPrelAbre();return}
   if(id===NT_LAUDOS){ntLaudosAbre();return}
+  if(id===NT_NLAUDOS){ntLaudosAbre(true);return}
   if(id===NT_ATLAS){ntAtlasAbre();return}
   if(!SM.d)return;ntLaudosDesmonta();ntAtlasDesmonta();NT.laudos=false;NT.prel=false;NT.atlas=false;ntAntes();const visita=(NT.visita||0)+1;NT.visita=visita;
   // 1.79: guarda o lugar da página que está saindo (pilha de Voltar) e o doc dela em memória
@@ -3377,7 +3384,8 @@ function ntLateralHtml(){
   const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const pastaLaudos=ntPastas().find(p=>norm(p.titulo)==='laudos');
   const prel=`<div class="nt-pg-it nt-pg-prel${NT.prel?' on':''}" data-pg="${NT_PREL}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_PREL))}" draggable="false" title="Somente leitura (repositório privado de laudos)" onclick="return ntPrelClique(event)">Preliminares</a></div>`;
-  const laudosPg=`<div class="nt-pg-it nt-pg-prel${NT.laudos?' on':''}" data-pg="${NT_LAUDOS}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_LAUDOS))}" draggable="false" title="Banco de laudos (Google Drive)" onclick="return ntLaudosClique(event)">Banco de Laudos</a></div>`;
+  const laudosPg=`<div class="nt-pg-it nt-pg-prel${NT.laudos&&!NT.nl?' on':''}" data-pg="${NT_LAUDOS}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_LAUDOS))}" draggable="false" title="Banco de laudos (Google Drive)" onclick="return ntLaudosClique(event)">Banco de Laudos</a></div>`;
+  const nlPg=`<div class="nt-pg-it nt-pg-prel${NT.laudos&&NT.nl?' on':''}" data-pg="${NT_NLAUDOS}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_NLAUDOS))}" draggable="false" title="Alterações dos laudos por tema" onclick="return ntLaudosClique(event,true)">Notas Laudos</a></div>`;
   const areasOrd=ntAtlasOrdemAreas();
   const pastaAtlasHtml=`<section class="nt-pt nt-pt-atlas" data-pasta="atlas-vivo-pasta"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${abertas.has('atlas-vivo-pasta')}" onclick="ntPastaAlterna('atlas-vivo-pasta')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Atlas</span><span class="nt-pt-n">${areasOrd.length+1} páginas</span></button></div><div class="nt-pg-lista" data-sec="atlas" data-pasta="atlas-vivo-pasta"${!abertas.has('atlas-vivo-pasta')?' hidden':''}><div class="nt-pg-it nt-pg-prel${NT.atlas&&!NT.atlasArea?' on':''}" data-pg="${NT_ATLAS}" data-atlas-area="" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" title="Atlas Completo (Organizar aulas e áreas)" onclick="return ntAtlasClique(event,'')">Atlas Completo</a></div>${areasOrd.map(ar=>`<div class="nt-pg-it nt-pg-prel${NT.atlas&&NT.atlasArea===ar?' on':''}" data-pg="${NT_ATLAS}:${esc(ar)}" data-atlas-area="${esc(ar)}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" onclick="return ntAtlasClique(event,'${esc(ar)}')">${esc(ntAtlasNomeArea(ar))}</a></div>`).join('')}</div></section>`;
   const ordEsp=ntOrdemEspLer();
@@ -3385,7 +3393,7 @@ function ntLateralHtml(){
     const arr=xs.map(x=>({id:x.id,html:item(x)}));
     if(comPrel){
       const i=xs.findIndex(x=>norm(x.titulo)==='notas usg');
-      arr.splice(i<0?arr.length:i+1,0,{id:NT_PREL,html:prel},{id:NT_LAUDOS,html:laudosPg});
+      arr.splice(i<0?arr.length:i+1,0,{id:NT_PREL,html:prel},{id:NT_LAUDOS,html:laudosPg},{id:NT_NLAUDOS,html:nlPg});
     }
     if(comPrel){
       const ord=ordEsp[pastaId||''];
@@ -3408,7 +3416,7 @@ function ntLateralPinta(){
 }
 // Arrastar (mouse: segurando o item e movendo; toque: pela alça ⋮⋮). O alvo é decidido pelo meio das linhas da mesma seção.
 let NTD=null,ntEngole=false;
-const ntEhEspId=id=>id===NT_PREL||id===NT_LAUDOS||id===NT_ATLAS||String(id||'').startsWith(NT_ATLAS+':');
+const ntEhEspId=id=>id===NT_PREL||id===NT_LAUDOS||id===NT_NLAUDOS||id===NT_ATLAS||String(id||'').startsWith(NT_ATLAS+':');
 function ntArrastoMarca(){
   const d=NTD;if(!d)return null;
   document.querySelectorAll('#nt_lat .alvo-antes,#nt_lat .alvo-depois,#nt_lat .alvo-pasta').forEach(x=>x.classList.remove('alvo-antes','alvo-depois','alvo-pasta'));

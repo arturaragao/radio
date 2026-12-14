@@ -187,4 +187,20 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   await espera(100);
   const ordDepoisDrag = await ev("[...document.querySelectorAll('.atl-tgl-area')].map(e => e.dataset.ordId)");
   assert.equal(ordDepoisDrag[0], ordAntesDrag[1], 'arrastar área reordenou no Atlas');
+
+  // 8. Ciclo bidirecional completo: Atlas -> Aula original -> editar na Aula -> voltar ao Atlas -> conferir
+  await ev("ntPainelAbre('aula_seios')");
+  await ate("NT.pagina === 'aula_seios' && !!NT.ed && !NT.carregando");
+  const temDoAtlasNaAula = await ev("JSON.stringify(NT.ed.getJSON()).includes('Auto-salvo v2.2')");
+  assert.equal(temDoAtlasNaAula, true, 'alteração feita no Atlas apareceu ao abrir a aula original');
+  await ev("NT.ed.chain().focus('end').insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Vindo da aula 2.4.1' }] }).run()");
+  await ev("ntSalvaDoc()");
+  await ev("ntAtlasAbre('Neuro e Cabeça & Pescoço')");
+  await ate("NT.atlas === true && !!document.querySelector('.atl-tgl-topico')");
+  await ev("ntSincroniza()");
+  await ev("document.querySelector('.atl-tgl-pilar').open = true");
+  await ev("(() => { const t = document.querySelector('.atl-tgl-topico'); t.open = true; t.dispatchEvent(new Event('toggle')); })()");
+  await ate("NT._atlasEds && NT._atlasEds.size >= 1 && !!document.querySelector('.atl-ed-host .ProseMirror')");
+  const temDaAulaNoAtlas = await ev("JSON.stringify([...NT._atlasEds.values()][0].ed.getJSON()).includes('Vindo da aula 2.4.1')");
+  assert.equal(temDaAulaNoAtlas, true, 'alteração feita na aula apareceu no Atlas (bidirecional)');
 });

@@ -754,14 +754,26 @@ export function definirAreaFoco(area) {
   pinta();
 }
 
+function temFocoAtivoAtlas() {
+  return !!document.activeElement?.closest('.atl-ed-host,[contenteditable="true"],.nt-busca-in,.nt-link-in,.atl-org-painel');
+}
+
+function assinaturaAulas(aulas) {
+  return (aulas || []).map(a =>
+    `${a.id}:${a.titulo}:${a.atualizado}:${a.ativo}:${a.area}:${a.nToggles}:${a.nImgs}:${(a.blocos || []).map(b => `${b.id}:${b.atualizado || ''}`).join(',')}`
+  ).join('|');
+}
+
 export async function atualizarAtlasVivo() {
   if (!_ctx || !_ctx.raiz?.isConnected) return;
-  if (document.activeElement?.closest('.atl-ed-host,[contenteditable="true"]')) return;
+  if (temFocoAtivoAtlas()) return;
   const gen = ++_gen;
   const ctxAtual = _ctx;
   const candidatas = listaCandidatasAulas(ctxAtual.deps, ctxAtual.cfg);
   const aulas = await carregaAulasComConteudo(ctxAtual.deps, candidatas, ctxAtual.cfg);
   if (gen !== _gen || _ctx !== ctxAtual || !ctxAtual.raiz?.isConnected) return;
+  if (temFocoAtivoAtlas()) return;
+  if (assinaturaAulas(aulas) === assinaturaAulas(ctxAtual.aulas)) return;
   ctxAtual.aulas = aulas;
   pinta();
 }

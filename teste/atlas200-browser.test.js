@@ -38,7 +38,7 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
         {
           type: 'details',
           content: [
-            { type: 'detailsSummary', content: [{ type: 'text', text: 'Vias de ' }, { type: 'text', text: 'Drenagem', marks: [{ type: 'bold' }] }, { type: 'text', text: ' Sinonasais (+)' }] },
+            { type: 'detailsSummary', content: [{ type: 'text', text: 'Vias de ' }, { type: 'text', text: 'Drenagem', marks: [{ type: 'bold' }, { type: 'textStyle', attrs: { backgroundColor: 'var(--ntb-amarelo)' } }] }, { type: 'text', text: ' Sinonasais (+)' }] },
             { type: 'detailsContent', content: [${JSON.stringify(tg('Complexo ostiomeatal pérvio', img))}] }
           ]
         }
@@ -67,11 +67,18 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
     const sp = sum?.querySelector('.atl-sum-txt');
     const alca = sum?.querySelector('.atl-alca');
     const seta = sum?.querySelector('.atl-seta');
+    const headEl = document.querySelector('.atl-head');
+    const headCs = headEl ? getComputedStyle(headEl) : null;
+    const sumMark = sp?.querySelector('span');
+    const sumMarkBg = sumMark ? getComputedStyle(sumMark).backgroundColor : '';
     return {
       semEditar: !document.querySelector('[data-atl-editar-inline]') && !document.querySelector('[data-atl-concluir]'),
       semBuscaEContadores: !document.querySelector('#atl_busca') && !document.querySelector('.atl-meta-lin') && !document.querySelector('.atl-count'),
       alcaAntesSeta: !!(alca && seta && (alca.compareDocumentPosition(seta) & Node.DOCUMENT_POSITION_FOLLOWING)),
       sumTemSpan: !!sp && !!sp.querySelector('b'),
+      sumMarkBg,
+      headMarginTop: headCs?.marginTop,
+      headPaddingLeft: headCs?.paddingLeft,
       h1: document.querySelector('.atl-h1')?.textContent.trim()
     };
   })()`);
@@ -79,6 +86,10 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   assert.equal(uiIni.semBuscaEContadores, true, 'sem #atl_busca, .atl-meta-lin e .atl-count');
   assert.equal(uiIni.alcaAntesSeta, true, 'alça .atl-alca posicionada à esquerda da seta .atl-seta');
   assert.equal(uiIni.sumTemSpan, true, 'summary envolve conteúdo inline em .atl-sum-txt');
+  assert.notEqual(uiIni.sumMarkBg, '', 'marca-texto no título do tópico renderiza no Atlas');
+  assert.notEqual(uiIni.sumMarkBg, 'rgba(0, 0, 0, 0)', 'marca-texto no título não é transparente');
+  assert.equal(uiIni.headMarginTop, '88px', 'título do Atlas alinhado verticalmente com .nt-titulo-wrap');
+  assert.equal(uiIni.headPaddingLeft, '30px', 'título do Atlas alinhado à esquerda com .nt-titulo-wrap');
   assert.equal(uiIni.h1, 'Atlas');
 
   // Testa Ctrl+F integrado no Atlas
@@ -116,15 +127,16 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   await ev("document.querySelector('.atl-tgl-pilar').open = true");
   await ev("(() => { const t = document.querySelector('.atl-tgl-topico'); t.open = true; t.dispatchEvent(new Event('toggle')); })()");
   await ate("NT._atlasEds && NT._atlasEds.size >= 1 && !!document.querySelector('.atl-ed-host .ProseMirror')");
-  await ev("(() => { const ed = [...NT._atlasEds.values()][0].ed; ed.chain().focus().insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Auto-salvo v2.2' }] }).run(); })()");
+  await ev("(() => { const ed = [...NT._atlasEds.values()][0].ed; ed.chain().focus().insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Auto-salvo v2.2', marks: [{ type: 'textStyle', attrs: { backgroundColor: 'var(--ntb-amarelo)' } }] }] }).run(); })()");
   await ate("!!document.querySelector('#nt_barra .nt-barra')");
   await espera(1100);
 
   const naAulaOrig = await ev(`(async () => {
     const pg = await SyncNotas.abrirPaginaCache('aula_seios');
-    return JSON.stringify(pg.doc.blocos).includes('Auto-salvo v2.2');
+    const s = JSON.stringify(pg.doc.blocos);
+    return s.includes('Auto-salvo v2.2') && s.includes('--ntb-amarelo');
   })()`);
-  assert.equal(naAulaOrig, true, 'edição inline auto-salva direto na aula original');
+  assert.equal(naAulaOrig, true, 'edição inline com marca-texto auto-salva direto na aula original');
 
   // 5. Clique simples vs Clique-e-segurar (>=350ms) no título do tópico
   const topSum = ".atl-tgl-topico > summary";
@@ -193,7 +205,7 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   await ate("NT.pagina === 'aula_seios' && !!NT.ed && !NT.carregando");
   const temDoAtlasNaAula = await ev("JSON.stringify(NT.ed.getJSON()).includes('Auto-salvo v2.2')");
   assert.equal(temDoAtlasNaAula, true, 'alteração feita no Atlas apareceu ao abrir a aula original');
-  await ev("NT.ed.chain().focus('end').insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Vindo da aula 2.4.1' }] }).run()");
+  await ev("NT.ed.chain().focus('end').insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Vindo da aula 2.4.2', marks: [{ type: 'textStyle', attrs: { backgroundColor: 'var(--ntb-verde)' } }] }] }).run()");
   await ev("ntSalvaDoc()");
   await ev("ntAtlasAbre('Neuro e Cabeça & Pescoço')");
   await ate("NT.atlas === true && !!document.querySelector('.atl-tgl-topico')");
@@ -201,6 +213,6 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   await ev("document.querySelector('.atl-tgl-pilar').open = true");
   await ev("(() => { const t = document.querySelector('.atl-tgl-topico'); t.open = true; t.dispatchEvent(new Event('toggle')); })()");
   await ate("NT._atlasEds && NT._atlasEds.size >= 1 && !!document.querySelector('.atl-ed-host .ProseMirror')");
-  const temDaAulaNoAtlas = await ev("JSON.stringify([...NT._atlasEds.values()][0].ed.getJSON()).includes('Vindo da aula 2.4.1')");
-  assert.equal(temDaAulaNoAtlas, true, 'alteração feita na aula apareceu no Atlas (bidirecional)');
+  const temDaAulaNoAtlas = await ev("(() => { const s = JSON.stringify([...NT._atlasEds.values()][0].ed.getJSON()); return s.includes('Vindo da aula 2.4.2') && s.includes('--ntb-verde'); })()");
+  assert.equal(temDaAulaNoAtlas, true, 'alteração com marca-texto feita na aula apareceu no Atlas (bidirecional)');
 });

@@ -105,6 +105,7 @@ function renderInline(nodes) {
       else if (m.type === 'italic') h = `<i>${h}</i>`;
       else if (m.type === 'underline') h = `<u>${h}</u>`;
       else if (m.type === 'strike') h = `<s>${h}</s>`;
+      else if (m.type === 'highlight') h = `<span style="background:${esc(m.attrs?.color || 'var(--ntb-amarelo)')};border-radius:3px;padding:0 2px">${h}</span>`;
       else if (m.type === 'textStyle') {
         const st = [];
         if (m.attrs?.backgroundColor) st.push(`background:${esc(m.attrs.backgroundColor)};border-radius:3px;padding:0 2px`);

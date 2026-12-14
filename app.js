@@ -1,4 +1,4 @@
-// Banco CBR app 2.4.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.4.2 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -5702,7 +5702,10 @@ async function ntAtlasMonta(){
         const idx=(pg.doc?.blocos||[]).findIndex(b=>b.id===blocoId);if(idx<0)return false;
         const agora=ntAgora(),blocos=[...(pg.doc?.blocos||[])],b0=blocos[idx],det=b0.conteudo;
         if(!det||det.type!=='details'||!Array.isArray(det.content))return false;
-        blocos[idx]={...b0,atualizado:agora,conteudo:{...det,content:[{type:'detailsSummary',content:[{type:'text',text:txt}]},det.content[1]]}};
+        const sumOrig=Array.isArray(det.content[0]?.content)?det.content[0].content.filter(n=>n&&n.type==='text'):[];
+        const marksOrig=sumOrig.length&&Array.isArray(sumOrig[0].marks)&&sumOrig[0].marks.length&&sumOrig.every(n=>ntIgual(n.marks||[],sumOrig[0].marks))?sumOrig[0].marks:null;
+        const noTxt={type:'text',text:txt,...(marksOrig?{marks:marksOrig}:{})};
+        blocos[idx]={...b0,atualizado:agora,conteudo:{...det,content:[{type:'detailsSummary',content:[noTxt]},det.content[1]]}};
         const pgAtual={...pg,doc:{v:1,blocos},atualizado:agora};
         NT._atlasPgCache?.set(aulaId,pgAtual);
         SyncNotas.salvarPagina(pgAtual);

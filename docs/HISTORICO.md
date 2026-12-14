@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.4.2 — 14/12/2026
+
+- v2.4.2: alinha título do Atlas às Notas e corrige marca-texto no Atlas
+
 ### 2.4.1 — 14/12/2026
 
 - fix(atlas): Radio 2.4.1 - garante carga do indice no boot e sync bidirecional sem re-render

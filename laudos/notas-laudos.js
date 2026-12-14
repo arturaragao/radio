@@ -10,7 +10,7 @@ import { MAPA } from "./lib/glossario-mapa.js";
 import { lerMapa, caminho, entradasDoLaudo, laudoEntra, agrupar, jeitos, filaDe, laudoParaIA, unidades, semelhanca, plano, hash, juntarEdicoes } from "./lib/glossario.js";
 import { initVisor, abrirVisor, visorAberto } from "./ui/visor.js";
 
-const MOTOR = "2";                         // subir quando as regras de lib/glossario.js mudarem o resultado
+const MOTOR = "3";                         // subir quando as regras de lib/glossario.js mudarem o resultado
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lerLocal = (k, p) => { try { return JSON.parse(localStorage.getItem(k)) ?? p; } catch { return p; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -160,7 +160,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
 
   function htmlFila() {
     const p = palavrasQ(), l = fila.filter((x) => p.every((w) => plano(x.t).includes(w)));
-    return `<div class="nl-lote"><button type="button" class="nl-bt" data-a="lote">Enviar laudos para a IA</button><span class="nl-sut" id="nl_lote">${lidosIA ? `A IA já leu ${plural(lidosIA, "laudo", "laudos")} de ${regs.size}. ` : "A IA ainda não leu nenhum laudo. "}Vão só achados e conclusão, sem acesso, nome, data nem médico.</span></div>
+    return `<div class="nl-lote"><button type="button" class="nl-bt" data-a="lote">Enviar laudos para a IA</button><span class="nl-sut" id="nl_lote">${lidosIA ? `A IA já leu ${plural(lidosIA, "laudo", "laudos")} (os sem alteração não precisam). ` : "A IA ainda não leu nenhum laudo. "}Vão só achados e conclusão, sem acesso, nome, data nem médico.</span></div>
     <p class="nl-sut">Conclusões que ainda estão sem lugar:</p>
     ${l.slice(0, 200).map((x) => `<div class="nl-fi"><div>${esc(x.t)}${x.n > 1 ? ` <span class="nl-n">${x.n}</span>` : ""}</div><button type="button" class="nl-lk" data-a="mover" data-sig="${x.sig}">Mover para…</button><button type="button" class="nl-lk" data-a="ignorar" data-sig="${x.sig}">Não é alteração</button></div>`).join("") || '<p class="nl-vazio">Nada para classificar.</p>'}
     ${l.length > 200 ? `<p class="nl-sut">Mostrando 200 de ${l.length}.</p>` : ""}${foraN ? `<p class="nl-sut">${plural(foraN, "frase da conclusão ficou", "frases da conclusão ficaram")} de fora por não citar nenhuma alteração.</p>` : ""}`;

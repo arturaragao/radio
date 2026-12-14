@@ -64,6 +64,13 @@ test('incidentais e residuais têm grupo próprio; tonsila calcificada é do pes
   for(const [t,p] of [['Tonsilas palatinas proeminentes e simétricas, apresentando calcificações residuais bilaterais','cp-inc'],['Calcificações fisiológicas nos gânglios basais','cr-inc'],['Ossificação da foice cerebral, incidental: calcificação da foice','cr-inc'],
     ['Granuloma calcificado residual frontal','cr-inc'],['Megacisterna magna','cr-inc'],['Neurocisticercose calcificada','cr-inf'],['Meningioma calcificado da foice','cr-tum']])assert.deepEqual(pai(t),[p],t);
 });
+test('frase de rotina das máscaras não é alteração; conchas, Keros e sinusopatia ativa têm lugar',async()=>{
+  const g=await G,nos=g.lerMapa(),r=laudo('6',['Espessamento mucoso dos seios maxilares com secreção de aspecto bolhoso.','Unidades ostiomeatais anteriores obliteradas por material hipodenso.','Septo nasal, meatos e coanas sem particularidades.','Fossas olfatórias simétricas, tipo II de Keros.',
+    'Recessos esfenoetmoidais permeáveis, sem evidência de alterações.','Canais dos nervos ópticos classificados como tipo I de Delano.','Pneumatização da concha nasal média direita.'],['Sinusopatia maxilar com secreção de aspecto bolhoso.','Pneumatização da concha média direita.']);
+  const e=g.entradasDoLaudo(nos,r);
+  assert.deepEqual(e.map(x=>[x.nos,x.achados.split('\n').length]),[[['sinus-aguda'],2],[['conchas'],1]]);
+  assert.deepEqual(g.laudoParaIA(r).a.map(x=>x[0]),[0,1,6]);
+});
 test('leitura da IA por laudo: agrupa como ela disse, a correção dele vence e texto mudado volta para a fila',async()=>{
   const g=await G,nos=g.lerMapa(),{h}=g.unidades(PONTE),laudos={[h]:[[['cavernoma'],[0],[0,1,2,5,6],3],[['olivar'],[1],[3,8],2]]};
   const e=g.entradasDoLaudo(nos,PONTE,{laudos});

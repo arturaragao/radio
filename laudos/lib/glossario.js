@@ -49,7 +49,10 @@ const NORMAL = /(?:morfologia|dimensoes|calibre|contornos|aspecto|densidade|sina
 
 // ---------- classificar ----------
 const EXPLICA = { cavernoma: ["microhem", "hip", "neo-ind", "adv"], diasquise: ["schwannoma"], olivar: ["schwannoma", "waller"], mening: ["calc-base", "calc-resid", "neo-ind"],
-  "nod-tir": ["calc-resid"], bocio: ["calc-resid"], "calc-tons": ["calc-resid", "adenoide"], "calc-base": ["calc-resid"], neurocist: ["calc-resid"], "aterom-car": ["calc-resid"], "estenose-ic": ["calc-resid"] };
+  "nod-tir": ["calc-resid"], bocio: ["calc-resid"], "calc-tons": ["calc-resid", "adenoide"], "calc-base": ["calc-resid"], neurocist: ["calc-resid"], "aterom-car": ["calc-resid"],
+  "estenose-ic": ["calc-resid", "aterom-car"], conchas: ["septo"], "var-sei": ["nervo-opt", "silencioso"], "sinus-aguda": ["sinus", "ostiomeatal"], "sinus-cronica": ["sinus-aguda", "sinus", "ostiomeatal"],
+  atrofia: ["hidro", "assim-ventr"], hpn: ["hidro", "edema-cer", "atrofia"], torus: ["lingua"], em: ["microangio"], macroadenoma: ["neo-ind", "microadenoma", "sela-out"], "cisto-pineal": ["ventric-tum", "coroide"],
+  "prega-vocal": ["laringe", "hipofar"], "avc-antigo": ["avc-agudo", "atrofia"], hipocampo: ["atrofia"], "ln-meta": ["ln-aum", "ln-reac"] };
 // forca: 1 = só "lesão expansiva indeterminada" (vai para a IA conferir), 2 = regra, 3 = decisão dele ou da IA
 // uma frase -> [{id, forca}] (pode ter mais de uma alteração); o termo mais longo ganha quando dois pegam o mesmo trecho
 export function classificarFrase(nos, texto) {
@@ -122,7 +125,9 @@ export function unidades(r) {
   return { a, c, h: hash(JSON.stringify([a.map((x) => x.t), c.map((x) => x.t)])) };
 }
 const util = (t) => { const p = plano(t); return !INUTIL.test(p) && !!semNegacao(p).replace(/[ ,]/g, ""); };
-const normal = (t) => { const p = plano(t); return (NORMAL.test(p) || /(?:^| )integr[oa]s?(?: |$)/.test(p)) && !DESCREVE.test(semNegacao(p)); };
+// frase de normalidade que as máscaras repetem em todo laudo
+const ROTINA = /sem (?:evidencias? de |sinais de |outras )?(?:particularidade|altera|anormalidade)|nao (?:demonstra|apresenta|mostra|ha|se observa)\w* (?:[a-z]+ )?(?:anormalidade|altera)|viabilidade do parenquima|estruturas da linha media|(?:^| )tipo i de de ?lano|olfator\w* simetric\w* , tipo ii? de|(?:scheltens|koedam|erica)[ ,]+[01]$|na suspeita de |envoltorios meninge/;
+const normal = (t) => { const p = plano(t); if (ROTINA.test(p) && !/(?:les[ao]|nodul|espessament|hipers|hipodens|porem|exceto|apesar)/.test(p)) return true; return (NORMAL.test(p) || /(?:^| )integr[oa]s?(?: |$)/.test(p)) && !DESCREVE.test(semNegacao(p)); };
 const ponto = (t) => (/[.!?:]$/.test(t) ? t : t + ".");
 const maiuscula = (t) => t[0].toUpperCase() + t.slice(1);
 // frases [{t, p}] -> texto; parágrafos diferentes em linhas diferentes
@@ -194,6 +199,7 @@ export function entradasDoLaudo(nos, r, { decisoes = {}, parecidas = [], laudos 
     const q = new Set(u.pal), comum = soma(it.d.pal.filter((w) => q.has(w)));
     let n = comum / Math.sqrt((soma(it.d.pal) || 1) * (soma(u.pal) || 1));
     if (u.d?.ids.some((x) => it.d.ids.includes(x))) n += 0.6;
+    else if (u.d?.ids.some((x) => it.d.ids.some((y) => EXPLICA[y]?.includes(x) || EXPLICA[x]?.includes(y)))) n += 0.3;
     return it.lado * u.lado === -1 ? n * 0.4 : n;
   };
   // lesão principal = item que nomeia lesão (tumor, vaso, hemorragia...); só um item: é ele
@@ -234,7 +240,8 @@ export function entradasDoLaudo(nos, r, { decisoes = {}, parecidas = [], laudos 
     por(it.d, it.fs, it.us);
   }
   // alteração descrita nos achados e que não chegou à conclusão: só quando uma regra específica reconhece
-  const ja = new Set(out.flatMap((e) => e.nos));
+  const ja = new Set(out.flatMap((e) => e.nos.flatMap((x) => [x, ...(EXPLICA[x] || [])])));
+  if (ja.has("sinus") || ja.has("sinus-aguda")) ja.add("ostiomeatal").add("sinus");
   for (const u of us) {
     if (u.it >= 0 || !u.alt || u.retoma || u.d.fora || u.d.forca < 2 || u.d.ids.every((x) => ja.has(x))) continue;
     u.d.ids.forEach((x) => ja.add(x));

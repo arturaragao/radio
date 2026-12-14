@@ -10,7 +10,7 @@ cr | Crânio
     avc-agudo | AVC isquêmico agudo e recente | (?:isquemi\w*|insult\w*|infart\w*|avc\w*|lesao isquemica|evento isquemico)[^,]{0,60}(?:agud|recent|hiperagud)|(?:agud|recent)\w*[^,]{0,30}(?:isquemi|infart|insulto)|\bavci\b|edema citotoxico|isquemia aguda
     avc-subagudo | AVC subagudo, necrose laminar e transformação hemorrágica | (?:isquemi\w*|insult\w*|infart\w*|avc\w*)[^,]{0,50}subagud|subagud\w*[^,]{0,30}(?:isquemi|infart|insulto)|necrose (?:cortical )?laminar|transformacao hemorragica
     avc-sinais | Sinais precoces na TC (artéria hiperdensa, perda da diferenciação) | sinal da corda|arteria (?:cerebral )?(?:media |basilar )?hiperdens|hiperdens\w*[^,]{0,30}arteria (?:cerebral|basilar)|perda da diferenciacao|apagamento (?:do|da|dos)[^,]{0,25}(?:insul|nucleo|lentiform)|hiperdens\w*[^,]{0,50}(?:segmento m\d|m1|m2)
-    avc-antigo | AVC antigo, encefalomalácia e gliose | encefalomalac|(?:sequela\w*|antig\w*|cronic\w*|previ[oa]s?|pregress\w*)[^,]{0,45}(?:insulto|infarto|avc|isquemic[oa] (?:em|no|na|territorio))|(?:insulto|infarto|avc|evento vascular|isquemia)\w*[^,]{0,50}(?:antig|sequelar|previ|pregress)|area\w* (?:de )?gliose|sequela de insulto vascular|alterac\w+ sequelar|sequelar
+    avc-antigo | AVC antigo, encefalomalácia e gliose | encefalomalac|(?:sequela\w*|antig\w*|cronic\w*|previ[oa]s?|pregress\w*)[^,]{0,45}(?:insulto|infarto|avc|isquemic[oa] (?:em|no|na|territorio))|(?:insulto|infarto|avc|evento vascular|isquemia)\w*[^,]{0,50}(?:antig|sequelar|previ|pregress)|area\w* (?:de )?gliose|sequela de insulto vascular|alterac\w+ sequelar|sequelar|les\w+ isquemic\w* antig
     lacunar | Infartos lacunares | lacun
     microangio | Microangiopatia e focos da substância branca | microangiopat|leucoaraios|pequenos vasos|fazekas|(?:hipodens|hipoaten|hipersinal|hiperintens)\w*[^,]{0,60}substancia branca|substancia branca[^,]{0,60}(?:hipodens|hipoaten|hipersinal|hiperintens)|isquemia cronica|doenca isquemica (?:microvascular|cronica)|gliose[^,]{0,30}substancia branca
     hipoxia | Lesão hipóxico-isquêmica global | hipoxic|encefalopatia anoxica|anoxia|hipoxia
@@ -62,10 +62,10 @@ cr | Crânio
     neo-ind | Lesão expansiva indeterminada | ~(?:lesao|formacao|processo|massa)[^,]{0,25}(?:expansiv|neoplas|tumora|infiltrativ)|neoplasi|tumor
   cr-sel | Sela
     microadenoma | Microadenoma | microadenom|lesao[^,]{0,20}(?:adeno ?hipofis|hipofis)
-    macroadenoma | Macroadenoma | macroadenom|adenoma[^,]{0,10}(?:hipofis|pituitar)|apoplexia|hemorragia[^,]{0,20}hipofis|\bpitnet|(?:aumento|lesao|formac)\w*[^,]{0,60}(?:glandula hipofis|supra ?selar|selar)
+    macroadenoma | Macroadenoma | macroadenom|adenoma[^,]{0,10}(?:hipofis|pituitar)|apoplexia|hemorragia[^,]{0,20}hipofis|\bpitnet|(?:aumento|lesao|formac)\w*[^,]{0,60}(?:glandula hipofis|supra ?selar|selar)|(?:lesao|formac\w+|massa) expansiv[^.]{0,180}(?:hipofis|selar|sela turc)
     sela-vazia | Sela vazia | sela[^,]{0,15}(?:parcialmente )?vazia|aracnoidocele|herniac\w+[^,]{0,30}(?:sela|selar)
     rathke | Cisto da bolsa de Rathke e craniofaringioma | rathke|craniofaringiom
-    sela-out | Haste hipofisária e outras alterações selares | haste (?:hipofis|pituit)|hipofisite|hipofise[^,]{0,40}(?:aument|reduz|heterogen)|alargamento[^,]{0,15}sela
+    sela-out | Haste hipofisária e outras alterações selares | haste (?:hipofis|pituit)|hipofisite|hipofise[^,]{0,40}(?:aument|reduz|heterogen)|alargamento[^,]{0,15}sela|(?:bordo|borda|margem|contorno) superior[^,]{0,40}(?:pituit|hipofis)
   cr-inf | Infecção e inflamação
     toxo | Neurotoxoplasmose | toxoplasm|neurotoxo
     abscesso-cer | Abscesso cerebral e empiema | (?:abscess\w*)[^,]{0,40}(?:cerebr|encefal|cerebel|front|tempor|pariet)|empiema|cerebrite
@@ -74,20 +74,21 @@ cr | Crânio
     meningite | Meningite, realce meníngeo e ventriculite | meningit|(?:realce|espessamento)[^,]{0,30}(?:mening(?!iom)|paquimen|leptomen|dura mater|dural difus)|paquimeningit|ventriculit
     neurotb | Tuberculose e fungos | tubercul(?!o\b)|criptococ|fungic\w*[^,]{0,20}(?:cerebr|encef)
   cr-des | Desmielinizantes e substância branca
-    em | Esclerose múltipla e desmielinização | esclerose multipla|desmieliniz|dawson|neuromielite|\badem\b|neurite optica
+    em | Esclerose múltipla e desmielinização | esclerose multipla|desmieliniz|dawson|neuromielite|\badem\b|neurite optica|demieliniz|produtos de degradacao da membrana de mielina
     leucodist | Leucodistrofias | leucodistrof|leucoencefalopatia(?! multifocal)
   cr-tox | Tóxico-metabólicas
     pres | PRES | \bpres\b|encefalopatia posterior
     osmotica | Desmielinização osmótica e Wernicke | osmotic|mielinolis|wernicke
     metab | Outras encefalopatias metabólicas | hepatocerebr|encefalopatia (?:hepatic|metabolic|uremic|hiperamon|toxic)|hipoglicem|wilson|monoxido
   cr-deg | Degeneração, envelhecimento e demências
-    atrofia | Redução volumétrica encefálica | (?:reduc\w+ (?:volumetric|do volume|de volume)|atrofi|hipotrofi)\w*(?![^,]{0,40}(?:hipocamp|mesia|mesotempor|entorrin|parotid|tireoid|submandib|muscul|prega|globo ocul))[^,]{0,60}(?:encefal|cerebr|cerebel|cortic|parenquim|difus|gener|front|pariet|volumetr)|reduc\w+ volumetric\w*(?![^,]{0,40}(?:hipocamp|mesia|parotid|tireoid))|involutiv|(?:proeminenc|alargament|acentuac)\w*[^,]{0,30}(?:sulcos|fissuras|espacos liquoric)
+    atrofia | Redução volumétrica encefálica | (?:reduc\w+ (?:volumetric|do volume|de volume)|atrofi|hipotrofi)\w*(?![^,]{0,40}(?:hipocamp|mesia|mesotempor|entorrin|parotid|tireoid|submandib|muscul|prega|globo ocul))[^,]{0,60}(?:encefal|cerebr|cerebel|cortic|parenquim|difus|gener|front|pariet|volumetr)|reduc\w+ volumetric\w*(?![^,]{0,40}(?:hipocamp|mesia|parotid|tireoid))|involutiv|(?:proeminenc|alargament|acentuac)\w*[^,]{0,30}(?:sulcos|fissuras|espacos liquoric)|(?:proeminen|acentuac|alargament)\w*[^,]{0,40}(?:sulco|espaco subarac|fissuras? (?:sylv|silv|intracran)|cissura)|espaco subarac\w*[^,]{0,60}proeminen|discret\w+ (?:dilatac|proeminenc|aumento)\w*[^,]{0,40}ventric
     hipocampo | Atrofia hipocampal, MTA e Alzheimer | (?:atrofi|reduc)\w*[^,]{0,40}(?:hipocamp|entorrin|mesia\w* tempor|tempora\w* mesia|mesotempor)|alzheimer|\bmta\b|scheltens
-    dem-out | Outros padrões de demência e parkinsonismo | fronto ?tempora\w*[^,]{0,20}demenc|demenc|parkinson|atrofia (?:de )?multiplos sistemas|paralisia supranuclear|huntington|esclerose lateral
+    dem-out | Outros padrões de demência e parkinsonismo | fronto ?tempora\w*[^,]{0,20}demenc|demenc|parkinson|atrofia (?:de )?multiplos sistemas|paralisia supranuclear|huntington|esclerose lateral|hipoperfus\w*[^.]{0,80}(?:parieta|cingul)|perfusao[^.]{0,60}cingulo posterior|\b(?:dcl|dft)\b|corpos de le[vw]y
     hpn | Hidrocefalia de pressão normal | pressao normal|\bhpn\b|\bdesh\b|angulo caloso|angulo calos|desproporcion\w*[^,]{0,30}sulcos|bolsao liquorico
     waller | Degeneração walleriana | walleriana
     olivar | Degeneração olivar hipertrófica | degenera\w*[^,]{0,20}oliva|oliva\w*[^,]{0,20}hipertrof|guillain|mollaret
     diasquise | Diásquise e degeneração pontocerebelar | diasquis|hipoperfus\w*[^,]{0,40}cerebel|degenera\w*[^,]{0,20}ponto ?cerebel
+    mineral | Deposição de minerais e nigrossomo-1 | deposic\w+ de minera|nigross?omo|dopaminerg|substancia in[on]+i[mn]+ada
   cr-liq | Ventrículos e liquor
     hidro | Hidrocefalia | hidrocefal|transudac\w+ (?:liquor|epend)|transependim|(?:dilatac|ectasia)\w*[^,]{0,30}(?:sistema ventricular|ventriculos|supratentorial)|(?:proeminen|dilata|alargament)\w*[^,]{0,30}(?:ventricul|iv ventric)
     aracnoide | Cisto aracnoide | cistos? (?:de )?aracn|cisto\w* (?:da )?aracnoi
@@ -105,8 +106,8 @@ cr | Crânio
     calota-meta | Lesões líticas e metástases da calota | (?:litic|blastic|metast|secundari)\w*[^,]{0,40}(?:calota|crani\w*|osse)|mieloma
     cisto-cut | Cisto epidérmico e lipoma do couro cabeludo | (?:epidermic|sebace|triquilem|inclusao)\w*|lipoma[^,]{0,40}(?:subgalea|couro|front|occipit|epicran|partes moles)
   cr-pos | Pós-operatório e dispositivos
-    craniotomia | Craniotomia, craniectomia e cranioplastia | craniotom|craniectom|cranioplast|trepanac|(?:manipulac|abordagem|pos ?operat|pos ?cirurg)\w*(?![^,]{0,60}(?:nasossinus|paranas|mastoid|tireoid|cervic|seio|orbit|maxil|mandib))[^,]{0,60}(?:crani|calota|encefal|front|pariet|tempor|occipit|suboccip|transesfen)
-    dvp | Derivação ventricular | derivac\w+ (?:ventric|externa|liquor)|\b(?:dve|dvp)\b|cateter\w*[^,]{0,40}ventric|valvula[^,]{0,20}ventric
+    craniotomia | Craniotomia, craniectomia e cranioplastia | craniotom|craniectom|cranioplast|trepanac|(?:manipulac|abordagem|pos ?operat|pos ?cirurg)\w*(?![^,]{0,60}(?:nasossinus|paranas|mastoid|tireoid|cervic|seio|orbit|maxil|mandib))[^,]{0,60}(?:crani|calota|encefal|front|pariet|tempor|occipit|suboccip|transesfen)|soluc\w+ de continuidade[^,]{0,40}calota
+    dvp | Derivação ventricular | derivac\w+ (?:ventric|externa|liquor)|\b(?:dve|dvp)\b|cateter\w*[^,]{0,40}ventric|valvula[^,]{0,20}ventric|canula\w*[^,]{0,20}(?:derivac|ventric)
     emboliz | Clipe, coil, stent e embolização | \bclip\w*[^,]{0,30}(?:aneurism|metalic|cirurg)|\bcoils?\b|molas?\b[^,]{0,20}(?:emboli|metal)|emboliza|stent[^,]{0,40}(?:intracran|cerebral|sifao)
     cavidade | Cavidade cirúrgica e recidiva | cavidade (?:cirurgic|de resseccao)|resseccao[^,]{0,40}(?:tumor|lesao|cerebr|front|tempor)|radionecros|leito cirurgic\w*[^,]{0,40}(?:cerebr|encef|front|tempor|pariet)
   cr-inc | Achados incidentais, residuais e fisiológicos
@@ -117,22 +118,25 @@ cr | Crânio
     cavum | Cavum do septo pelúcido e vergae | \bcavum\b(?! nas| da nas)|vergae|septo pelucido
     assim-ventr | Assimetria ventricular | assimetri\w*[^,]{0,30}ventric|ventric\w*[^,]{0,30}assimetri
     megacist | Megacisterna magna | mega ?cisterna|cisterna magna
+    cisto-pineal | Cisto da pineal | (?:cisto\w*|formac\w+ cistic\w*)[^,]{0,60}pineal|pineal[^,]{0,20}cisti?
 cp | Cabeça e Pescoço
   cp-sei | Seios da face e nariz
-    sinus-aguda | Sinusopatia aguda | sinus\w*[^,]{0,30}agud|nivel\w* (?:hidro ?aere|liquid)\w*|conteudo[^,]{0,20}(?:aerado|bolhoso|espumoso)
+    sinus-aguda | Sinusopatia aguda | sinus\w*[^,]{0,30}agud|nivel\w* (?:hidro ?aere|liquid)\w*|conteudo[^,]{0,20}(?:aerado|bolhoso|espumoso)|(?:aspecto|conteudo|secrec\w+)[^,]{0,15}bolhos|inflamator\w* em atividade|atividade inflamator
     sinus-cronica | Sinusopatia crônica | sinus\w*[^,]{0,60}cronic|cronic\w*[^,]{0,30}sinus|(?:osteite|esclerose|espessamento osseo)[^,]{0,40}(?:paredes?|seio)
     sinus | Espessamento mucoso e sinusopatia inespecífica | ~sinusopat|sinusit|(?:espessament|velament|opacific|preenchiment|obliterac|material|secrec)\w*[^,]{0,70}(?:seio\w*|maxilar\w*|etmoid\w*|esfenoid\w*|paranasa\w*|celulas etmoid|frontais)|doenca (?:inflamatoria )?sinus|pansinusopat
     retencao | Cisto de retenção e pólipo | cisto\w*[^,]{0,20}(?:retenc|mucos)|polip\w*|polipos|antrocoan
     polipose | Polipose nasossinusal | polipose
     fungica | Sinusite fúngica e invasiva | (?:fungic|fungo|micetom|aspergil|mucormic)\w*|sinusopatia[^,]{0,20}invasiv|bola fungica
     mucocele | Mucocele | mucocel|piocel
-    septo | Desvio do septo, conchas e variantes | desvio[^,]{0,30}(?:septo|septal)|septo nasal|esporao|concha\w*[^,]{0,30}(?:bolhos|hipertrof|paradox|pneumat)|celula\w* (?:de )?(?:haller|onodi|agger|infraorbit)|hipertrofia[^,]{0,20}(?:conchas|cornetos)|keros|variac\w+[^,]{0,30}(?:nasa|sinus)
+    septo | Desvio do septo nasal | desvio[^,]{0,30}(?:septo|septal)|septo nasal|esporao|concha\w*[^,]{0,30}(?:bolhos|hipertrof|paradox|pneumat)|celula\w* (?:de )?(?:haller|onodi|agger|infraorbit)|hipertrofia[^,]{0,20}(?:conchas|cornetos)|keros|variac\w+[^,]{0,30}(?:nasa|sinus)
     ostiomeatal | Complexo ostiomeatal e padrões de drenagem | ostiomeat|infundibulo\w*[^,]{0,20}(?:maxil|etmoid|obstru|obliter|oblit)|recesso\w* (?:fronta|esfenoetmo)
-    silencioso | Atelectasia maxilar e seio silencioso | seio silencioso|(?:hipoplas|atelectas)\w*[^,]{0,20}(?:seio|maxil)
+    silencioso | Atelectasia maxilar e seio silencioso | seio silencioso|(?:hipoplas|atelectas)\w*[^,]{0,20}(?:seio|maxil)|reduc\w+ das dimensoes do seio maxil
     osteoma-sei | Osteoma e lesões fibro-ósseas | osteoma[^,]{0,40}(?:seio|etmoid|fronta|maxil|esfenoid|paranasa)|fibroma ossificante|fibro ?osse|lesao ossea[^,]{0,50}(?:seio|maxil|etmoid|fronta)
     tum-sei | Tumores nasossinusais | nasoangiofibrom|angiofibrom|papiloma invertid|estesioneuro|(?:carcinom|neoplas|tumor|lesao expansiva|formacao expansiva|melanom)\w*[^,]{0,40}(?:nasa|seio|maxil|etmoid|nasossinus|paranas)
     odontog-sinus | Sinusopatia odontogênica e fístula oroantral | odontogenic\w*[^,]{0,30}(?:sinus|maxil)|(?:sinus\w*)[^,]{0,40}odontogenic|oro ?antral|buco ?sinus
-    pos-sei | Pós-operatório nasossinusal | (?:antrostom|etmoidectom|turbinectom|septoplast|uncinectom|maxilectom|antrectom|\bfess\b)\w*|(?:manipulac|pos ?operat|pos ?cirurg|abordagem)\w*[^,]{0,50}(?:nasossinus|paranas|seio|maxilar|nasal)
+    pos-sei | Pós-operatório nasossinusal | (?:antrostom|etmoidectom|turbinectom|septoplast|uncinectom|maxilectom|antrectom|\bfess\b)\w*|(?:manipulac|pos ?operat|pos ?cirurg|abordagem)\w*[^,]{0,50}(?:nasossinus|paranas|seio|maxilar|nasal)|pos ?operator\w*[^.]{0,60}cornet
+    conchas | Conchas nasais: bolhosa, paradoxal e hipertrofia mucosa | (?:concha|cornet)\w*[^,]{0,30}(?:bolhos|pneumatiz|paradox)|pneumatizac\w*[^,]{0,20}(?:concha|cornet)|paradox\w*[^,]{0,25}(?:cornet|concha)|(?:hipertrof|espessament)\w*[^,]{0,40}(?:cornet|concha)
+    var-sei | Variantes de risco cirúrgico (Keros, Onodi, canais protrusos) | keros|onodi|fossas? olfator\w* assimetric|projec\w+ d[oe]s? cana(?:l|is) d?[oe]?s?|ostios? acessorio|(?:hipoplas|assimetri)\w* dos seios (?:fronta|esfenoid)|tipo (?:iii|iv) de de ?lano
   cp-tem | Osso temporal e ouvido
     ome | Otite média e otomastoidopatia aguda | (?:otite media|otomastoid|mastoid)\w*[^,]{0,30}(?:agud|efusiv|coalesc)|mastoidite aguda
     mastoido | Otomastoidopatia inespecífica | ~(?:oto)?mastoidopat|otomastoid|mastoidit|otite media|(?:velament|opacific|preenchiment|obliterac|material|secrec|conteudo)\w*[^,]{0,60}(?:mastoid|timpanic|antro|ouvido medio|orelha media|cavidade\w* timp)
@@ -163,7 +167,7 @@ cp | Cabeça e Pescoço
     orofar | Orofaringe e base da língua | (?:lesao|espess|neoplas|tumor|carcin|formac|infiltrat)\w*[^,]{0,50}(?:orofaring|base da lingua|valecul|palato mole|tonsila palat|amigdala)
     hipofar | Hipofaringe e seio piriforme | hipofaring|pirifor|retrocricoid
     laringe | Laringe: tumor, pregas e cartilagens | (?:lesao|espessament|neoplas|tumor|carcin|formac|infiltr|assimetri|esclerose|edema|cisto|massa|vegeta)\w*[^,]{0,50}(?:laring|glot|supraglot|epiglot|ariepiglot|banda ventric|cartilagem (?:tireoid|cricoid|ariten)|prega\w* voca)|epiglotite|laringite
-    prega-vocal | Paralisia de prega vocal | (?:paralis|medializ|paramedian|atrofi)\w*[^,]{0,30}(?:prega|corda)\w* voca|(?:prega|corda)\w* voca\w*[^,]{0,40}(?:paralis|medianiz|medializ|paramedian)
+    prega-vocal | Paralisia de prega vocal | (?:paralis|medializ|paramedian|atrofi)\w*[^,]{0,30}(?:prega|corda)\w* voca|(?:prega|corda)\w* voca\w*[^,]{0,40}(?:paralis|medianiz|medializ|paramedian)|(?:assimetri|retificac|mobilidade)\w* da?s? ?pregas? voca
     laringocele | Laringocele | laringocel
     zenker | Divertículo de Zenker e esôfago cervical | zenker|diverticul\w*[^,]{0,30}(?:faring|esofag)|esofago cervical
     traqueo | Via aérea, traqueostomia e estenose | traqueost|estenose[^,]{0,20}(?:traque|subglot)|(?:reduc|estreit|desvio)\w*[^,]{0,30}(?:coluna aerea|via aerea|traque)
@@ -174,14 +178,15 @@ cp | Cabeça e Pescoço
     carotideo | Espaço carotídeo e paragangliomas | paragangliom|glomus|quimiodectom|corpo carotid|espaco carotid|schwannom\w*[^,]{0,30}cervic|neurofibrom
     retrofar | Espaço retrofaríngeo e prevertebral | retrofaring|pre ?vertebra|longus colli|tendinite calcarea
     lipoma-cerv | Lipoma e partes moles do pescoço | lipom\w*[^,]{0,40}(?:cervic|pescoco|nucal|supraclav|subcut|muscul)|lipom|densidade de gordura[^,]{0,10}
+    atrofia-pm | Atrofia de partes moles superficiais | (?:altera\w+ )?(?:atrof|reduc)\w* d[aeo]s? (?:planos de )?partes moles
   cp-lin | Linfonodos
     ln-reac | Linfonodos proeminentes e reacionais | linfonod\w*[^,]{0,50}(?:proeminen|reaciona|numero|habitua|nao aument|inespecif|limite)|linfadenit|linfonodo\w*[^,]{0,40}(?:hilo|cortical)
     ln-aum | Linfonodomegalias | linfonodomega|adenomega|linfadenopat|linfonod\w*[^,]{0,30}aumentad|conglomerad\w* linfon
-    ln-meta | Linfonodos metastáticos e necróticos | (?:linfonod|linfad|adenop)\w*[^,]{0,70}(?:metast|secundari|necro|suspeit|extracapsul|extranodal|neoplas|atipic)|metast\w*[^,]{0,20}linfonod
+    ln-meta | Linfonodos metastáticos e necróticos | (?:linfonod|linfad|adenop)\w*[^,]{0,70}(?:metast|secundari|necro|suspeit|extracapsul|extranodal|neoplas|atipic)|metast\w*[^,]{0,20}linfonod|linfonod\w*[^.]{0,80}(?:hipodens|cistic)
     ln-linfoma | Linfoma e doença granulomatosa | linfoma|linfoprolifer|tuberculose ganglion|escroful
   cp-sal | Glândulas salivares
     sialolit | Sialolitíase e ectasia ductal | sialolit|(?:calcul|calcific|ectas|dilatac)\w*[^,]{0,40}(?:wharton|stenon|parotid|submandib|ducto salivar|ductal)|ectasia\w* ducta
-    sialoaden | Sialoadenite e parotidite | sialoaden|sialadenit|parotidit|sjogren
+    sialoaden | Sialoadenite e parotidite | sialoaden|sialadenit|parotidit|sjogren|(?:glandulas? )?(?:submandib|parotid)\w*[^,]{0,30}heterogen|heterogen\w*[^,]{0,40}glandulas? (?:subm|parot)
     nod-parot | Nódulo da parótida (pleomórfico, Warthin) | (?:nodul|lesao|lesoes|formac|tumor|massa|adenom)\w*[^,]{0,50}parotid|parotid\w*[^,]{0,50}(?:nodul|lesao|tumor)|pleomorf|warthin
     nod-subm | Nódulo submandibular e sublingual | (?:nodul|lesao|formac|tumor)\w*[^,]{0,40}(?:glandula submandib|sublingua)|ranula|adenoide cistic
     sal-atrof | Lipossubstituição, atrofia e ausência de glândula | (?:lipossub|atrof|substituic|ausenc|reduc|agenes)\w*[^,]{0,40}(?:parotid|submandib|salivar)|(?:parotid|submandib)ectom
@@ -200,6 +205,7 @@ cp | Cabeça e Pescoço
     lingua | Língua e assoalho da boca | (?:lesao|neoplas|tumor|carcin|espess|infiltr|formac)\w*[^,]{0,40}(?:lingua\b|lingual|assoalho|boca|cavidade oral|gengiv|retromolar|jugal|palato duro|labio)|glossectom
     torus | Tórus e variantes ósseas | \btorus|exostose[^,]{0,20}(?:mand|palat)|toros
     dente | Dentes inclusos e ausências | (?:dente|molar|elemento\w* dentari)\w*[^,]{0,20}(?:incluso|impactad|ausen)|edentul
+    esqueletica | Discrepância esquelética maxilomandibular | discrepanc\w* (?:esquelet|maxilo)|prognatis|retrognat|angulos? (?:sna|snb|anb)
   cp-con | Lesões congênitas
     tireoglosso | Cisto do ducto tireoglosso | tireo ?glos|tirogloss
     branquial | Cisto branquial | branquia|fenda branq
@@ -207,7 +213,7 @@ cp | Cabeça e Pescoço
     tir-ectop | Tireoide ectópica | tireoid\w*[^,]{0,20}(?:ectopic|lingual)|ectopi\w*[^,]{0,20}tireoid
   cp-vas | Vasos cervicais
     aterom-car | Ateromatose e placas carotídeas | (?:aterom\w*|placa\w*|ateroscler\w*|calcificac\w+)[^,]{0,60}(?:carotid|bulbo|bifurcac|cervic|arco|supra ?aortic|troncos)|carotid\w*[^,]{0,40}(?:aterom|placa)|placas? de ateroma|ateromatos
-    estenose-car | Estenose carotídea e vertebral | estenos\w*[^,]{0,60}(?:carotid|\baci\b|bulbo|vertebra(?:l|is)\b|subclav|ostio)|(?:carotid|vertebral)\w*[^,]{0,40}(?:estenos|suboclus)|nascet|(?:reduc|aumento)\w*[^,]{0,40}(?:calibre|velocidade)[^,]{0,60}(?:carotid|vertebra)|(?:carotid|vertebral)[^,]{0,60}(?:reduc|aumento)\w*[^,]{0,20}(?:calibre|velocidade)
+    estenose-car | Estenose carotídea e vertebral | estenos\w*[^,]{0,60}(?:carotid|\baci\b|bulbo|vertebra(?:l|is)\b|subclav|ostio)|(?:carotid|vertebral)\w*[^,]{0,40}(?:estenos|suboclus)|nascet|(?:reduc|aumento)\w*[^,]{0,40}(?:calibre|velocidade)[^,]{0,60}(?:carotid|vertebra)|(?:carotid|vertebral)[^,]{0,60}(?:reduc|aumento)\w*[^,]{0,20}(?:calibre|velocidade)|(?:hipofluxo|estenotic\w*)[^.]{0,60}carotid
     oclusao-car | Oclusão carotídea e vertebral | (?:oclus|ausencia de opacific|nao opacific)\w*[^,]{0,50}(?:carotid|vertebra(?:l|is)\b|\baci\b)|(?:carotid|vertebral)\w*[^,]{0,40}(?:oclu[si])|ausencia de fluxo[^,]{0,50}(?:carotid|vertebra)
     disseccao | Dissecção, pseudoaneurisma e web | dissec|pseudo ?aneurism|\bflap\b|carotid web|web carot|displasia fibromusc
     tortuos | Tortuosidade e trajeto retrofaríngeo | (?:tortuos|alongament|kink|coil|loop|acotovel|retrofaring)\w*[^,]{0,40}(?:carotid|vertebra(?:l|is)\b|vasos)|carotid\w*[^,]{0,50}(?:retrofaring|tortuos|medializ)
@@ -233,4 +239,5 @@ cp | Cabeça e Pescoço
   cp-inc | Achados incidentais, residuais e fisiológicos
     calc-tons | Calcificações das tonsilas (tonsilólitos) | (?:tonsil|amigdal)\w*[^,]{0,60}calcific|calcific\w*[^,]{0,50}(?:tonsil|amigdal)|tonsilolit|(?:tonsil|amigdal)\w*[^.]{0,80}calcificac\w+ residua
     estiloide | Processo estiloide alongado e ligamento estilo-hióideo | estiloid\w*[^,]{0,40}(?:along|calcific|ossific)|(?:along|calcific|ossific)\w*[^,]{0,40}estil\w*|estilo ?hioid
+    faceta-cerv | Coluna cervical incluída no estudo | interfacet|facetari|uncovertebra
 `;

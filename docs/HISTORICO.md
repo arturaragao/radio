@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.4.1 — 14/12/2026
+
+- fix(atlas): Radio 2.4.1 - garante carga do indice no boot e sync bidirecional sem re-render
+
 ### 2.4.0 — 14/12/2026
 
 - feat(notas): Radio 2.4.0 - Atlas limpo, Ctrl+F integrado, fonte padrao e alca a esquerda da seta

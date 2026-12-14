@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.99.2 — 14/12/2026
+
+- Radio 1.99.2: toggles descritores de imagem abertos por padrao
+
 ### 1.99.1 — 14/12/2026
 
 - Radio 1.99.1: colar imagem mantem selecao sem linha extra e seta para baixo precisa

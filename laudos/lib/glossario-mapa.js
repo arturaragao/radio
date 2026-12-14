@@ -13,8 +13,6 @@ cr | Crânio
     avc-antigo | AVC antigo, encefalomalácia e gliose | encefalomalac|(?:sequela\w*|antig\w*|cronic\w*|previ[oa]s?|pregress\w*)[^,]{0,45}(?:insulto|infarto|avc|isquemic[oa] (?:em|no|na|territorio))|(?:insulto|infarto|avc|evento vascular|isquemia)\w*[^,]{0,50}(?:antig|sequelar|previ|pregress)|area\w* (?:de )?gliose|sequela de insulto vascular|alterac\w+ sequelar|sequelar
     lacunar | Infartos lacunares | lacun
     microangio | Microangiopatia e focos da substância branca | microangiopat|leucoaraios|pequenos vasos|fazekas|(?:hipodens|hipoaten|hipersinal|hiperintens)\w*[^,]{0,60}substancia branca|substancia branca[^,]{0,60}(?:hipodens|hipoaten|hipersinal|hiperintens)|isquemia cronica|doenca isquemica (?:microvascular|cronica)|gliose[^,]{0,30}substancia branca
-    virchow | Espaços perivasculares | perivascular|virchow|etat crible
-    waller | Degeneração walleriana | walleriana
     hipoxia | Lesão hipóxico-isquêmica global | hipoxic|encefalopatia anoxica|anoxia|hipoxia
     fronteira | Infarto de zona de fronteira | zona\w* (?:de |limitrofe\w* )?(?:fronteira|limitrofe)|watershed
     hiperperf | Hiperperfusão e extravasamento pós-trombectomia | hiperperfusao|extravasamento[^,]{0,40}(?:contraste|trombectomia)|pos trombectomia
@@ -30,11 +28,10 @@ cr | Crânio
     dolico | Dolicoectasia | dolicoecta|dolicomega
     mav | MAV | malformac\w+ arterio ?venos|\bmavs?\b|\bnidus\b|extravasamento[^,]{0,10}nidus
     fistula-dural | Fístula arteriovenosa dural e carotidocavernosa | fistula[^,]{0,20}(?:arterio ?venosa|dural|carotido)
-    cavernoma | Cavernoma | cavernom|angioma\w* cavernos|malformac\w+ cavernos
+    cavernoma | Cavernoma | cavernom|(?:hem)?angioma\w* cavernos\w*(?![^,]{0,40}(?:orbit|conal|hepat))|malformac\w+ cavernos
     adv | Anomalia do desenvolvimento venoso | anomalia do desenvolvimento venoso|angioma\w* venos|\b(?:adv|dva)\b|anomalias? (?:d[oe] )?(?:desenvolvimento|drenagem) venos|anomalias do desenvolv
     tvc | Trombose venosa cerebral | tromb\w*[^,]{0,50}(?:venos|seio|sagital|transvers|sigmoid|jugular intracran)|(?:seio\w*)[^,]{0,40}(?:falha\w* de enchimento|tromb)
     vasculite-ic | Vasculite, vasoespasmo e moyamoya | vasculit\w*|vaso ?espasm|moya ?moya|vasoconstric
-    granul-arac | Granulações aracnoides | granulac\w+ (?:aracn|pacchion)|pacchion
     var-arterial | Variantes e hipoplasias arteriais | (?:hipoplas|fenestrac|fetal|agenes|aplas|variac|dominan|duplicac)\w*[^,]{0,50}(?:arteria|vertebra(?:l|is)\b|comunicante|basilar|segmento [apv]\d|carotida|willis)|(?:arteria|vertebral|comunicante)[^,]{0,40}(?:hipoplas|fenestr|origem fetal|padrao fetal)|(?:origem|padrao|configuracao) fetal|trigeminal persistente|megabulbo|tronco unico[^,]{0,20}arteria|azigos|assimetri\w*[^,]{0,20}arterias vertebra|variante anatomica[^,]{0,30}(?:arteri|willis)
     var-venosa | Variantes dos seios venosos | (?:hipoplas|assimetri|dominan|aplas)\w*[^,]{0,40}(?:seio\w* (?:transvers|sigmoid|venos)|bulbo jugular)|seio\w* (?:transvers|sigmoid|venos)\w*[^,]{0,40}(?:hipoplas|dominan|assimetr)
   cr-tra | Trauma
@@ -72,7 +69,7 @@ cr | Crânio
   cr-inf | Infecção e inflamação
     toxo | Neurotoxoplasmose | toxoplasm|neurotoxo
     abscesso-cer | Abscesso cerebral e empiema | (?:abscess\w*)[^,]{0,40}(?:cerebr|encefal|cerebel|front|tempor|pariet)|empiema|cerebrite
-    neurocist | Neurocisticercose e granulomas calcificados | cisticerc|granulom\w*[^,]{0,30}(?:calcific|residua|cerebr|parenquim)|calcificac\w+[^,]{0,40}(?:residua|granulomat|parenquim)|calcificac\w+[^,]{0,30}(?:puntiform|nodular)[^,]{0,40}(?:lobo|cerebr|front|pariet|tempor|occipit|corpo estriado)
+    neurocist | Neurocisticercose | (?:neuro ?)?cisticerc|escolex
     encefalite | Encefalites | encefalit|rombencefalit|herpetic|\blemp\b|leucoencefalopatia multifocal
     meningite | Meningite, realce meníngeo e ventriculite | meningit|(?:realce|espessamento)[^,]{0,30}(?:mening(?!iom)|paquimen|leptomen|dura mater|dural difus)|paquimeningit|ventriculit
     neurotb | Tuberculose e fungos | tubercul(?!o\b)|criptococ|fungic\w*[^,]{0,20}(?:cerebr|encef)
@@ -83,18 +80,17 @@ cr | Crânio
     pres | PRES | \bpres\b|encefalopatia posterior
     osmotica | Desmielinização osmótica e Wernicke | osmotic|mielinolis|wernicke
     metab | Outras encefalopatias metabólicas | hepatocerebr|encefalopatia (?:hepatic|metabolic|uremic|hiperamon|toxic)|hipoglicem|wilson|monoxido
-    calc-base | Calcificação dos núcleos da base e fisiológicas | calcific\w*[^,]{0,50}(?:nucleos? da base|palid|globo|lenticul|pineal|plexo\w* coroid|fisiologic|foice|dentead)|doenca de fahr
-  cr-deg | Envelhecimento e demências
+  cr-deg | Degeneração, envelhecimento e demências
     atrofia | Redução volumétrica encefálica | (?:reduc\w+ (?:volumetric|do volume|de volume)|atrofi|hipotrofi)\w*(?![^,]{0,40}(?:hipocamp|mesia|mesotempor|entorrin|parotid|tireoid|submandib|muscul|prega|globo ocul))[^,]{0,60}(?:encefal|cerebr|cerebel|cortic|parenquim|difus|gener|front|pariet|volumetr)|reduc\w+ volumetric\w*(?![^,]{0,40}(?:hipocamp|mesia|parotid|tireoid))|involutiv|(?:proeminenc|alargament|acentuac)\w*[^,]{0,30}(?:sulcos|fissuras|espacos liquoric)
     hipocampo | Atrofia hipocampal, MTA e Alzheimer | (?:atrofi|reduc)\w*[^,]{0,40}(?:hipocamp|entorrin|mesia\w* tempor|tempora\w* mesia|mesotempor)|alzheimer|\bmta\b|scheltens
     dem-out | Outros padrões de demência e parkinsonismo | fronto ?tempora\w*[^,]{0,20}demenc|demenc|parkinson|atrofia (?:de )?multiplos sistemas|paralisia supranuclear|huntington|esclerose lateral
     hpn | Hidrocefalia de pressão normal | pressao normal|\bhpn\b|\bdesh\b|angulo caloso|angulo calos|desproporcion\w*[^,]{0,30}sulcos|bolsao liquorico
+    waller | Degeneração walleriana | walleriana
+    olivar | Degeneração olivar hipertrófica | degenera\w*[^,]{0,20}oliva|oliva\w*[^,]{0,20}hipertrof|guillain|mollaret
+    diasquise | Diásquise e degeneração pontocerebelar | diasquis|hipoperfus\w*[^,]{0,40}cerebel|degenera\w*[^,]{0,20}ponto ?cerebel
   cr-liq | Ventrículos e liquor
     hidro | Hidrocefalia | hidrocefal|transudac\w+ (?:liquor|epend)|transependim|(?:dilatac|ectasia)\w*[^,]{0,30}(?:sistema ventricular|ventriculos|supratentorial)|(?:proeminen|dilata|alargament)\w*[^,]{0,30}(?:ventricul|iv ventric)
-    assim-ventr | Assimetria ventricular | assimetri\w*[^,]{0,30}ventric|ventric\w*[^,]{0,30}assimetri
-    cavum | Cavum do septo pelúcido e vergae | \bcavum\b(?! nas| da nas)|vergae|septo pelucido
     aracnoide | Cisto aracnoide | cistos? (?:de )?aracn|cisto\w* (?:da )?aracnoi
-    megacist | Megacisterna magna | mega ?cisterna|cisterna magna
     coroide | Cisto coloide, do plexo coroide e neuroglial | cisto\w* coloide[^,]{0,30}ventric|xantogranulom|cisto\w*[^,]{0,20}(?:plexo|coroid|neuroglia|neuroepite|ependim)|cisto\w* (?:da )?pineal|pineal[^,]{0,20}cist
   cr-epi | Epilepsia e malformações
     emt | Esclerose mesial temporal | esclerose (?:mesial|hipocamp|temporal)|hipersinal[^,]{0,30}hipocamp
@@ -113,6 +109,14 @@ cr | Crânio
     dvp | Derivação ventricular | derivac\w+ (?:ventric|externa|liquor)|\b(?:dve|dvp)\b|cateter\w*[^,]{0,40}ventric|valvula[^,]{0,20}ventric
     emboliz | Clipe, coil, stent e embolização | \bclip\w*[^,]{0,30}(?:aneurism|metalic|cirurg)|\bcoils?\b|molas?\b[^,]{0,20}(?:emboli|metal)|emboliza|stent[^,]{0,40}(?:intracran|cerebral|sifao)
     cavidade | Cavidade cirúrgica e recidiva | cavidade (?:cirurgic|de resseccao)|resseccao[^,]{0,40}(?:tumor|lesao|cerebr|front|tempor)|radionecros|leito cirurgic\w*[^,]{0,40}(?:cerebr|encef|front|tempor|pariet)
+  cr-inc | Achados incidentais, residuais e fisiológicos
+    calc-base | Calcificações fisiológicas (núcleos da base, foice, pineal, plexo) | calcific\w*[^,]{0,50}(?:nucleos? da base|palid|globo|lenticul|pineal|plexo\w* coroid|fisiologic|foice|dentead)|doenca de fahr
+    calc-resid | Calcificações residuais e granulomas calcificados | (?:granulom\w*|foco\w*|nodulo\w*|lesao|lesoes|calcificac\w+)[^,]{0,30}(?:calcific|residua|sequela)\w*(?![^,]{0,60}(?:tonsil|amigdal|tireoid|linfonod|parotid|carotid|placa|meningiom|foice|pineal|coroid|palid|nucleos? da base|ganglios? (?:da base|basa)))|calcificac\w+[^,]{0,40}(?:puntiform|parenquim|intraparenq|inespecific|distrofic)(?![^,]{0,60}(?:tonsil|amigdal|tireoid|parotid))
+    virchow | Espaços perivasculares | perivascular|virchow|etat crible
+    granul-arac | Granulações aracnoides | granulac\w+ (?:aracn|pacchion)|pacchion
+    cavum | Cavum do septo pelúcido e vergae | \bcavum\b(?! nas| da nas)|vergae|septo pelucido
+    assim-ventr | Assimetria ventricular | assimetri\w*[^,]{0,30}ventric|ventric\w*[^,]{0,30}assimetri
+    megacist | Megacisterna magna | mega ?cisterna|cisterna magna
 cp | Cabeça e Pescoço
   cp-sei | Seios da face e nariz
     sinus-aguda | Sinusopatia aguda | sinus\w*[^,]{0,30}agud|nivel\w* (?:hidro ?aere|liquid)\w*|conteudo[^,]{0,20}(?:aerado|bolhoso|espumoso)
@@ -226,4 +230,7 @@ cp | Cabeça e Pescoço
     rt-cp | Alterações pós-radioterapia | radioterap|actinic|pos ?rt\b|radica
     laringectomia | Laringectomia | laringectom|faringolaring
     recidiva | Recidiva tumoral | recidiv|recorrenc
+  cp-inc | Achados incidentais, residuais e fisiológicos
+    calc-tons | Calcificações das tonsilas (tonsilólitos) | (?:tonsil|amigdal)\w*[^,]{0,60}calcific|calcific\w*[^,]{0,50}(?:tonsil|amigdal)|tonsilolit|(?:tonsil|amigdal)\w*[^.]{0,80}calcificac\w+ residua
+    estiloide | Processo estiloide alongado e ligamento estilo-hióideo | estiloid\w*[^,]{0,40}(?:along|calcific|ossific)|(?:along|calcific|ossific)\w*[^,]{0,40}estil\w*|estilo ?hioid
 `;

@@ -7,10 +7,10 @@ import { sincronizar, imagemDe } from "./lib/nuvem.js";
 import * as drive from "./lib/drive.js?v=1.98.0";
 import { comExtensao, procurarExtensao, aoChegarNovos } from "./lib/ponte.js";
 import { MAPA } from "./lib/glossario-mapa.js";
-import { lerMapa, caminho, entradasDoLaudo, laudoEntra, agrupar, jeitos, montarLote, semelhanca, plano, hash, juntarEdicoes } from "./lib/glossario.js";
+import { lerMapa, caminho, entradasDoLaudo, laudoEntra, agrupar, jeitos, filaDe, laudoParaIA, unidades, semelhanca, plano, hash, juntarEdicoes } from "./lib/glossario.js";
 import { initVisor, abrirVisor, visorAberto } from "./ui/visor.js";
 
-const MOTOR = "1";                         // subir quando as regras de lib/glossario.js mudarem o resultado
+const MOTOR = "2";                         // subir quando as regras de lib/glossario.js mudarem o resultado
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lerLocal = (k, p) => { try { return JSON.parse(localStorage.getItem(k)) ?? p; } catch { return p; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -54,7 +54,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
   // ---------- estado ----------
   let ia = (await db.lerMeta("nl.ia", null)) || {};
   let ed = juntarEdicoes(await db.lerMeta("nl.edicoes", null), null);
-  let nos, regs = new Map(), porAcc = new Map(), porNo = new Map(), fila = [], foraN = 0;
+  let lidosIA = 0, nos, regs = new Map(), porAcc = new Map(), porNo = new Map(), fila = [], foraN = 0;
   let aba = lerLocal("app.nlAba", "cr"), q = "", carregado = false;
   const abertos = new Set(lerLocal("app.nlAbertos", []));
   const vivas = (c) => Object.entries(ed[c]).filter(([, v]) => !v.apagado);
@@ -65,7 +65,8 @@ export async function montarNotasLaudos(raiz, host = {}) {
   const regrasDe = () => {
     const j = { ...(ia.decisoes || {}) };
     for (const [k, v] of vivas("decisoes")) j[k] = v;
-    return { decisoes: Object.fromEntries(Object.entries(j).map(([k, v]) => [k, v.id])), parecidas: Object.values(j).filter((v) => v.pal?.length) };
+    const regra = (o) => ({ decisoes: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.id])), parecidas: Object.values(o).filter((v) => v.pal?.length) });
+    return { ...regra(j), laudos: ia.laudos || {}, dele: regra(Object.fromEntries(vivas("decisoes"))) };
   };
   const versao = () => `${MOTOR}:${hash(MAPA)}:${ia.em || ""}:${hash(JSON.stringify(vivas("decisoes").map(([k, v]) => [k, v.id]).sort()))}`;
   const guardarCache = () => db.gravarMeta("nl.cache", { ver: versao(), itens: Object.fromEntries([...porAcc].map(([acc, e]) => [acc, { m: regs.get(acc).m, e }])) }).catch(() => {});
@@ -74,12 +75,13 @@ export async function montarNotasLaudos(raiz, host = {}) {
   async function carregar() {
     const cache = (await db.lerMeta("nl.cache", null)) || {}, serve = cache.ver === versao() ? cache.itens || {} : {};
     const R = regrasDe(), nr = new Map(), np = new Map();
-    let i = 0, novos = 0, t0 = performance.now();
+    let i = 0, novos = 0, lidos = 0, t0 = performance.now();
     for (const r of await db.todos()) {
       if (!vivo()) return;
       if (r.lixeiraEm || !laudoEntra(r)) continue;
       const m = r.mudadoEm || 0, c = serve[r.acc];
       np.set(r.acc, c && c.m === m ? c.e : (novos++, entradasDoLaudo(nos, r, R)));
+      if (ia.laudos?.[unidades(r).h]) lidos++;
       nr.set(r.acc, { m, medico: r.medico || "", fav: !!r.fav, nImagens: nImgs(r) });
       if (++i % 20 === 0 && performance.now() - t0 > 40) {
         if (!carregado) $("lista").innerHTML = `<p class="nl-vazio">Organizando os laudos… ${i}</p>`;
@@ -87,7 +89,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
       }
     }
     if (!vivo()) return;
-    regs = nr; porAcc = np; carregado = true;
+    regs = nr; porAcc = np; lidosIA = lidos; carregado = true;
     if (novos || Object.keys(serve).length !== nr.size) guardarCache();
     indexar();
   }
@@ -100,7 +102,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
       for (const id of e.nos) if (nos.has(id)) (porNo.get(id) || porNo.set(id, []).get(id)).push(e);
     }
     const semLugar = visiveis.filter((e) => e.forca < 2 && e.texto);
-    fila = montarLote(nos, semLugar, regs, { max: 1e9 }).classificar;
+    fila = filaDe(semLugar);
     foraN = semLugar.length - fila.reduce((s, x) => s + x.n, 0);
   }
 
@@ -116,16 +118,17 @@ export async function montarNotasLaudos(raiz, host = {}) {
   const tog = (k, titulo, corpo, { cls = "", extra = "", abre = abertos.has(k) } = {}) =>
     `<div class="nl-t ${cls}" data-k="${esc(k)}"><div class="nl-cab"><button type="button" class="nl-seta" aria-expanded="${!!abre}" aria-label="Abrir ou fechar">${SETA}</button><div class="nl-tit">${titulo}</div>${extra}</div><div class="nl-c"${abre ? "" : " hidden"}>${abre ? corpo() : ""}</div></div>`;
 
+  const linhas = (t) => esc(t).replace(/\n/g, "<br>");
   function htmlConclusao(e, pk) {
     const total = regs.get(e.acc)?.nImagens || 0, h = hDe(e), n = total && tem("imgs", h) ? ed.imgs[h].l.length : total;
-    const linha = `<span class="nl-conc">${e.texto ? esc(e.texto) : '<i class="nl-sut">Não citado na conclusão</i>'}</span> <button type="button" class="nl-ac" data-a="copiar" data-t="${esc(e.acc)}" title="Copiar o acesso">${esc(e.acc)}</button> <button type="button" class="nl-lk" data-a="laudo" data-acc="${esc(e.acc)}">ver laudo</button>${total ? ` <span class="nl-sut">${plural(n, "imagem", "imagens")}</span>` : ""}`;
+    const linha = `<span class="nl-conc">${e.texto ? linhas(e.texto) : '<i class="nl-sut">Não citado na conclusão</i>'}</span> <button type="button" class="nl-ac" data-a="copiar" data-t="${esc(e.acc)}" title="Copiar o acesso">${esc(e.acc)}</button> <button type="button" class="nl-lk" data-a="laudo" data-acc="${esc(e.acc)}">ver laudo</button>${total ? ` <span class="nl-sut">${plural(n, "imagem", "imagens")}</span>` : ""}`;
     if (!total) return `<div class="nl-t nl-folha"><div class="nl-cab"><span class="nl-seta" aria-hidden="true">•</span><div class="nl-tit">${linha}</div></div></div>`;
     return tog(`${pk}>c`, linha, () => `<div class="nl-imgs" data-acc="${esc(e.acc)}" data-h="${h}"></div>`);
   }
   function htmlExemplo(id, g) {
     const pk = `e:${id}:${g.melhor.chave}`;
     const menu = (x) => `<button type="button" class="nl-mais" data-a="menu" data-ch="${esc(x.chave)}" aria-label="Opções deste exemplo" title="Opções">⋯</button>`;
-    const um = (x, k) => (x.achados ? tog(k, `${x.fixo ? '<span class="nl-sel">fixado</span> ' : ""}${esc(x.achados)}`, () => htmlConclusao(x, k), { extra: menu(x) })
+    const um = (x, k) => (x.achados ? tog(k, `${x.fixo ? '<span class="nl-sel">fixado</span> ' : ""}<span class="nl-ach">${linhas(x.achados)}</span>`, () => htmlConclusao(x, k), { extra: menu(x) })
       : `<div class="nl-solta">${htmlConclusao(x, k)}${menu(x)}</div>`);
     const outros = g.outros.length ? tog(`${pk}>p`, `<span class="nl-sut">+${plural(g.outros.length, "parecido", "parecidos")}</span>`,
       () => g.outros.slice(0, 60).map((x, i) => um(x, `${pk}>p${i}`)).join("") + (g.outros.length > 60 ? `<p class="nl-sut">e mais ${g.outros.length - 60}</p>` : ""), { cls: "nl-par" }) : "";
@@ -136,7 +139,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
   function htmlNo(id) {
     const l = entradasDe(id), m = ia.modelos?.[id];
     if (abertos.has(`j:${id}`)) {
-      return `<div class="nl-jeitos">${jeitos(l, regs).map((x) => `<section><h4>${esc(x.medico)}</h4>${x.exemplos.map((e) => `<div class="nl-jeito">${e.achados ? `<p>${esc(e.achados)}</p>` : ""}${e.texto ? `<p class="nl-jc">${esc(e.texto)}</p>` : ""}${copiar(e.achados, e.texto)} <button type="button" class="nl-lk" data-a="laudo" data-acc="${esc(e.acc)}">ver laudo</button></div>`).join("")}</section>`).join("")}</div>`;
+      return `<div class="nl-jeitos">${jeitos(l, regs).map((x) => `<section><h4>${esc(x.medico)}</h4>${x.exemplos.map((e) => `<div class="nl-jeito">${e.achados ? `<p>${linhas(e.achados)}</p>` : ""}${e.texto ? `<p class="nl-jc">${linhas(e.texto)}</p>` : ""}${copiar(e.achados, e.texto)} <button type="button" class="nl-lk" data-a="laudo" data-acc="${esc(e.acc)}">ver laudo</button></div>`).join("")}</section>`).join("")}</div>`;
     }
     const modelo = m && !q ? `<div class="nl-modelo"><b>Modelo</b>${m.achado ? `<p>${esc(m.achado)}</p>` : ""}${m.conclusao ? `<p class="nl-jc">${esc(m.conclusao)}</p>` : ""}${copiar(m.achado, m.conclusao)}</div>` : "";
     const g = agrupar(l, regs);
@@ -157,7 +160,8 @@ export async function montarNotasLaudos(raiz, host = {}) {
 
   function htmlFila() {
     const p = palavrasQ(), l = fila.filter((x) => p.every((w) => plano(x.t).includes(w)));
-    return `<div class="nl-lote"><button type="button" class="nl-bt" data-a="lote">Preparar lote para a IA</button><span class="nl-sut" id="nl_lote">Frases que a regra não reconheceu. Mova você mesmo ou mande para a IA, sem acesso, nome nem data.</span></div>
+    return `<div class="nl-lote"><button type="button" class="nl-bt" data-a="lote">Enviar laudos para a IA</button><span class="nl-sut" id="nl_lote">${lidosIA ? `A IA já leu ${plural(lidosIA, "laudo", "laudos")} de ${regs.size}. ` : "A IA ainda não leu nenhum laudo. "}Vão só achados e conclusão, sem acesso, nome, data nem médico.</span></div>
+    <p class="nl-sut">Conclusões que ainda estão sem lugar:</p>
     ${l.slice(0, 200).map((x) => `<div class="nl-fi"><div>${esc(x.t)}${x.n > 1 ? ` <span class="nl-n">${x.n}</span>` : ""}</div><button type="button" class="nl-lk" data-a="mover" data-sig="${x.sig}">Mover para…</button><button type="button" class="nl-lk" data-a="ignorar" data-sig="${x.sig}">Não é alteração</button></div>`).join("") || '<p class="nl-vazio">Nada para classificar.</p>'}
     ${l.length > 200 ? `<p class="nl-sut">Mostrando 200 de ${l.length}.</p>` : ""}${foraN ? `<p class="nl-sut">${plural(foraN, "frase da conclusão ficou", "frases da conclusão ficaram")} de fora por não citar nenhuma alteração.</p>` : ""}`;
   }
@@ -176,7 +180,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
       h = nos.get(aba).filhos.map((id) => htmlRamo(id, auto)).join("") || '<p class="nl-vazio">Nada encontrado.</p>';
     }
     $("lista").innerHTML = h;
-    raiz.querySelectorAll(".nl-imgs").forEach(carregarImagens);
+    $("lista").querySelectorAll(".nl-imgs").forEach(carregarImagens);
     info();
     scrollTo(0, y);
   }
@@ -188,7 +192,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
     if (!r || !box.isConnected) return;
     const n = nImgs(r), marc = tem("imgs", h) ? ed.imgs[h].l.filter((i) => i < n) : [], tudo = box.dataset.todas === "1";
     const lista = marc.length && !tudo ? marc : [...Array(n).keys()];
-    box.innerHTML = lista.map((i) => `<figure class="nl-fig" data-i="${i}"><div class="nl-esp">imagem ${i + 1}…</div>${n > 1 ? `<button type="button" class="nl-mk" data-a="marcar" aria-pressed="${marc.includes(i)}" title="As imagens são do exame inteiro: marque as que mostram esta alteração">É deste achado</button>` : ""}</figure>`).join("")
+    box.innerHTML = lista.map((i) => `<figure class="nl-fig" data-i="${i}"><div class="nl-esp">imagem ${i + 1}…</div>${n > 1 && h ? `<button type="button" class="nl-mk" data-a="marcar" aria-pressed="${marc.includes(i)}" title="As imagens são do exame inteiro: marque as que mostram esta alteração">É deste achado</button>` : ""}</figure>`).join("")
       + (marc.length && marc.length < n ? `<button type="button" class="nl-lk" data-a="todas">${tudo ? "só as marcadas" : `mostrar todas (${n})`}</button>` : "");
     await Promise.all([...box.querySelectorAll(".nl-fig")].map(async (f) => {
       const i = +f.dataset.i, k = `${acc}_${i}`, esp = f.querySelector(".nl-esp");
@@ -289,20 +293,25 @@ export async function montarNotasLaudos(raiz, host = {}) {
     const r = await db.laudo(acc), el = $("laudo");
     if (!r || !vivo()) return;
     const par = (p) => p.map(({ t, b, i, u }) => { let x = esc(t).replace(/\n/g, "<br>"); if (b) x = `<b>${x}</b>`; if (i) x = `<i>${x}</i>`; if (u) x = `<u>${x}</u>`; return x; }).join("");
-    el.innerHTML = `<header><div><b>${esc(r.titulo || "Laudo")}</b><span class="nl-sut">${esc([r.medico, dataBr(r.data)].filter(Boolean).join(" · "))}</span></div><button type="button" class="nl-ac" data-a="copiar" data-t="${esc(acc)}" title="Copiar o acesso">${esc(acc)}</button><button type="button" class="bl-icone" data-a="fechaLaudo" aria-label="Fechar o laudo">×</button></header><div class="nl-folhao">${(r.pars || []).map((p) => `<p>${par(p)}</p>`).join("")}</div>`;
+    el.innerHTML = `<header><div><b>${esc(r.titulo || "Laudo")}</b><span class="nl-sut">${esc([r.medico, dataBr(r.data)].filter(Boolean).join(" · "))}</span></div><button type="button" class="nl-ac" data-a="copiar" data-t="${esc(acc)}" title="Copiar o acesso">${esc(acc)}</button><button type="button" class="bl-icone" data-a="fechaLaudo" aria-label="Fechar o laudo">×</button></header><div class="nl-folhao">${(r.pars || []).map((p) => `<p>${par(p)}</p>`).join("")}</div>${nImgs(r) ? `<div class="nl-imgs nl-imgs-laudo" data-acc="${esc(acc)}"></div>` : ""}`;
     el.hidden = false; el.scrollTop = 0;
+    el.querySelectorAll(".nl-imgs").forEach(carregarImagens);
   }
+  // o lote leva o banco inteiro da página (o script do repo privado pula o que a IA já leu)
   async function prepararLote() {
-    const g = window.BCBR?.glossario, l = montarLote(nos, todas().filter((e) => !tem("ocultos", hDe(e))), regs, { modelos: ia.modelos || {} });
-    const diz = (h) => { const el = $("lote"); if (el) el.innerHTML = h; };
-    if (!l.classificar.length && !l.modelos.length) return diz("Nada novo para a IA por enquanto.");
+    const g = window.BCBR?.glossario, diz = (h) => { const el = $("lote"); if (el) el.innerHTML = h; };
     if (!g) return diz("Sem ligação com o GitHub neste aparelho.");
-    diz("Gravando o lote…");
+    diz("Preparando os laudos…");
     try {
+      const laudos = new Map();
+      for (const acc of regs.keys()) { const x = laudoParaIA(await db.laudo(acc)); if (x) laudos.set(x.h, x); }
+      const faltam = [...laudos.keys()].filter((h) => !ia.laudos?.[h]).length;
+      if (!faltam) return diz("A IA já leu todos os laudos com alteração.");
+      diz("Enviando…");
       await g.gravar("mapa", [...nos.values()].map((n) => [n.id, n.pai, n.nome]));
-      await g.gravar("lote", { v: 1, em: new Date().toISOString(), ...l });
-      diz(`Pronto: ${plural(l.classificar.length, "frase", "frases")} e ${plural(l.modelos.length, "modelo", "modelos")}${l.restam ? ` (ficam ${l.restam} para o próximo)` : ""}. No Claude Code, peça: <b>classifica o glossário</b>`);
-    } catch (e) { diz(`Não consegui gravar o lote: ${esc(e.message)}`); }
+      await g.gravar("lote", { v: 2, em: new Date().toISOString(), laudos: [...laudos.values()] });
+      diz(`Pronto: ${plural(faltam, "laudo novo", "laudos novos")} para a IA ler. No Claude Code, peça: <b>classifica o glossário</b>`);
+    } catch (e) { diz(`Não consegui enviar: ${esc(e.message)}`); }
   }
 
   // ---------- eventos ----------
@@ -331,6 +340,13 @@ export async function montarNotasLaudos(raiz, host = {}) {
       box.dataset.todas = "1"; carregarImagens(box);
     },
   };
+  // clicar fora do laudo aberto só fecha (não abre nem fecha toggle por baixo); outro "ver laudo" troca de laudo
+  ouvir(document, "click", (ev) => {
+    const el = $("laudo");
+    if (!el || el.hidden || ev.target.closest("#nl_laudo,#bl_visor,#nl_toast,[data-a=laudo]")) return;
+    el.hidden = true;
+    if (raiz.contains(ev.target)) ev.stopPropagation();
+  }, { capture: true });
   ouvir(raiz, "click", (ev) => {
     if (!$("menu").hidden && !ev.target.closest("#nl_menu")) fechaMenu();
     if (ev.target.closest("#nl_menu,#nl_dlg,#bl_visor,#nl_toast")) return;

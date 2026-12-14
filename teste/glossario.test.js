@@ -47,17 +47,40 @@ test('repetidos se juntam e o melhor exemplo fica à frente; fixado vence',async
   men.find(e=>e.acc==='3').fixo=true;
   assert.equal(g.agrupar(men,regs).principais[0].melhor.acc,'3');
 });
-test('lote: só frase alterada, sem acesso, data nem nome; modelo só para o que repete',async()=>{
-  const g=await G,nos=g.lerMapa(),regs=new Map(),l=[];
-  const põe=r=>{regs.set(r.acc,r);l.push(...g.entradasDoLaudo(nos,r))};
-  põe(laudo('777123456',['x'],['Espessamento inespecífico do tecido pericraniano visto pelo Dr. Beto Teste em 12/03/2024, acesso 777123456.']));
-  põe(laudo('2',['x'],['Fulano Inventado']));
-  for(let i=0;i<9;i++)põe(laudo('m'+i,[i%2?'Nódulo extra-axial frontal com realce homogêneo.':'Lesão calcificada aderida à foice, sem edema associado.'],[i%2?'Meningioma frontal.':'Pequeno meningioma calcificado da foice.']));
-  const x=g.montarLote(nos,l,regs),s=JSON.stringify(x);
-  assert.equal(x.classificar.length,1);
-  for(const p of ['777123456','2024','Beto','Fulano','Ana Teste'])assert.ok(!s.includes(p),p);
-  assert.deepEqual(x.modelos.map(m=>[m.id,m.n,m.ex.length]),[['mening',9,2]]);
-  assert.equal(g.montarLote(nos,l,regs,{modelos:{mening:{n:9}}}).modelos.length,0);
+// formato real que falhou na 2.5.0 (frases reescritas): uma conclusão descrita em vários parágrafos
+const PONTE=laudo('5',['Lesão hemorrágica nodular junto ao pedúnculo cerebelar médio direito e ponte, com 10 mm.','A lesão tem halo de hemossiderina em SWI, inferindo lesão cavernomatosa com sangramento recente.',
+  'A lesão realça nas margens, o que pode vir a representar inflamação em torno do coágulo ou associação com anomalia de drenagem venosa (DVA).','Hipersinal no núcleo olivar direito, provável degeneração olivar hipertrófica por lesão do trato rubro olivar.',
+  'A perfusão mostrou hipoperfusão no hemisfério cerebelar direito, inferindo degeneração ponto-cerebelar.','A espectroscopia revelou discreta elevação da colina, inespecífica.','Deslocamento do trato córtico-espinhal direito, em íntimo contato com a lesão.','Pedúnculos cerebelares superiores íntegros.','Redução da espessura do trato rubro olivar direito.'],
+  ['1) Provável hemangioma cavernoso hemorrágico no pedúnculo cerebelar médio direito e ponte, com sangramento recente e hemossiderina.','2) Degeneração olivar hipertrófica direita, por lesão do trato rubro olivar.','3) Hipoperfusão cerebelar direita, inferindo degeneração ponto-cerebelar.']);
+test('várias frases dos achados vão para a mesma conclusão; hipótese não vira alteração',async()=>{
+  const g=await G,e=g.entradasDoLaudo(g.lerMapa(),PONTE);
+  assert.deepEqual(e.map(x=>x.nos),[['cavernoma'],['olivar'],['diasquise']]);
+  const l=e.map(x=>x.achados.split('\n').map(t=>t.split(' ').slice(0,3).join(' ')));
+  assert.deepEqual(l[0],['Lesão hemorrágica nodular','A lesão tem','A lesão realça','A espectroscopia revelou','Deslocamento do trato']);
+  assert.deepEqual(l[1],['Hipersinal no núcleo','Redução da espessura']);assert.deepEqual(l[2],['A perfusão mostrou']);
+});
+test('incidentais e residuais têm grupo próprio; tonsila calcificada é do pescoço',async()=>{
+  const g=await G,nos=g.lerMapa(),pai=t=>g.classificarFrase(nos,t).map(x=>nos.get(x.id).pai);
+  for(const [t,p] of [['Tonsilas palatinas proeminentes e simétricas, apresentando calcificações residuais bilaterais','cp-inc'],['Calcificações fisiológicas nos gânglios basais','cr-inc'],['Ossificação da foice cerebral, incidental: calcificação da foice','cr-inc'],
+    ['Granuloma calcificado residual frontal','cr-inc'],['Megacisterna magna','cr-inc'],['Neurocisticercose calcificada','cr-inf'],['Meningioma calcificado da foice','cr-tum']])assert.deepEqual(pai(t),[p],t);
+});
+test('leitura da IA por laudo: agrupa como ela disse, a correção dele vence e texto mudado volta para a fila',async()=>{
+  const g=await G,nos=g.lerMapa(),{h}=g.unidades(PONTE),laudos={[h]:[[['cavernoma'],[0],[0,1,2,5,6],3],[['olivar'],[1],[3,8],2]]};
+  const e=g.entradasDoLaudo(nos,PONTE,{laudos});
+  assert.deepEqual(e.map(x=>[x.nos[0],x.forca,x.q,x.achados.split('\n').length]),[['cavernoma',3,3,5],['olivar',3,2,2]]);
+  assert.equal(g.entradasDoLaudo(nos,PONTE,{laudos,dele:{decisoes:{[e[0].sig]:'mav'}}})[0].nos[0],'mav');
+  assert.equal(g.entradasDoLaudo(nos,PONTE,{laudos,dele:{decisoes:{[e[0].sig]:''}}}).length,1);
+  const outro={...PONTE,pars:[...PONTE.pars,P('Cisto aracnoide temporal.')]};
+  assert.notEqual(g.unidades(outro).h,h);
+});
+test('o que vai para a IA: só achados e conclusão, sem acesso, data, nome nem indicação',async()=>{
+  const g=await G,r=laudo('777123456',['Nódulo extra-axial frontal visto pelo Dr. Beto Teste em 12/03/2024, acesso 777123456. Sem realce.','Paciente com lesão frontal esquerda extensa.','Ventrículos de dimensões normais.'],['Meningioma frontal, conforme Ana Teste.']);
+  r.pars.splice(1,0,P('Indicação clínica:'),P('Queixa do Fulano Inventado.'));
+  const x=g.laudoParaIA(r),s=JSON.stringify(x);
+  for(const p of ['777123456','2024','Beto','Fulano','Queixa','Ana','Ventr'])assert.ok(!s.includes(p),p);
+  assert.match(s,/Sem realce/);assert.match(s,/lesão frontal esquerda extensa/);
+  assert.deepEqual(x.c.map(c=>c[0]),[0]);
+  assert.equal(g.laudoParaIA(laudo('1',['Ventrículos de dimensões normais.'],['Exame normal.'])),null);
 });
 test('termo da IA é texto simples, nunca regex; nó novo entra no mapa',async()=>{
   const g=await G;

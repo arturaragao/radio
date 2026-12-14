@@ -9,7 +9,7 @@ const semear=n=>`(async()=>{
     ['RM DE CRÂNIO','MR','Focos de hipersinal em T2/FLAIR na substância branca profunda, sem restrição à difusão.','Focos de gliose/microangiopatia, Fazekas 1.'],
     ['TC DOS SEIOS DA FACE','CT','Espessamento do revestimento mucoso dos seios maxilares e células etmoidais.','Sinusopatia maxilar e etmoidal.'],
     ['TC DO PESCOÇO','CT','Linfonodos cervicais aumentados à direita, o maior com centro necrótico, medindo 24 mm.','Linfonodomegalia necrótica no nível IIa direito.'],
-    ['TC DE MASTOIDES','CT','Material com densidade de partes moles preenchendo a cavidade timpânica.','Espessamento fictício inespecífico da região estudada.'],
+    ['TC DE MASTOIDES','CT','Densidade fictícia aumentada de partes moles na região estudada.','Espessamento fictício inespecífico da região estudada.'],
     ['TC DE TÓRAX','CT','Nódulo pulmonar.','Nódulo pulmonar.']];
   const regs=[];
   for(let i=0;i<${n};i++){const e=M[i%8],pars=[e[0],'Achados:',e[2],'Conclusão:',e[3]].map(t=>[{t}]);
@@ -54,7 +54,10 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
     await clica('.nl-fig [data-a=marcar]');await ate(`!!document.querySelector('.nl-mk[aria-pressed=true]')`,'marcar');
     await b.ev(`document.querySelector('.nl-fig img').click()`);await ate(`document.querySelector('#bl_visor').classList.contains('aberto')`,'visor');await clica('#bl_vFechar');
     await clica('.nl-ex [data-a=laudo]');await ate(`!document.querySelector('#nl_laudo').hidden`,'laudo');
-    assert.match(await txt('#nl_laudo'),/Conclusão:/);await foto('nl-laudo');await clica('[data-a=fechaLaudo]');
+    assert.match(await txt('#nl_laudo'),/Conclusão:/);await ate(`document.querySelectorAll('#nl_laudo .nl-fig img').length===2`,'imagens no fim do laudo');await foto('nl-laudo');
+    // clicar fora só fecha: o toggle embaixo do clique não muda
+    const antes=await b.ev(`document.querySelectorAll('#nl_lista [aria-expanded=true]').length`);await clica('[data-k="t:cr-isq"]>.nl-cab>.nl-seta');
+    assert.equal(await b.ev(`document.querySelector('#nl_laudo').hidden`),true);assert.equal(await b.ev(`document.querySelectorAll('#nl_lista [aria-expanded=true]').length`),antes);
     // jeitos de descrever, por médico
     await clica('[data-a=jeitos][data-no=microangio]');await ate(`document.querySelectorAll('.nl-jeitos section').length===2`,'jeitos');await foto('nl-jeitos');await clica('[data-a=jeitos][data-no=microangio]');
     // outra página e busca
@@ -69,6 +72,7 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
     await ate(`!!window.GL.edicoes&&JSON.parse(GL.edicoes).decisoes&&Object.values(JSON.parse(GL.edicoes).decisoes).some(x=>x.id==='colesteatoma')`,'edição gravada');
     assert.ok(!/91000\d\d/.test(await b.ev(`GL.edicoes`)),'acesso no repositório');
     await clica('[data-a=lote]');await ate(`!!window.GL.lote`,'lote');assert.ok(!/91000\d\d|Teste/.test(await b.ev(`GL.lote`)));
+    const n=await b.ev(`JSON.parse(GL.lote).laudos.length`);assert.equal(n,7);
     // recarregar: edição e toggles continuam; Banco de Laudos segue abrindo
     await clica('[data-aba=cp]');await ate(`!!document.querySelector('[data-k="t:cp-tem"]')`,'movido aparece no tema');
     await b.ev(`ntLaudosAbre()`);await ate(`document.querySelectorAll('.bl-area').length===2&&!document.querySelector('.nl')`,'banco');

@@ -297,3 +297,6 @@ main:has(.nt.laudos){max-width:none}
 .nl .nl-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;background:var(--texto);color:var(--cartao);border-radius:12px;padding:9px 14px;font-size:.88rem;max-width:calc(100vw - 24px)}
 .nl .nl-toast button{border:none;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:2px 4px}
 @media(max-width:600px){.nl{padding:0 10px 110px}.nl .nl-c,.nl .nl-par{padding-left:16px}.nl .nl-fig{width:calc(50% - 5px)}.nl .nl-fig img,.nl .nl-esp{height:150px}.nl .nl-no>.nl-cab{flex-wrap:wrap}.nl .nl-no>.nl-cab>.nl-tit{flex:1 1 calc(100% - 40px)}.nl .nl-cab:has(>.nl-seta[aria-expanded=false])>:is(.nl-bj,.nl-bj+.nl-mais){display:none}.nl .nl-no>.nl-cab>.nl-bj{margin-left:24px;opacity:1}.nl .nl-cab>.nl-mais,.nl .nl-solta>.nl-mais{opacity:1}.nl .nl-fi{flex-wrap:wrap}.nl .nl-fi>div{flex:1 1 100%}.nl .nl-toast{bottom:84px}}
+.nl .nl-cab:has(>.nl-seta[aria-expanded=false]) .nl-ach{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.nl .nl-imgs-laudo{padding:0 20px 60px;border-top:1px solid var(--borda);padding-top:16px}
+.nl .nl-folhao:has(+.nl-imgs-laudo){padding-bottom:16px}

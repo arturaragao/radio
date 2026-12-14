@@ -1,4 +1,4 @@
-// Banco CBR app 2.3.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.4.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -5765,7 +5765,7 @@ function ntAtlasAbre(area=''){
   const alvoArea=String(area||'');
   if(NT.atlas&&NT._atlasMod?.definirAreaFoco&&document.getElementById('nt_raiz')?.isConnected){
     NT.atlasArea=alvoArea;
-    document.title=NT.atlasArea?`${NT.atlasArea} — Atlas Vivo`:'Atlas Vivo';
+    document.title=NT.atlasArea?`${NT.atlasArea} — Atlas`:'Atlas';
     NT._atlasMod.definirAreaFoco(NT.atlasArea);
     document.querySelectorAll('#nt_lat .nt-pg-it[data-pg^="atlas-vivo"]').forEach(el=>{
       const ar=el.dataset.atlasArea||'';
@@ -5776,7 +5776,7 @@ function ntAtlasAbre(area=''){
   ntAntes();ntLaudosDesmonta();NT.visita=(NT.visita||0)+1;
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
   NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;NT.pagina=null;NT.paginaDados=null;NT.erro='';NT.carregando=false;NT.sujo=false;NT.latMov=false;NT.prel=false;NT.laudos=false;NT.atlas=true;NT.atlasArea=alvoArea;
-  document.title=NT.atlasArea?`${NT.atlasArea} — Atlas Vivo`:'Atlas Vivo';
+  document.title=NT.atlasArea?`${NT.atlasArea} — Atlas`:'Atlas';
   try{localStorage.setItem('bcbr_ultima_pagina',NT_ATLAS)}catch(e){}
   if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(NT_ATLAS));
   if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
@@ -6157,7 +6157,7 @@ function ntLateralHtml(){
   const prel=`<div class="nt-pg-it nt-pg-prel${NT.prel?' on':''}" data-pg="${NT_PREL}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_PREL))}" draggable="false" title="Somente leitura (repositório privado de laudos)" onclick="return ntPrelClique(event)">Preliminares</a></div>`;
   const laudosPg=`<div class="nt-pg-it nt-pg-prel${NT.laudos?' on':''}" data-pg="${NT_LAUDOS}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_LAUDOS))}" draggable="false" title="Banco de laudos (Google Drive)" onclick="return ntLaudosClique(event)">Banco de Laudos</a></div>`;
   const areasOrd=ntAtlasOrdemAreas();
-  const pastaAtlasHtml=`<section class="nt-pt nt-pt-atlas" data-pasta="atlas-vivo-pasta"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${abertas.has('atlas-vivo-pasta')}" onclick="ntPastaAlterna('atlas-vivo-pasta')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Atlas Vivo</span><span class="nt-pt-n">${areasOrd.length+1} páginas</span></button></div><div class="nt-pg-lista" data-sec="atlas" data-pasta="atlas-vivo-pasta"${!abertas.has('atlas-vivo-pasta')?' hidden':''}><div class="nt-pg-it nt-pg-prel${NT.atlas&&!NT.atlasArea?' on':''}" data-pg="${NT_ATLAS}" data-atlas-area="" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" title="Atlas Completo (Organizar aulas e áreas)" onclick="return ntAtlasClique(event,'')">Atlas Completo</a></div>${areasOrd.map(ar=>`<div class="nt-pg-it nt-pg-prel${NT.atlas&&NT.atlasArea===ar?' on':''}" data-pg="${NT_ATLAS}:${esc(ar)}" data-atlas-area="${esc(ar)}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" onclick="return ntAtlasClique(event,'${esc(ar)}')">${esc(ntAtlasNomeArea(ar))}</a></div>`).join('')}</div></section>`;
+  const pastaAtlasHtml=`<section class="nt-pt nt-pt-atlas" data-pasta="atlas-vivo-pasta"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${abertas.has('atlas-vivo-pasta')}" onclick="ntPastaAlterna('atlas-vivo-pasta')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Atlas</span><span class="nt-pt-n">${areasOrd.length+1} páginas</span></button></div><div class="nt-pg-lista" data-sec="atlas" data-pasta="atlas-vivo-pasta"${!abertas.has('atlas-vivo-pasta')?' hidden':''}><div class="nt-pg-it nt-pg-prel${NT.atlas&&!NT.atlasArea?' on':''}" data-pg="${NT_ATLAS}" data-atlas-area="" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" title="Atlas Completo (Organizar aulas e áreas)" onclick="return ntAtlasClique(event,'')">Atlas Completo</a></div>${areasOrd.map(ar=>`<div class="nt-pg-it nt-pg-prel${NT.atlas&&NT.atlasArea===ar?' on':''}" data-pg="${NT_ATLAS}:${esc(ar)}" data-atlas-area="${esc(ar)}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" onclick="return ntAtlasClique(event,'${esc(ar)}')">${esc(ntAtlasNomeArea(ar))}</a></div>`).join('')}</div></section>`;
   const ordEsp=ntOrdemEspLer();
   const itensDe=(xs,comPrel,pastaId)=>{
     const arr=xs.map(x=>({id:x.id,html:item(x)}));
@@ -6279,6 +6279,7 @@ document.addEventListener('keydown',e=>{
   if(document.querySelector('.nt-lemb-pop'))return;
   const bs=[NP,NT].find(x=>x?.ed&&x.el?.isConnected&&ntBselPos(x.ed.state).length);if(bs){e.preventDefault();e.stopPropagation();bs.ed.view.dispatch(ntBselMeta(bs.ed.state.tr,[]));return}   // Esc limpa a seleção de blocos
   const bb=[NP,NT].find(x=>x?.buscaEl);if(bb){e.preventDefault();e.stopPropagation();ntBuscaFecha(bb);return}   // Esc fecha a busca da página
+  if(NT.atlas&&document.querySelector('.nt-busca')&&NT._atlasMod?.fecharBuscaAtlas){e.preventDefault();e.stopPropagation();NT._atlasMod.fecharBuscaAtlas();return}
   if(e.target.closest?.('.nt-link'))return;   // o campo do link trata o próprio Esc
   if(document.querySelector('.nt-slash'))return;   // o menu "/" trata o Esc
   const pal=document.querySelector('.nt-paleta:not([hidden])');if(pal){e.preventDefault();e.stopPropagation();pal.hidden=true;return}
@@ -6484,6 +6485,7 @@ function ntBuscaFecha(c){
 }
 document.addEventListener('keydown',e=>{
   if(!((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&String(e.key).toLowerCase()==='f'))return;
+  if(!NP?.ed&&tela==='notas'&&NT.atlas&&NT._atlasMod?.abrirBuscaAtlas){e.preventDefault();e.stopPropagation();NT._atlasMod.abrirBuscaAtlas();return}
   const c=NP?.ed?NP:(tela==='notas'&&NT.ed&&NT.el?.isConnected?NT:null);if(!c)return;   // fora da aba Notas o Ctrl+F continua do navegador
   e.preventDefault();e.stopPropagation();ntBuscaAbre(c);
 },true);

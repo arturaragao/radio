@@ -61,19 +61,33 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   await ev("document.querySelector('#nt_lat [data-pg=\"atlas-vivo\"] a').click()");
   await ate("NT.atlas === true && !!document.querySelector('.atl-tgl-area')");
 
-  // Verifica que não existem botões Editar/Concluir e que summary com <b> usa .atl-sum-txt
+  // Verifica que não existem botões Editar/Concluir, nem busca/contadores, e que summary com <b> usa .atl-sum-txt e alça antes da seta
   const uiIni = await ev(`(() => {
     const sum = [...document.querySelectorAll('.atl-tgl-topico > summary')].find(s => s.textContent.includes('Vias de'));
     const sp = sum?.querySelector('.atl-sum-txt');
+    const alca = sum?.querySelector('.atl-alca');
+    const seta = sum?.querySelector('.atl-seta');
     return {
       semEditar: !document.querySelector('[data-atl-editar-inline]') && !document.querySelector('[data-atl-concluir]'),
+      semBuscaEContadores: !document.querySelector('#atl_busca') && !document.querySelector('.atl-meta-lin') && !document.querySelector('.atl-count'),
+      alcaAntesSeta: !!(alca && seta && (alca.compareDocumentPosition(seta) & Node.DOCUMENT_POSITION_FOLLOWING)),
       sumTemSpan: !!sp && !!sp.querySelector('b'),
       h1: document.querySelector('.atl-h1')?.textContent.trim()
     };
   })()`);
   assert.equal(uiIni.semEditar, true, 'sem botões Editar/Concluir');
+  assert.equal(uiIni.semBuscaEContadores, true, 'sem #atl_busca, .atl-meta-lin e .atl-count');
+  assert.equal(uiIni.alcaAntesSeta, true, 'alça .atl-alca posicionada à esquerda da seta .atl-seta');
   assert.equal(uiIni.sumTemSpan, true, 'summary envolve conteúdo inline em .atl-sum-txt');
-  assert.equal(uiIni.h1, 'Atlas Vivo');
+  assert.equal(uiIni.h1, 'Atlas');
+
+  // Testa Ctrl+F integrado no Atlas
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))");
+  await ate("!!document.querySelector('.nt-busca .nt-busca-in')");
+  await ev("(() => { const i = document.querySelector('.nt-busca .nt-busca-in'); i.value = 'Drenagem'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+  await ate("document.querySelector('.nt-busca .nt-busca-n')?.textContent.trim() === '1/1'");
+  await ev("document.querySelector('.nt-busca .nt-busca-in').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))");
+  await ate("!document.querySelector('.nt-busca')");
 
   // 2. Reordena áreas em Organizar Aulas (desce Tórax para depois de Neuro)
   await ev("document.querySelector('#atl_org_bt').click()");
@@ -158,7 +172,7 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
 
   // 7. Arrasto de área no Atlas Completo reordena áreas no DOM e na barra lateral
   await ev("document.querySelector('#nt_lat [data-pg=\"atlas-vivo\"] a').click()");
-  await ate("document.querySelector('.atl-h1')?.textContent.trim() === 'Atlas Vivo'");
+  await ate("document.querySelector('.atl-h1')?.textContent.trim() === 'Atlas'");
   const ordAntesDrag = await ev("[...document.querySelectorAll('.atl-tgl-area')].map(e => e.dataset.ordId)");
   assert.equal(ordAntesDrag.length, 2);
   await ev(`(() => {

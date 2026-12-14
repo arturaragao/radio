@@ -497,29 +497,30 @@ function renderPilaresHtml(nomeArea, mapaPilares, cfg, q, abertos) {
       const tMeta = multi ? `data-topico-chave="${esc(grp.chave)}"` : `data-aula-id="${esc(grp.contribuicoes[0].aulaId)}" data-bloco-id="${esc(grp.contribuicoes[0].blocoId)}"`;
       return `
         <details class="atl-tgl atl-tgl-topico" data-atl-key="${esc(tKey)}" data-ord-id="${esc(grp.chave)}"${tOpen ? ' open' : ''}>
-          <summary ${tMeta}><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-sum-txt">${sumHtml}</span>${badge}</summary>
+          <summary ${tMeta}><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true">▶</span><span class="atl-sum-txt">${sumHtml}</span></summary>
           <div class="atl-tgl-body">${contribsHtml}</div>
         </details>`;
     }).join('');
 
     pilaresHtml += `
       <details class="atl-tgl atl-tgl-pilar" data-atl-key="${esc(pKey)}" data-ord-id="${esc(nomePilar)}"${pOpen ? ' open' : ''}>
-        <summary data-pilar-key="${esc(pKey)}" data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-sum-txt">${esc(pNomeExib)}</span><span class="atl-count">${mapaTopicos.size}</span></summary>
+        <summary data-pilar-key="${esc(pKey)}" data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true">▶</span><span class="atl-sum-txt">${esc(pNomeExib)}</span></summary>
         <div class="atl-tgl-body">${topicosHtml}</div>
       </details>`;
   }
   return { pilaresHtml, nArea };
 }
 
-function pinta() {
+function pinta(semSalvarAbertos = false) {
   if (!_ctx || !_ctx.raiz?.isConnected) return;
   const { raiz, deps, cfg, aulas, organizando, busca, abertos, areaFoco } = _ctx;
 
-  // Guarda toggles abertos e desmonta editores antes de reconstruir o DOM
-  raiz.querySelectorAll('details[data-atl-key]').forEach(d => {
-    if (d.open) abertos.add(d.dataset.atlKey);
-    else abertos.delete(d.dataset.atlKey);
-  });
+  if (!semSalvarAbertos) {
+    raiz.querySelectorAll('details[data-atl-key]').forEach(d => {
+      if (d.open) abertos.add(d.dataset.atlKey);
+      else abertos.delete(d.dataset.atlKey);
+    });
+  }
   deps.desmontarEditorBloco?.();
 
   const ativas = aulas.filter(a => a.ativo);
@@ -586,26 +587,22 @@ function pinta() {
       const aNomeExib = cfg.nomesAreas?.[nomeArea] || nomeArea;
       arvoreHtml += `
         <details class="atl-tgl atl-tgl-area" data-atl-key="${esc(aKey)}" data-ord-id="${esc(nomeArea)}"${aOpen ? ' open' : ''}>
-          <summary data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-sum-txt"><b>${esc(aNomeExib)}</b></span><span class="atl-count">${nArea}</span></summary>
+          <summary data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true">▶</span><span class="atl-sum-txt"><b>${esc(aNomeExib)}</b></span></summary>
           <div class="atl-tgl-body">${pilaresHtml}</div>
         </details>`;
     }
   }
 
-  const tituloPagina = areaFoco ? (cfg.nomesAreas?.[areaFoco] || areaFoco) : 'Atlas Vivo';
+  const tituloPagina = areaFoco ? (cfg.nomesAreas?.[areaFoco] || areaFoco) : 'Atlas';
   raiz.innerHTML = `
     <div class="atl-pag">
       <div class="atl-head">
         <h1 class="nt-pagina-titulo atl-h1">${esc(tituloPagina)}</h1>
-        <div class="atl-bar">
-          <input type="search" class="atl-busca" id="atl_busca" placeholder="Filtrar tema, achado ou aula…" value="${esc(busca)}">
-          <button type="button" class="atl-org-bt${organizando ? ' on' : ''}" id="atl_org_bt">Organizar Aulas (${ativas.length}/${aulas.length})</button>
-        </div>
-        <div class="atl-meta-lin">${totalAulas} aulas · ${totalTopicos} tópicos · ${totalImgs} imagens</div>
+        <button type="button" class="atl-org-bt${organizando ? ' on' : ''}" id="atl_org_bt">Organizar Aulas</button>
       </div>
       ${orgHtml}
       <div class="atl-arvore">
-        ${arvoreHtml || `<p class="mut">${ativas.length ? 'Nenhum tópico encontrado para esse filtro.' : 'Nenhuma aula marcada. Clique em "Organizar Aulas" para escolher.'}</p>`}
+        ${arvoreHtml || `<p class="mut">${ativas.length ? 'Nenhum tópico encontrado.' : 'Nenhuma aula marcada. Clique em "Organizar Aulas" para escolher.'}</p>`}
       </div>
     </div>`;
 
@@ -616,17 +613,7 @@ function pinta() {
     pinta();
   });
 
-  const inp = raiz.querySelector('#atl_busca');
-  if (inp) {
-    inp.addEventListener('input', () => {
-      _ctx.busca = inp.value;
-      _ui.busca = _ctx.busca;
-      const pos = inp.selectionStart;
-      pinta();
-      const novo = raiz.querySelector('#atl_busca');
-      if (novo) { novo.focus(); try { novo.setSelectionRange(pos, pos); } catch (e) {} }
-    });
-  }
+  if (_buscaEl) atualizaBuscaContador();
 
   raiz.querySelectorAll('.atl-chk-aula').forEach(chk => chk.addEventListener('change', () => {
     const id = chk.dataset.id;
@@ -790,8 +777,98 @@ export function sincronizarAulaLocal(aulaId, pgAtual) {
   if (pgAtual.atualizado) aula.atualizado = pgAtual.atualizado;
 }
 
+let _buscaEl = null;
+let _buscaIdx = 0;
+let _buscaTimer = 0;
+
+function atualizaBuscaContador(rolar = false) {
+  if (!_buscaEl || !_ctx?.raiz) return;
+  const nEl = _buscaEl.querySelector('.nt-busca-n');
+  const q = norm(_ctx.busca);
+  _ctx.raiz.querySelectorAll('.atl-busca-atual').forEach(el => el.classList.remove('atl-busca-atual'));
+  if (!q) {
+    if (nEl) { nEl.textContent = ''; nEl.dataset.vazio = '0'; }
+    return;
+  }
+  const hits = [..._ctx.raiz.querySelectorAll('.atl-tgl-topico')];
+  if (!hits.length) {
+    if (nEl) { nEl.textContent = '0/0'; nEl.dataset.vazio = '1'; }
+    return;
+  }
+  _buscaIdx = ((_buscaIdx % hits.length) + hits.length) % hits.length;
+  const alvo = hits[_buscaIdx];
+  alvo.classList.add('atl-busca-atual');
+  if (nEl) { nEl.textContent = `${_buscaIdx + 1}/${hits.length}`; nEl.dataset.vazio = '0'; }
+  if (rolar) {
+    try { alvo.querySelector(':scope > summary')?.scrollIntoView({ block: 'center' }); } catch (e) {}
+  }
+}
+
+export function fecharBuscaAtlas() {
+  clearTimeout(_buscaTimer); _buscaTimer = 0;
+  if (_buscaEl) { _buscaEl.remove(); _buscaEl = null; }
+  _buscaIdx = 0;
+  if (_ctx && _ctx.busca) {
+    _ctx.busca = '';
+    _ui.busca = '';
+    pinta(true);
+  }
+}
+
+export function abrirBuscaAtlas() {
+  if (!_ctx?.raiz?.isConnected) return;
+  if (!_buscaEl) {
+    const b = document.createElement('div');
+    b.className = 'nt-busca';
+    b.setAttribute('role', 'search');
+    b.innerHTML = `<div class="nt-busca-c"><span class="nt-busca-ico" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input type="text" class="nt-busca-in" placeholder="Buscar no Atlas" aria-label="Buscar no Atlas" autocomplete="off" spellcheck="false"><span class="nt-busca-n" aria-live="polite"></span><span class="nt-busca-sep" aria-hidden="true"></span><button type="button" data-b="-1" title="Anterior (↑ ou Shift+Enter)" aria-label="Ocorrência anterior"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button><button type="button" data-b="1" title="Próxima (↓ ou Enter)" aria-label="Próxima ocorrência"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" data-b="x" title="Fechar (Esc)" aria-label="Fechar busca"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>`;
+    const inp = b.querySelector('input');
+    inp.value = _ctx.busca || '';
+    inp.addEventListener('input', () => {
+      clearTimeout(_buscaTimer);
+      const val = inp.value;
+      _buscaTimer = setTimeout(() => {
+        _buscaTimer = 0;
+        if (!_ctx) return;
+        _ctx.busca = val;
+        _ui.busca = val;
+        _buscaIdx = 0;
+        pinta(true);
+        atualizaBuscaContador(true);
+      }, 120);
+    });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharBuscaAtlas(); return; }
+      if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const dir = (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey)) ? -1 : 1;
+        _buscaIdx += dir;
+        atualizaBuscaContador(true);
+      }
+    });
+    b.addEventListener('click', e => {
+      const bt = e.target.closest('button[data-b]');
+      if (!bt) return;
+      const ac = bt.dataset.b;
+      if (ac === 'x') { fecharBuscaAtlas(); return; }
+      _buscaIdx += Number(ac);
+      atualizaBuscaContador(true);
+      inp.focus();
+    });
+    const hostBusca = _ctx.raiz.parentElement || _ctx.raiz;
+    hostBusca.insertBefore(b, hostBusca.firstChild);
+    _buscaEl = b;
+  }
+  const inp = _buscaEl.querySelector('input');
+  if (inp) { inp.focus(); inp.select(); }
+  atualizaBuscaContador(false);
+}
+
 export function desmontarAtlasVivo() {
   _gen++;
+  clearTimeout(_buscaTimer); _buscaTimer = 0;
+  if (_buscaEl) { _buscaEl.remove(); _buscaEl = null; }
+  _buscaIdx = 0;
   try { _ctx?.deps?.desmontarEditorBloco?.(); } catch (e) {}
   _ctx = null;
 }

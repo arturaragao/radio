@@ -157,6 +157,7 @@ function ntBuscaFecha(c){
 }
 document.addEventListener('keydown',e=>{
   if(!((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&String(e.key).toLowerCase()==='f'))return;
+  if(!NP?.ed&&tela==='notas'&&NT.atlas&&NT._atlasMod?.abrirBuscaAtlas){e.preventDefault();e.stopPropagation();NT._atlasMod.abrirBuscaAtlas();return}
   const c=NP?.ed?NP:(tela==='notas'&&NT.ed&&NT.el?.isConnected?NT:null);if(!c)return;   // fora da aba Notas o Ctrl+F continua do navegador
   e.preventDefault();e.stopPropagation();ntBuscaAbre(c);
 },true);

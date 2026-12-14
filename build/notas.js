@@ -81,7 +81,7 @@ function ntNotaParaBloco(n){
     {type:'detailsSummary',...(String(n.titulo||'').trim()?{content:ntTxt(String(n.titulo).trim())}:{})},
     {type:'detailsContent',content:cont.length?cont:[ntPar('')]}]}};
 }
-function ntAntes(){if(NT.ed&&NT.sujo)ntSalvaDoc();ntTituloSalva();if(NP)ntPeekAntes(NP);if(NT._atlasEd?.ed&&NT._atlasEd.sujo)NT._atlasEd._salvaBloco?.()}
+function ntAntes(){if(NT.ed&&NT.sujo)ntSalvaDoc();ntTituloSalva();if(NP)ntPeekAntes(NP);if(NT._atlasEds)for(const c of NT._atlasEds.values())if(c?.ed&&c.sujo)c._salvaBloco?.()}
 function ntTemPendentes(){return (SyncNotas.resumo?SyncNotas.resumo():SyncNotas.estado()).pendentes>0}
 function ntSync(){return SyncNotas.enviar()}
 function ntSalvaDoc(c=NT){   // c: contexto do editor (NT = página principal; NP = painel flutuante; mini = Atlas inline)
@@ -2702,7 +2702,7 @@ function ntPastaAlterna(id){if(!(NT.pastasAbertas instanceof Set))ntPastasAberta
 function ntPastasAbertasInit(){
   const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const l=ntPastas().find(p=>norm(p.titulo)==='laudos');
-  NT.pastasAbertas=new Set(l?[l.id]:[]);
+  NT.pastasAbertas=new Set(['atlas-vivo-pasta',...(l?[l.id]:[])]);
   return NT.pastasAbertas;
 }
 function ntPastaMove(id,ref,depois){ntPastasMuda(l=>{const a=l.find(p=>p.id===id);if(!a)return;const sec=l.filter(p=>p.id!==id).sort(ntPgOrdem);let i=sec.findIndex(p=>p.id===ref);if(i<0)i=sec.length;else if(depois)i++;sec.splice(i,0,a);sec.forEach((p,n)=>{if(p.ordem!==(n+1)*10){p.ordem=(n+1)*10;p.atualizado=ntAgora()}})})}
@@ -2829,40 +2829,88 @@ function ntPaginaMove(id,ref,depois,pasta){
 const NT_PREL='preliminares';
 const NT_LAUDOS='banco-laudos';
 const NT_ATLAS='atlas-vivo';
-let ntAtlasEdGen=0;
-function ntAtlasEditorDesmonta(){
-  ntAtlasEdGen++;
-  const c=NT._atlasEd;if(!c)return;NT._atlasEd=null;
-  clearTimeout(c.timer);c.timer=0;clearTimeout(c._barraT);clearTimeout(c._tabT);
-  if(c.idleId&&typeof cancelIdleCallback==='function')cancelIdleCallback(c.idleId);
-  try{if(c.ed&&c.sujo&&c._salvaBloco)c._salvaBloco()}catch(e){}
-  try{c.ed?.destroy()}catch(e){}
-  c.ed=null;c.barra?.remove();c.el?.remove();
+const NT_ATLAS_AREAS=['Tórax','Neuro e Cabeça & Pescoço','Abdome','Mama','MSK','Geral'];
+function ntAtlasOrdemAreas(){
+  let ord=SM.d?.notasAtlas?.ordemAreas;
+  if(!Array.isArray(ord)||!ord.length){
+    try{ord=JSON.parse(localStorage.getItem('bcbr_notas_atlas_v1')||'null')?.ordemAreas}catch(e){ord=null}
+  }
+  const validas=Array.isArray(ord)?ord.filter(a=>NT_ATLAS_AREAS.includes(a)):[];
+  for(const a of NT_ATLAS_AREAS)if(!validas.includes(a))validas.push(a);
+  return validas;
 }
-function ntAtlasDesmonta(){ntAtlasEditorDesmonta();NT._atlasRaiz=null;try{NT._atlasMod?.desmontarAtlasVivo?.()}catch(e){}}
+function ntAtlasNomeArea(ar){
+  const n=SM.d?.notasAtlas?.nomesAreas?.[ar];
+  return (typeof n==='string'&&n.trim())?n.trim():ar;
+}
+function ntAtlasEditorDesmonta(key){
+  if(!NT._atlasEds)NT._atlasEds=new Map();
+  const fechaUm=k=>{
+    const c=NT._atlasEds.get(k);if(!c)return;
+    NT._atlasEds.delete(k);
+    clearTimeout(c.timer);c.timer=0;clearTimeout(c._barraT);clearTimeout(c._tabT);
+    if(c.idleId&&typeof cancelIdleCallback==='function')cancelIdleCallback(c.idleId);
+    try{if(c.ed&&c.sujo&&c._salvaBloco)c._salvaBloco()}catch(e){}
+    try{c.ed?.destroy()}catch(e){}
+    if(NT._atlasEdAtivo===c){NT._atlasEdAtivo=null;const sl=document.getElementById('nt_barra');if(sl&&c.barra&&sl.contains(c.barra))sl.replaceChildren()}
+    c.ed=null;c.barra?.remove();c.el?.remove();
+  };
+  if(key){fechaUm(key);return}
+  NT._atlasEdGen=(NT._atlasEdGen||0)+1;
+  for(const k of [...NT._atlasEds.keys()])fechaUm(k);
+  NT._atlasEdAtivo=null;
+  const sl=document.getElementById('nt_barra');if(sl&&NT.atlas)sl.replaceChildren();
+}
+function ntAtlasDesmonta(){ntAtlasEditorDesmonta();NT._atlasPgCache?.clear();NT._atlasRaiz=null;try{NT._atlasMod?.desmontarAtlasVivo?.()}catch(e){}}
 async function ntAtlasMonta(){
   const raiz=document.getElementById('nt_raiz');if(!raiz||!NT.atlas||NT._atlasRaiz===raiz)return;
+  ntAtlasEditorDesmonta();
   NT._atlasRaiz=raiz;
+  if(!NT._atlasEds)NT._atlasEds=new Map();
+  if(!NT._atlasPgCache)NT._atlasPgCache=new Map();
   try{
     const mod=NT._atlasMod||(NT._atlasMod=await import('./atlas/atlas-app.js?v='+encodeURIComponent(window.BCBR_VERSAO||'1')));
     if(!NT.atlas||!raiz.isConnected)return;
     await mod.montarAtlasVivo(raiz,{
       listarPaginas:()=>ntPaginasMeta(),
       listarPastas:()=>ntPastas(),
-      abrirPagina:async id=>{let p=await SyncNotas.abrirPaginaCache?.(id);if(!p){await SyncNotas.listarPaginas();p=await SyncNotas.abrirPagina(id)}return p},
+      abrirPagina:async id=>{let p=await SyncNotas.abrirPaginaCache?.(id);if(!p){await SyncNotas.listarPaginas();p=await SyncNotas.abrirPagina(id)}if(p)NT._atlasPgCache.set(id,p);return p},
       abrirNoPeek:(id)=>ntPeekAbre(id),
       abrirPaginaInteira:(id)=>ntPainelAbre(id),
       lerConfig:()=>SM.d?.notasAtlas||null,
       salvarConfig:cfg=>{if(SM.d)smMudar(d=>{d.notasAtlas=cfg},'notasAtlas')},
+      atualizarLateral:()=>ntLateralPinta(),
+      areaFoco:()=>NT.atlasArea||'',
       abrirZoom:(u,lista,idx)=>{if(typeof zoom==='function')zoom(u,lista,idx)},
       toast:t=>{if(typeof toast==='function')toast(t)},
-      desmontarEditorBloco:()=>ntAtlasEditorDesmonta(),
-      montarEditorBloco:async(hostEl,aulaId,blocoId,onSalvo)=>{
-        ntAtlasEditorDesmonta();
-        const myGen=++ntAtlasEdGen;
-        let pg=await SyncNotas.abrirPaginaCache?.(aulaId);
+      desmontarEditorBloco:(key)=>ntAtlasEditorDesmonta(key),
+      salvarTituloBloco:async(aulaId,blocoId,novoTexto)=>{
+        const txt=String(novoTexto||'').trim();if(!txt)return false;
+        let pg=NT._atlasPgCache?.get(aulaId)||await SyncNotas.abrirPaginaCache?.(aulaId);
         if(!pg){await SyncNotas.listarPaginas();pg=await SyncNotas.abrirPagina(aulaId)}
-        if(myGen!==ntAtlasEdGen||!pg||!hostEl.isConnected)return;
+        pg=NT._atlasPgCache?.get(aulaId)||pg;
+        if(!pg)return false;
+        const idx=(pg.doc?.blocos||[]).findIndex(b=>b.id===blocoId);if(idx<0)return false;
+        const agora=ntAgora(),blocos=[...(pg.doc?.blocos||[])],b0=blocos[idx],det=b0.conteudo;
+        if(!det||det.type!=='details'||!Array.isArray(det.content))return false;
+        blocos[idx]={...b0,atualizado:agora,conteudo:{...det,content:[{type:'detailsSummary',content:[{type:'text',text:txt}]},det.content[1]]}};
+        const pgAtual={...pg,doc:{v:1,blocos},atualizado:agora};
+        NT._atlasPgCache?.set(aulaId,pgAtual);
+        SyncNotas.salvarPagina(pgAtual);
+        ntMemGuarda(aulaId,pgAtual);
+        NT._atlasMod?.sincronizarAulaLocal?.(aulaId,pgAtual);
+        return true;
+      },
+      montarEditorBloco:async(hostEl,aulaId,blocoId)=>{
+        if(!hostEl||!hostEl.isConnected)return;
+        const key=aulaId+'::'+blocoId;
+        ntAtlasEditorDesmonta(key);
+        let pg=NT._atlasPgCache?.get(aulaId)||await SyncNotas.abrirPaginaCache?.(aulaId);
+        if(!pg){await SyncNotas.listarPaginas();pg=await SyncNotas.abrirPagina(aulaId)}
+        pg=NT._atlasPgCache?.get(aulaId)||pg;
+        if(!NT.atlas||!hostEl.isConnected||hostEl.dataset.atlMontado!=='1')return;
+        if(!pg)return;
+        NT._atlasPgCache?.set(aulaId,pg);
         const idx=(pg.doc?.blocos||[]).findIndex(b=>b.id===blocoId);
         if(idx<0)return;
         const blk=pg.doc.blocos[idx];
@@ -2870,46 +2918,73 @@ async function ntAtlasMonta(){
         if(!Array.isArray(corpoOrig))return;
         const mini=Object.assign(ntCtx(),{pagina:aulaId,paginaDados:pg});
         const salvaBloco=()=>{
-          if(!mini.ed||!mini.paginaDados)return;
+          if(!mini.ed)return;
           clearTimeout(mini.timer);mini.timer=0;mini.sujo=false;
+          const base=NT._atlasPgCache?.get(aulaId)||mini.paginaDados;
+          if(!base)return;
           const novoCorpo=ntLazyJson(mini)?.content||[];
           if(!novoCorpo.length)return;
           const agora=ntAgora();
-          const blocos=[...(mini.paginaDados.doc?.blocos||[])];
-          const b0=blocos[idx];if(!b0||b0.id!==blocoId)return;
-          const det=b0.conteudo;
-          blocos[idx]={...b0,atualizado:agora,conteudo:{...det,content:[det.content[0],{type:'detailsContent',content:novoCorpo}]}};
-          const pgAtual={...mini.paginaDados,doc:{v:1,blocos},atualizado:agora};
+          const blocos=[...(base.doc?.blocos||[])];
+          const bIdx=blocos.findIndex(b=>b.id===blocoId);if(bIdx<0)return;
+          const b0=blocos[bIdx],det=b0.conteudo;
+          blocos[bIdx]={...b0,atualizado:agora,conteudo:{...det,content:[det.content[0],{type:'detailsContent',content:novoCorpo}]}};
+          const pgAtual={...base,doc:{v:1,blocos},atualizado:agora};
           mini.paginaDados=pgAtual;
+          NT._atlasPgCache?.set(aulaId,pgAtual);
           SyncNotas.salvarPagina(pgAtual);
           ntMemGuarda(aulaId,pgAtual);
-          if(typeof onSalvo==='function')onSalvo();
+          NT._atlasMod?.sincronizarAulaLocal?.(aulaId,pgAtual);
         };
         mini._salvaBloco=salvaBloco;
-        NT._atlasEd=mini;
-        ntEditor(mini,corpoOrig.map((n,i)=>({id:blocoId+'_e'+i,atualizado:blk.atualizado,conteudo:n})),()=>{
-          mini.sujo=true;clearTimeout(mini.timer);mini.timer=setTimeout(salvaBloco,600);
-        });
+        NT._atlasEds.set(key,mini);
+        ntEditor(mini,corpoOrig.map((n,i)=>({id:blocoId+'_e'+i,atualizado:blk.atualizado,conteudo:n})),salvaBloco);
+        if(!hostEl.isConnected||hostEl.dataset.atlMontado!=='1'){ntAtlasEditorDesmonta(key);return}
         ntBarra(mini);ntBarraPinta(mini);
-        const slot=document.createElement('div');slot.className='atl-ed-barra';slot.appendChild(mini.barra);
-        hostEl.replaceChildren(slot,mini.el);
-        mini.ed.commands.focus();
+        const ativaBarra=()=>{
+          if(!NT.atlas||!mini.barra)return;
+          if(NT._atlasEdAtivo&&NT._atlasEdAtivo!==mini){
+            const pAnt=NT._atlasEdAtivo.barra?.querySelector('.nt-paleta');if(pAnt)pAnt.hidden=true;
+          }
+          const sl=document.getElementById('nt_barra');
+          if(sl&&sl.firstElementChild!==mini.barra)sl.replaceChildren(mini.barra);
+          NT._atlasEdAtivo=mini;
+          ntBarraPinta(mini);
+        };
+        mini.ed.on('focus',ativaBarra);
+        mini.ed.on('blur',()=>{if(mini.sujo)salvaBloco()});
+        mini.el.addEventListener('pointerdown',ativaBarra);
+        hostEl.replaceChildren(mini.el);
+        const sl=document.getElementById('nt_barra');
+        if(sl&&!sl.firstElementChild)ativaBarra();
       },
     });
   }catch(e){
     if(raiz.isConnected)raiz.innerHTML=`<div class="card"><p class="mut">Erro ao carregar Atlas: ${esc(e.message)}</p></div>`;
   }
 }
-function ntAtlasAbre(){
-  if(!SM.d)return;ntAntes();ntLaudosDesmonta();NT.visita=(NT.visita||0)+1;
+function ntAtlasAbre(area=''){
+  if(!SM.d)return;
+  const alvoArea=String(area||'');
+  if(NT.atlas&&NT._atlasMod?.definirAreaFoco&&document.getElementById('nt_raiz')?.isConnected){
+    NT.atlasArea=alvoArea;
+    document.title=NT.atlasArea?`${NT.atlasArea} — Atlas Vivo`:'Atlas Vivo';
+    NT._atlasMod.definirAreaFoco(NT.atlasArea);
+    document.querySelectorAll('#nt_lat .nt-pg-it[data-pg^="atlas-vivo"]').forEach(el=>{
+      const ar=el.dataset.atlasArea||'';
+      el.classList.toggle('on',NT.atlas&&ar===NT.atlasArea);
+    });
+    return;
+  }
+  ntAntes();ntLaudosDesmonta();NT.visita=(NT.visita||0)+1;
   NT._progId=(NT._progId||0)+1;NT._progResto=null;NT._progFlush=null;
-  NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;NT.pagina=null;NT.paginaDados=null;NT.erro='';NT.carregando=false;NT.sujo=false;NT.latMov=false;NT.prel=false;NT.laudos=false;NT.atlas=true;
-  document.title='Atlas Vivo';
+  NT.ed?.destroy();NT.ed=null;NT.el=null;NT.barra=null;NT.shown=null;NT.pagina=null;NT.paginaDados=null;NT.erro='';NT.carregando=false;NT.sujo=false;NT.latMov=false;NT.prel=false;NT.laudos=false;NT.atlas=true;NT.atlasArea=alvoArea;
+  document.title=NT.atlasArea?`${NT.atlasArea} — Atlas Vivo`:'Atlas Vivo';
   try{localStorage.setItem('bcbr_ultima_pagina',NT_ATLAS)}catch(e){}
   if(typeof history!=='undefined')history.replaceState(null,'',ntAbaUrl(NT_ATLAS));
   if(typeof go==='function'&&tela!=='notas')go('notas');else if(typeof render==='function')render();
 }
-function ntAtlasClique(e){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntAtlasAbre();return false}
+function ntAtlasClique(e,area=''){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntAtlasAbre(area);return false}
 function ntLaudosDesmonta(){NT._laudosRaiz=null;try{NT._laudosMod?.desmontarBancoLaudos?.()}catch(e){}}
 async function ntLaudosMonta(){
   const raiz=document.getElementById('nt_raiz');if(!raiz||!NT.laudos||NT._laudosRaiz===raiz)return;
@@ -3282,19 +3357,18 @@ function ntLateralHtml(){
   const abertas=NT.pastasAbertas instanceof Set?NT.pastasAbertas:ntPastasAbertasInit();
   const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const pastaLaudos=ntPastas().find(p=>norm(p.titulo)==='laudos');
-  const pastaAtlas=ntPastas().find(p=>norm(p.titulo)==='atlas');
   const prel=`<div class="nt-pg-it nt-pg-prel${NT.prel?' on':''}" data-pg="${NT_PREL}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_PREL))}" draggable="false" title="Somente leitura (repositório privado de laudos)" onclick="return ntPrelClique(event)">Preliminares</a></div>`;
   const laudosPg=`<div class="nt-pg-it nt-pg-prel${NT.laudos?' on':''}" data-pg="${NT_LAUDOS}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_LAUDOS))}" draggable="false" title="Banco de laudos (Google Drive)" onclick="return ntLaudosClique(event)">Banco de Laudos</a></div>`;
-  const atlasPg=`<div class="nt-pg-it nt-pg-prel${NT.atlas?' on':''}" data-pg="${NT_ATLAS}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" title="Atlas Vivo das Aulas (sincronizado)" onclick="return ntAtlasClique(event)">Atlas (Aulas)</a></div>`;
+  const areasOrd=ntAtlasOrdemAreas();
+  const pastaAtlasHtml=`<section class="nt-pt nt-pt-atlas" data-pasta="atlas-vivo-pasta"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${abertas.has('atlas-vivo-pasta')}" onclick="ntPastaAlterna('atlas-vivo-pasta')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Atlas Vivo</span><span class="nt-pt-n">${areasOrd.length+1} páginas</span></button></div><div class="nt-pg-lista" data-sec="atlas" data-pasta="atlas-vivo-pasta"${!abertas.has('atlas-vivo-pasta')?' hidden':''}><div class="nt-pg-it nt-pg-prel${NT.atlas&&!NT.atlasArea?' on':''}" data-pg="${NT_ATLAS}" data-atlas-area="" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" title="Atlas Completo (Organizar aulas e áreas)" onclick="return ntAtlasClique(event,'')">Atlas Completo</a></div>${areasOrd.map(ar=>`<div class="nt-pg-it nt-pg-prel${NT.atlas&&NT.atlasArea===ar?' on':''}" data-pg="${NT_ATLAS}:${esc(ar)}" data-atlas-area="${esc(ar)}" data-esp="1"><a class="nt-pg-nome" href="${esc(ntAbaUrl(NT_ATLAS))}" draggable="false" onclick="return ntAtlasClique(event,'${esc(ar)}')">${esc(ntAtlasNomeArea(ar))}</a></div>`).join('')}</div></section>`;
   const ordEsp=ntOrdemEspLer();
-  const itensDe=(xs,comPrel,pastaId,comAtlas)=>{
+  const itensDe=(xs,comPrel,pastaId)=>{
     const arr=xs.map(x=>({id:x.id,html:item(x)}));
-    if(comAtlas)arr.unshift({id:NT_ATLAS,html:atlasPg});
     if(comPrel){
       const i=xs.findIndex(x=>norm(x.titulo)==='notas usg');
       arr.splice(i<0?arr.length:i+1,0,{id:NT_PREL,html:prel},{id:NT_LAUDOS,html:laudosPg});
     }
-    if(comPrel||comAtlas){
+    if(comPrel){
       const ord=ordEsp[pastaId||''];
       if(Array.isArray(ord)&&ord.length){
         const idx=id=>{const k=ord.indexOf(id);return k<0?1e6:k};
@@ -3303,8 +3377,8 @@ function ntLateralHtml(){
     }
     return arr.map(x=>x.html).join('');
   };
-  const pastas=[...ntPastas()].filter(f=>{const t=todas.filter(x=>ntPastaDa(x)===f.id);return !(t.length&&t.every(x=>x.oculta))||f===pastaAtlas}).sort(ntPgOrdem).map(p=>`<section class="nt-pt" data-pasta="${esc(p.id)}"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${abertas.has(p.id)}" onclick="ntPastaAlterna('${esc(p.id)}')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(p.titulo)}</span><span class="nt-pt-n">${(n=>n===1?'1 página':n+' páginas')(todas.filter(x=>!x.oculta&&ntPastaDa(x)===p.id).length+(p===pastaAtlas?1:0))}</span></button><button type="button" class="nt-pt-ic" title="Renomear pasta" aria-label="Renomear pasta" onclick="ntPastaForm('${esc(p.id)}','renomear')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.4 1.4 0 0 1 2 2L5.6 12l-2.8.8.8-2.8 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="nt-pt-ic nt-pt-del" title="Excluir pasta" aria-label="Excluir pasta" onclick="ntPastaForm('${esc(p.id)}','excluir')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 4.2h10.4M6 4.2V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.2m-5.8 0 .6 8.3a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.6-8.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${form(p.id)}<div class="nt-pg-lista" data-sec="pg" data-pasta="${esc(p.id)}"${!abertas.has(p.id)?' hidden':''}>${itensDe(res.filter(x=>ntPastaDa(x)===p.id),p===pastaLaudos,p.id,p===pastaAtlas)||'<p class="mut nt-pg-vazio">Pasta vazia</p>'}</div></section>`).join('');
-  return `<div class="nt-lat-topo"><b>Páginas</b><button type="button" class="nt-lat-x" onclick="ntLateralAlterna()" aria-label="Fechar lista de páginas" title="Fechar">✕</button></div><div class="nt-lat-acoes"><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">+ Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">+ Pasta</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div>${form('')}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${itensDe(res.filter(p=>!ntPastaDa(p)),!pastaLaudos,'',!pastaAtlas)}</div><div class="nt-pastas">${pastas}</div>`;
+  const pastas=[...ntPastas()].filter(f=>{const t=todas.filter(x=>ntPastaDa(x)===f.id);return !(t.length&&t.every(x=>x.oculta))}).sort(ntPgOrdem).map(p=>`<section class="nt-pt" data-pasta="${esc(p.id)}"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${abertas.has(p.id)}" onclick="ntPastaAlterna('${esc(p.id)}')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(p.titulo)}</span><span class="nt-pt-n">${(n=>n===1?'1 página':n+' páginas')(todas.filter(x=>!x.oculta&&ntPastaDa(x)===p.id).length)}</span></button><button type="button" class="nt-pt-ic" title="Renomear pasta" aria-label="Renomear pasta" onclick="ntPastaForm('${esc(p.id)}','renomear')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.4 1.4 0 0 1 2 2L5.6 12l-2.8.8.8-2.8 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="nt-pt-ic nt-pt-del" title="Excluir pasta" aria-label="Excluir pasta" onclick="ntPastaForm('${esc(p.id)}','excluir')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 4.2h10.4M6 4.2V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.2m-5.8 0 .6 8.3a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.6-8.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${form(p.id)}<div class="nt-pg-lista" data-sec="pg" data-pasta="${esc(p.id)}"${!abertas.has(p.id)?' hidden':''}>${itensDe(res.filter(x=>ntPastaDa(x)===p.id),p===pastaLaudos,p.id)||'<p class="mut nt-pg-vazio">Pasta vazia</p>'}</div></section>`).join('');
+  return `<div class="nt-lat-topo"><b>Páginas</b><button type="button" class="nt-lat-x" onclick="ntLateralAlterna()" aria-label="Fechar lista de páginas" title="Fechar">✕</button></div><div class="nt-lat-acoes"><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">+ Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">+ Pasta</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div>${form('')}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${itensDe(res.filter(p=>!ntPastaDa(p)),!pastaLaudos,'')}</div><div class="nt-pastas">${pastaAtlasHtml}${pastas}</div>`;
 }
 function ntLateralPinta(){
   if(NTD)return;const el=document.getElementById('nt_lat');if(!el)return;
@@ -3315,18 +3389,19 @@ function ntLateralPinta(){
 }
 // Arrastar (mouse: segurando o item e movendo; toque: pela alça ⋮⋮). O alvo é decidido pelo meio das linhas da mesma seção.
 let NTD=null,ntEngole=false;
+const ntEhEspId=id=>id===NT_PREL||id===NT_LAUDOS||id===NT_ATLAS||String(id||'').startsWith(NT_ATLAS+':');
 function ntArrastoMarca(){
   const d=NTD;if(!d)return null;
   document.querySelectorAll('#nt_lat .alvo-antes,#nt_lat .alvo-depois,#nt_lat .alvo-pasta').forEach(x=>x.classList.remove('alvo-antes','alvo-depois','alvo-pasta'));
-  const ehEsp=d.id===NT_PREL||d.id===NT_LAUDOS||d.id===NT_ATLAS;
+  const ehEsp=ntEhEspId(d.id);
   if(!d.pasta&&!ehEsp){
     const el=document.elementFromPoint(d.x,d.y),cab=el?.closest('.nt-pt-cab'),lista=el?.closest('.nt-pg-lista');
-    if(cab){const pasta=cab.parentElement.dataset.pasta;cab.classList.add('alvo-pasta');return {pasta}}
-    if(lista&&lista.dataset.sec===d.lista.dataset.sec)d.destino=lista;else d.destino=d.lista;
+    if(cab&&!cab.parentElement.classList.contains('nt-pt-atlas')){const pasta=cab.parentElement.dataset.pasta;cab.classList.add('alvo-pasta');return {pasta}}
+    if(lista&&lista.dataset.sec===d.lista.dataset.sec&&!lista.closest('.nt-pt-atlas'))d.destino=lista;else d.destino=d.lista;
   }else if(ehEsp){
     d.destino=d.lista;
   }
-  const dest=d.pasta?d.lista:d.destino||d.lista,outros=[...dest.children].filter(x=>x!==d.it&&x.matches(d.pasta?'.nt-pt':'.nt-pg-it'));
+  const dest=d.pasta?d.lista:d.destino||d.lista,outros=[...dest.children].filter(x=>x!==d.it&&x.matches(d.pasta?'.nt-pt:not(.nt-pt-atlas)':'.nt-pg-it'));
   if(!outros.length){dest.classList.add('alvo-pasta');return d.pasta?null:{pasta:dest.dataset.pasta}}
   const ref=outros.find(x=>{const r=x.getBoundingClientRect();return d.y<r.top+r.height/2}),alvo=ref||outros[outros.length-1];
   alvo.classList.add(ref?'alvo-antes':'alvo-depois');return {ref:d.pasta?alvo.dataset.pasta:alvo.dataset.pg,depois:!ref,...(!d.pasta&&dest.dataset.sec!=='fix'?{pasta:dest.dataset.pasta}:{})};
@@ -3337,14 +3412,14 @@ function ntArrastoFim(aplica){
   if(d.ativo){ntEngole=true;setTimeout(()=>{ntEngole=false},100);if(aplica&&d.alvo){
     if(d.pasta)ntPastaMove(d.id,d.alvo.ref,d.alvo.depois);
     else{
-      const dest=d.destino||d.lista,ehEsp=d.id===NT_PREL||d.id===NT_LAUDOS||d.id===NT_ATLAS;
+      const dest=d.destino||d.lista,ehEsp=ntEhEspId(d.id);
       if(ehEsp||dest.querySelector('[data-esp="1"]')){
         const ids=[...dest.querySelectorAll(':scope > .nt-pg-it')].map(el=>el.dataset.pg).filter(x=>x&&x!==d.id);
         let idx=d.alvo.ref?ids.indexOf(d.alvo.ref):ids.length;if(idx<0)idx=ids.length;else if(d.alvo.depois)idx++;
         ids.splice(idx,0,d.id);ntOrdemEspSalva(dest.dataset.pasta||'',ids);
         if(ehEsp)ntLateralPinta();
         else{
-          const normIds=ids.filter(x=>x!==NT_PREL&&x!==NT_LAUDOS&&x!==NT_ATLAS),pos=normIds.indexOf(d.id);
+          const normIds=ids.filter(x=>!ntEhEspId(x)),pos=normIds.indexOf(d.id);
           const refN=pos>0?normIds[pos-1]:normIds[pos+1]||null;
           ntPaginaMove(d.id,refN,pos>0,d.alvo.pasta);
         }
@@ -3353,7 +3428,7 @@ function ntArrastoFim(aplica){
   }else ntLateralPinta()}
 }
 document.addEventListener('pointerdown',e=>{
-  const it=e.target.closest?.('.nt-pg-it,.nt-pt-cab');if(!it||(e.pointerType==='mouse'&&e.button!==0)||e.target.closest('button:not(.nt-pt-nome),input,select'))return;
+  const it=e.target.closest?.('.nt-pg-it,.nt-pt-cab');if(!it||(e.pointerType==='mouse'&&e.button!==0)||e.target.closest('button:not(.nt-pt-nome),input,select')||it.closest('.nt-pt-atlas'))return;
   if(e.pointerType!=='mouse')return;
   const pasta=it.matches('.nt-pt-cab'),linha=pasta?it.parentElement:it;
   NTD={it:linha,pasta,id:pasta?linha.dataset.pasta:it.dataset.pg,lista:linha.parentElement,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,pid:e.pointerId,ativo:false,alvo:null};
@@ -3415,7 +3490,7 @@ document.addEventListener('keydown',e=>{
 },true);
 // Clicar fora fecha o menu da alça e a paleta de cores.
 document.addEventListener('pointerdown',e=>{
-  for(const c of [NT,NP]){
+  for(const c of [NT,NP,NT._atlasEdAtivo]){
     if(c?.menuEl&&!c.menuEl.hidden&&!e.target.closest?.('.nt-menu-bloco,.nt-alca'))c.menuEl.hidden=true;
     const pal=c?.barra?.querySelector('.nt-paleta');if(pal&&!pal.hidden&&!e.target.closest?.('.nt-paleta,[data-m="cor"]'))pal.hidden=true;
   }

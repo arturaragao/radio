@@ -1,14 +1,15 @@
-// Radio 2.1.0 no Chrome (servidor --simulado, dados fictícios):
-// (1) Atlas Vivo com visual limpo hierárquico (Área > Pilar > Tópico) em toggles sem caixas.
-// (2) Botão "Organizar Aulas" abre painel com checkbox No Atlas e seletor de Área, atualizando o Atlas na hora.
-// (3) Duas aulas falando de Tuberculose são agrupadas no mesmo tópico sob Tórax > Doenças com toggles de imagem abertos.
-// (4) Clicar em "✎ Editar" ativa editor Tiptap INLINE dentro do Atlas; editar e clicar em "✓ Concluir" atualiza o Atlas E a aula original!
+// Radio 2.2.0 no Chrome (servidor --simulado, dados fictícios):
+// (1) Pasta dedicada "Atlas Vivo" na barra lateral com "Atlas Completo" + áreas reordenáveis.
+// (2) Clicar numa área abre o Atlas focado nela (h1 da área e pilares diretos).
+// (3) Abrir um tópico monta o editor Tiptap automaticamente (sem Editar/Concluir, fundo transparente) com barra no #nt_barra do topo e auto-save na aula original.
+// (4) Clique rápido abre/fecha o toggle; clique-e-segurar (>=350ms) habilita edição inline do título e salva na aula original.
+// (5) Summary com <b> interno flui inline dentro de .atl-sum-txt sem quebrar em colunas.
 const { test } = require('node:test'), assert = require('node:assert/strict');
 const { iniciar, espera } = require('./chrome-util.js');
 
 const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-test('Radio 2.1.0: Atlas Vivo hierárquico limpo + edição direta inline sincronizada', { timeout: 120000 }, async t => {
+test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões e hold-to-edit', { timeout: 120000 }, async t => {
   const C = await iniciar({ porta: 8827, env: { BCBR_QS: '10' } });
   t.after(() => C.fim());
   const { ev, ate, tg } = C;
@@ -20,7 +21,7 @@ test('Radio 2.1.0: Atlas Vivo hierárquico limpo + edição direta inline sincro
 
   await ev(`(async () => {
     ntPastasMuda(l => {
-      l.push({ id: 'p_aulas', titulo: 'Aulas', ordem: 10 }, { id: 'p_atlas', titulo: 'Atlas', ordem: 20 });
+      l.push({ id: 'p_aulas', titulo: 'Aulas', ordem: 10 });
     });
     const cria = async (id, titulo, blocos) => {
       const p = { id, titulo, pasta: 'p_aulas', oculta: true, criado: ntAgora(), atualizado: ntAgora(), doc: { v: 1, blocos: blocos.map((b, i) => ({ id: id + '_b' + i, atualizado: ntAgora(), conteudo: { ...b, attrs: { ...(b.attrs || {}), id: id + '_b' + i } } })) } };
@@ -34,55 +35,117 @@ test('Radio 2.1.0: Atlas Vivo hierárquico limpo + edição direta inline sincro
       ${JSON.stringify(tg('Tuberculose cística', tg('Lesões císticas pós-TB', img)))}
     ]);
     await cria('aula_seios', 'Anatomia por Imagem dos Seios Paranasais', [
-      ${JSON.stringify(tg('Vias de Drenagem Sinonasais (+)', tg('Complexo ostiomeatal pérvio', img)))}
+        {
+          type: 'details',
+          content: [
+            { type: 'detailsSummary', content: [{ type: 'text', text: 'Vias de ' }, { type: 'text', text: 'Drenagem', marks: [{ type: 'bold' }] }, { type: 'text', text: ' Sinonasais (+)' }] },
+            { type: 'detailsContent', content: [${JSON.stringify(tg('Complexo ostiomeatal pérvio', img))}] }
+          ]
+        }
     ]);
     await SyncNotas.listarPaginas();
     ntLateralPinta();
   })()`);
   await espera(150);
 
-  // 1. Abre Atlas (Aulas) e verifica hierarquia Área > Pilar > Tópico + toggles de imagem abertos
+  // 1. Verifica pasta "Atlas Vivo" na barra lateral com Atlas Completo + áreas
+  const latInfo = await ev(`(() => ({
+    pastaExiste: !!document.querySelector('#nt_lat [data-pasta="atlas-vivo-pasta"]'),
+    itens: [...document.querySelectorAll('#nt_lat [data-pasta="atlas-vivo-pasta"] .nt-pg-nome')].map(e => e.textContent.trim())
+  }))()`);
+  assert.equal(latInfo.pastaExiste, true, 'pasta Atlas Vivo na barra lateral');
+  assert.equal(latInfo.itens[0], 'Atlas Completo');
+  assert.ok(latInfo.itens.includes('Tórax') && latInfo.itens.includes('Neuro e Cabeça & Pescoço'));
+
+  // Abre Atlas Completo
   await ev("document.querySelector('#nt_lat [data-pg=\"atlas-vivo\"] a').click()");
   await ate("NT.atlas === true && !!document.querySelector('.atl-tgl-area')");
 
-  const est = await ev(`(() => ({
-    areas: [...document.querySelectorAll('.atl-tgl-area > summary')].map(e => e.textContent.trim()),
-    pilares: [...document.querySelectorAll('.atl-tgl-pilar > summary')].map(e => e.textContent.trim()),
-    badges: [...document.querySelectorAll('.atl-tgl-topico > summary .atl-count')].map(e => e.textContent.trim()),
-    imgsAbertas: [...document.querySelectorAll('.atl-tgl-in')].every(d => d.hasAttribute('open')),
-    nImgs: document.querySelectorAll('.atl-img').length
-  }))()`);
+  // Verifica que não existem botões Editar/Concluir e que summary com <b> usa .atl-sum-txt
+  const uiIni = await ev(`(() => {
+    const sum = [...document.querySelectorAll('.atl-tgl-topico > summary')].find(s => s.textContent.includes('Vias de'));
+    const sp = sum?.querySelector('.atl-sum-txt');
+    return {
+      semEditar: !document.querySelector('[data-atl-editar-inline]') && !document.querySelector('[data-atl-concluir]'),
+      sumTemSpan: !!sp && !!sp.querySelector('b'),
+      h1: document.querySelector('.atl-h1')?.textContent.trim()
+    };
+  })()`);
+  assert.equal(uiIni.semEditar, true, 'sem botões Editar/Concluir');
+  assert.equal(uiIni.sumTemSpan, true, 'summary envolve conteúdo inline em .atl-sum-txt');
+  assert.equal(uiIni.h1, 'Atlas Vivo');
 
-  assert.equal(est.nImgs, 3, 'todas as 3 imagens preservadas');
-  assert.equal(est.imgsAbertas, true, 'toggles de imagem já abertos por padrão');
-  assert.deepEqual(est.badges, ['2 aulas'], 'aulas de Tuberculose integradas no mesmo tópico');
-  assert.ok(est.areas.some(a => a.startsWith('Tórax')) && est.areas.some(a => a.startsWith('Neuro')), 'Áreas corretas');
-  assert.ok(est.pilares.some(p => p.startsWith('Doenças')) && est.pilares.some(p => p.startsWith('Anatomia')), 'Pilares corretos');
-
-  // 2. Organizar Aulas: desmarca aula_seios
+  // 2. Reordena áreas em Organizar Aulas (desce Tórax para depois de Neuro)
   await ev("document.querySelector('#atl_org_bt').click()");
-  await ate("!!document.querySelector('.atl-chk-aula[data-id=\"aula_seios\"]')");
-  await ev("(() => { const c = document.querySelector('.atl-chk-aula[data-id=\"aula_seios\"]'); c.checked = false; c.dispatchEvent(new Event('change')); })()");
-  await ate("document.querySelectorAll('.atl-tgl-area').length === 1");
-  await ev("(() => { const c = document.querySelector('.atl-chk-aula[data-id=\"aula_seios\"]'); c.checked = true; c.dispatchEvent(new Event('change')); })()");
-  await ate("document.querySelectorAll('.atl-tgl-area').length === 2");
+  await ate("!!document.querySelector('[data-atl-area-down=\"0\"]')");
+  await ev("document.querySelector('[data-atl-area-down=\"0\"]').click()");
+  await espera(100);
+  const ordDepois = await ev(`({
+    atlasAreas: [...document.querySelectorAll('.atl-tgl-area > summary')].map(e => e.dataset.areaChave),
+    latItens: [...document.querySelectorAll('#nt_lat [data-pasta="atlas-vivo-pasta"] .nt-pg-nome')].map(e => e.textContent.trim())
+  })`);
+  assert.equal(ordDepois.atlasAreas[0], 'Neuro e Cabeça & Pescoço', 'Neuro passou para primeiro no Atlas');
+  assert.equal(ordDepois.latItens[1], 'Neuro e Cabeça & Pescoço', 'barra lateral seguiu a nova ordem');
   await ev("document.querySelector('#atl_org_bt').click()");
 
-  // 3. Edição direta INLINE dentro do Atlas -> atualiza Atlas E a página original aula_seios!
-  await ev("document.querySelectorAll('.atl-tgl-area, .atl-tgl-pilar, .atl-tgl-topico').forEach(d => d.open = true)");
-  await espera(50);
-  await ev("document.querySelector('[data-atl-editar-inline=\"aula_seios\"]').click()");
-  await ate("!!NT._atlasEd && !!NT._atlasEd.ed && !!document.querySelector('#atl_ed_host .ProseMirror')");
-  await ev("NT._atlasEd.ed.chain().focus().insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Editado direto no Atlas 2.1' }] }).run()");
-  await espera(50);
-  await ev("document.querySelector('[data-atl-concluir=\"1\"]').click()");
-  await ate("!NT._atlasEd");
-  await espera(150);
+  // 3. Clica numa área na barra lateral -> abre focada na área
+  await ev("document.querySelector('#nt_lat [data-atlas-area=\"Neuro e Cabeça & Pescoço\"] a').click()");
+  await ate("document.querySelector('.atl-h1')?.textContent.trim() === 'Neuro e Cabeça & Pescoço'");
+  const focoInfo = await ev(`({
+    nAreas: document.querySelectorAll('.atl-tgl-area').length,
+    nPilares: document.querySelectorAll('.atl-tgl-pilar').length
+  })`);
+  assert.equal(focoInfo.nAreas, 0, 'modo focado não repete toggle de Área');
+  assert.ok(focoInfo.nPilares >= 1, 'mostra Pilares direto na raiz');
 
-  assert.ok((await ev("document.querySelector('.atl-pag').textContent")).includes('Editado direto no Atlas 2.1'), 'edição aparece no Atlas');
+  // 4. Abre pilar e tópico -> monta editor Tiptap vivo, focar coloca barra em #nt_barra, digitar salva na aula original
+  await ev("document.querySelector('.atl-tgl-pilar').open = true");
+  await ev("(() => { const t = document.querySelector('.atl-tgl-topico'); t.open = true; t.dispatchEvent(new Event('toggle')); })()");
+  await ate("NT._atlasEds && NT._atlasEds.size >= 1 && !!document.querySelector('.atl-ed-host .ProseMirror')");
+  await ev("(() => { const ed = [...NT._atlasEds.values()][0].ed; ed.chain().focus().insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Auto-salvo v2.2' }] }).run(); })()");
+  await ate("!!document.querySelector('#nt_barra .nt-barra')");
+  await espera(1100);
+
   const naAulaOrig = await ev(`(async () => {
     const pg = await SyncNotas.abrirPaginaCache('aula_seios');
-    return JSON.stringify(pg.doc.blocos).includes('Editado direto no Atlas 2.1');
+    return JSON.stringify(pg.doc.blocos).includes('Auto-salvo v2.2');
   })()`);
-  assert.equal(naAulaOrig, true, 'edição no Atlas foi salva diretamente na aula original!');
+  assert.equal(naAulaOrig, true, 'edição inline auto-salva direto na aula original');
+
+  // 5. Clique simples vs Clique-e-segurar (>=350ms) no título do tópico
+  const topSum = ".atl-tgl-topico > summary";
+  const abertoAntes = await ev(`document.querySelector('.atl-tgl-topico').open`);
+  await ev(`(() => { const s = document.querySelector('${topSum}'); s.click(); })()`);
+  const abertoDepoisClick = await ev(`document.querySelector('.atl-tgl-topico').open`);
+  assert.equal(abertoDepoisClick, !abertoAntes, 'clique simples alterna o toggle normalmente');
+  assert.equal(await ev(`document.querySelector('${topSum} .atl-sum-txt').isContentEditable`), false, 'clique simples não ativa contentEditable');
+
+  // Hold >= 350ms no summary do tópico
+  await ev(`(() => {
+    const s = document.querySelector('${topSum}');
+    const r = s.getBoundingClientRect();
+    s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: r.left + 20, clientY: r.top + 10 }));
+  })()`);
+  await espera(420);
+  await ev(`(() => {
+    const s = document.querySelector('${topSum}');
+    s.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+    s.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  })()`);
+
+  const editTit = await ev(`document.querySelector('${topSum} .atl-sum-txt').isContentEditable`);
+  assert.equal(editTit, true, 'clicar e segurar ativa edição inline do título');
+
+  // Edita título e pressiona Enter -> salva na aula original
+  await ev(`(() => {
+    const sp = document.querySelector('${topSum} .atl-sum-txt');
+    sp.textContent = 'Drenagem Sinonasal Atualizada';
+    sp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  })()`);
+  await espera(150);
+  const titSalvo = await ev(`(async () => {
+    const pg = await SyncNotas.abrirPaginaCache('aula_seios');
+    return JSON.stringify(pg.doc.blocos[0].conteudo.content[0]).includes('Drenagem Sinonasal Atualizada');
+  })()`);
+  assert.equal(titSalvo, true, 'título editado por hold-to-edit foi salvo na aula original');
 });

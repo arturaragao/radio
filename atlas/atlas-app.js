@@ -1,12 +1,14 @@
-// Atlas Vivo 2.1.0: visual limpo idêntico às páginas das Notas (Área > Pilar > Tópico),
-// controle por checkbox (Organizar Aulas) e edição direta inline sincronizada com a aula original.
+// Atlas Vivo 2.2.0: hierarquia limpa (Área > Pilar > Tópico), pasta dedicada na lateral,
+// editores Tiptap sempre vivos com barra no topo e clique-e-segurar para editar títulos.
 const AREAS = ['Tórax', 'Neuro e Cabeça & Pescoço', 'Abdome', 'Mama', 'MSK', 'Geral'];
 const PILARES = ['Anatomia', 'Padrões de Imagem', 'Doenças', 'Contexto Clínico'];
 const LS_CFG_KEY = 'bcbr_notas_atlas_v1';
+const HOLD_MS = 350;
+const MOVE_PX = 6;
 
 let _ctx = null;
 let _gen = 0;
-let _ui = { organizando: false, busca: '', abertos: new Set() };
+let _ui = { organizando: false, busca: '', abertos: new Set(), areaFoco: '' };
 
 function norm(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
@@ -14,6 +16,13 @@ function norm(s) {
 
 function esc(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function ordemAreas(cfg) {
+  const saved = Array.isArray(cfg?.ordemAreas) ? cfg.ordemAreas.filter(a => AREAS.includes(a)) : [];
+  const out = [...saved];
+  for (const a of AREAS) if (!out.includes(a)) out.push(a);
+  return out;
 }
 
 function detectaArea(titulo) {
@@ -77,40 +86,6 @@ function ehConceitosChave(titulo) {
   return t === 'conceitos chave' || t === 'perolas da sessao';
 }
 
-function ehToggleImgJson(n) {
-  if (!n || n.type !== 'details' || !Array.isArray(n.content) || n.content.length !== 2) return false;
-  const c = n.content[1]?.content || [];
-  if (!c.length) return false;
-  let temImg = false;
-  for (const f of c) {
-    if (f?.type === 'details') return false;
-    if (f?.type === 'image') temImg = true;
-  }
-  return temImg;
-}
-
-function nomeImg(src) {
-  const m = /(?:^|\/)img\/([^/?#]+)$/.exec(String(src || ''));
-  if (!m) return '';
-  try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
-}
-
-function linkSeguro(href) {
-  const s = String(href || '').trim();
-  if (!s) return { href: '#', externo: false, interno: false };
-  if (/^(?:\.\/|\/(?!\/)|\?|#)/.test(s)) return { href: s, externo: false, interno: /[?&]pagina=/.test(s) };
-  if (/^https?:\/\//i.test(s)) {
-    try {
-      const u = new URL(s);
-      if (typeof location !== 'undefined' && u.origin === location.origin && u.pathname === location.pathname && u.searchParams.get('pagina')) {
-        return { href: s, externo: false, interno: true };
-      }
-    } catch (e) {}
-    return { href: s, externo: true, interno: false };
-  }
-  return { href: '#', externo: false, interno: false };
-}
-
 function renderInline(nodes) {
   if (!Array.isArray(nodes)) return '';
   return nodes.map(n => {
@@ -130,70 +105,10 @@ function renderInline(nodes) {
         if (m.attrs?.color) st.push(`color:${esc(m.attrs.color)}`);
         if (m.attrs?.codigo) h = `<code class="nt-code">${h}</code>`;
         else if (st.length) h = `<span style="${st.join(';')}">${h}</span>`;
-      } else if (m.type === 'link') {
-        const lk = linkSeguro(m.attrs?.href);
-        h = `<a href="${esc(lk.href)}"${lk.externo ? ' target="_blank" rel="noopener noreferrer"' : ' data-atl-link="1"'}>${h}</a>`;
       }
     }
     return h;
   }).join('');
-}
-
-function renderBloco(n, imgsColeta) {
-  if (!n || typeof n !== 'object') return '';
-  const t = n.type;
-  if (t === 'paragraph') {
-    const inner = renderInline(n.content);
-    return inner ? `<p>${inner}</p>` : '';
-  }
-  if (t === 'heading') {
-    const lv = Math.min(3, Math.max(1, Number(n.attrs?.level) || 2));
-    return `<h${lv}>${renderInline(n.content)}</h${lv}>`;
-  }
-  if (t === 'codeBlock') return `<pre class="atl-pre"><code>${esc(txtNo(n))}</code></pre>`;
-  if (t === 'paginaLink') {
-    const pid = String(n.attrs?.pagina || '');
-    return pid ? `<p><a href="./?pagina=${esc(encodeURIComponent(pid))}" data-atl-link="1">↗ Abrir página vinculada</a></p>` : '';
-  }
-  if (t === 'horizontalRule') return '<hr>';
-  if (t === 'blockquote') return `<blockquote>${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</blockquote>`;
-  if (t === 'callout') {
-    const ic = esc(n.attrs?.icone || '💡');
-    return `<div class="nt-callout"><span class="nt-callout-i">${ic}</span><div class="nt-callout-c">${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</div></div>`;
-  }
-  if (t === 'bulletList' || t === 'orderedList') {
-    const tag = t === 'orderedList' ? 'ol' : 'ul';
-    return `<${tag}>${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</${tag}>`;
-  }
-  if (t === 'taskList') return `<ul class="atl-tasks">${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</ul>`;
-  if (t === 'listItem' || t === 'taskItem') {
-    const chk = t === 'taskItem' ? `<input type="checkbox" disabled${n.attrs?.checked ? ' checked' : ''}> ` : '';
-    return `<li>${chk}${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</li>`;
-  }
-  if (t === 'table') return `<div class="atl-tbl-wrap"><table>${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</table></div>`;
-  if (t === 'tableRow') return `<tr>${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</tr>`;
-  if (t === 'tableHeader' || t === 'tableCell') {
-    const tag = t === 'tableHeader' ? 'th' : 'td';
-    const cs = Number(n.attrs?.colspan) > 1 ? ` colspan="${Number(n.attrs.colspan)}"` : '';
-    const rs = Number(n.attrs?.rowspan) > 1 ? ` rowspan="${Number(n.attrs.rowspan)}"` : '';
-    return `<${tag}${cs}${rs}>${(n.content || []).map(c => renderBloco(c, imgsColeta)).join('')}</${tag}>`;
-  }
-  if (t === 'image') {
-    const rawSrc = String(n.attrs?.src || '');
-    const nm = nomeImg(rawSrc);
-    const w = n.attrs?.largura ? ` style="width:${Number(n.attrs.largura)}%"` : '';
-    const idx = imgsColeta.length;
-    imgsColeta.push({ src: rawSrc, nome: nm, alt: n.attrs?.alt || '' });
-    return `<div class="atl-img-wrap"${w} data-atl-img-idx="${idx}"><img class="atl-img" data-raw-src="${esc(rawSrc)}" data-img-nome="${esc(nm)}" alt="${esc(n.attrs?.alt || '')}" loading="lazy"></div>`;
-  }
-  if (t === 'details') {
-    const kids = n.content || [];
-    const sumHtml = kids[0] ? renderInline(kids[0].content) : 'Toggle';
-    const aberto = ehToggleImgJson(n);
-    const bodyHtml = kids[1] ? (kids[1].content || []).map(c => renderBloco(c, imgsColeta)).join('') : '';
-    return `<details class="atl-tgl atl-tgl-in"${aberto ? ' open' : ''}><summary>${sumHtml}</summary><div class="atl-tgl-body">${bodyHtml}</div></details>`;
-  }
-  return '';
 }
 
 function ehPastaAulas(pastaTitulo) {
@@ -239,34 +154,6 @@ function listaCandidatasAulas(deps, cfg) {
   return out;
 }
 
-function hidrataImagens(raiz, imgsPagina, deps) {
-  raiz.querySelectorAll('img.atl-img').forEach(img => {
-    const nm = img.dataset.imgNome || '';
-    const rawSrc = img.dataset.rawSrc || '';
-    const pronta = nm && window.BCBR?.imgPronta?.(nm);
-    if (pronta) {
-      img.src = pronta;
-    } else if (nm && window.BCBR?.imgDireto) {
-      img.src = rawSrc;
-      window.BCBR.imgDireto(nm).then(u => {
-        if (u && img.isConnected) img.src = u;
-      }).catch(() => {});
-    } else {
-      img.src = rawSrc;
-    }
-    img.addEventListener('click', () => {
-      if (typeof deps.abrirZoom !== 'function') return;
-      const idx = Number(img.closest('[data-atl-img-idx]')?.dataset.atlImgIdx || 0);
-      const lista = imgsPagina.map(x => ({
-        src: (x.nome && window.BCBR?.imgPronta?.(x.nome)) || x.src,
-        nome: x.nome,
-        desc: x.alt || ''
-      }));
-      deps.abrirZoom(img.currentSrc || img.src, lista, idx);
-    });
-  });
-}
-
 async function carregaAulasComConteudo(deps, candidatas, cfg) {
   return Promise.all(candidatas.map(async meta => {
     let pg = null;
@@ -288,10 +175,11 @@ async function carregaAulasComConteudo(deps, candidatas, cfg) {
   }));
 }
 
-function agregaHierarquia(aulasAtivas, busca) {
+function agregaHierarquia(aulasAtivas, busca, ordAreas, areaFiltro) {
   const q = norm(busca);
-  const arvore = new Map(); // Area -> Map(Pilar -> Map(chaveTopico -> grp))
-  for (const a of AREAS) {
+  const arvore = new Map();
+  const listaAreas = areaFiltro ? [areaFiltro] : ordAreas;
+  for (const a of listaAreas) {
     const mp = new Map();
     for (const p of PILARES) mp.set(p, new Map());
     arvore.set(a, mp);
@@ -299,9 +187,13 @@ function agregaHierarquia(aulasAtivas, busca) {
 
   let totalTopicos = 0;
   let totalImgs = 0;
+  let totalAulas = 0;
 
   for (const aula of aulasAtivas) {
+    if (areaFiltro && aula.area !== areaFiltro) continue;
+    totalAulas++;
     const mapaArea = arvore.get(aula.area) || arvore.get('Geral');
+    if (!mapaArea) continue;
     for (const b of aula.blocos) {
       const c = b?.conteudo;
       if (!c || c.type !== 'details') continue;
@@ -337,26 +229,215 @@ function agregaHierarquia(aulasAtivas, busca) {
         aulaTitulo: aula.titulo,
         blocoId: b.id,
         tituloOriginal: titBruto,
-        nosCorpo: kids[1].content || [],
         nImgs: nImgsBloco,
       });
     }
   }
-  return { arvore, totalTopicos, totalImgs };
+  return { arvore, totalTopicos, totalImgs, totalAulas };
+}
+
+function posicionarCaretNoPonto(el, x, y) {
+  try {
+    const sel = window.getSelection();
+    if (!sel) return;
+    let range = null;
+    if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const p = document.caretPositionFromPoint(x, y);
+      if (p) {
+        range = document.createRange();
+        range.setStart(p.offsetNode, p.offset);
+      }
+    }
+    if (range && el.contains(range.startContainer)) {
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return;
+    }
+    range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  } catch (e) {}
+}
+
+function ligaHoldSummary(summaryEl, onSalvar) {
+  const span = summaryEl.querySelector('.atl-sum-txt');
+  if (!span) return;
+  let hold = null;
+  let editando = false;
+  let acabouDeEditar = 0;
+  let origHtml = '';
+  let origTxt = '';
+
+  const finalizar = (salvar) => {
+    if (!editando) return;
+    editando = false;
+    acabouDeEditar = Date.now();
+    hold = null;
+    span.contentEditable = 'false';
+    span.classList.remove('atl-editando-tit');
+    const novo = (span.textContent || '').replace(/\s+/g, ' ').trim();
+    if (salvar && novo && novo !== origTxt) {
+      span.textContent = novo;
+      onSalvar(novo);
+    } else {
+      span.innerHTML = origHtml;
+    }
+  };
+
+  const iniciarEdicao = (x, y) => {
+    if (editando) return;
+    editando = true;
+    origHtml = span.innerHTML;
+    origTxt = (span.textContent || '').replace(/\s+/g, ' ').trim();
+    span.contentEditable = 'true';
+    span.classList.add('atl-editando-tit');
+    span.focus();
+    posicionarCaretNoPonto(span, x, y);
+  };
+
+  summaryEl.addEventListener('pointerdown', e => {
+    if (editando || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (hold?.timer) clearTimeout(hold.timer);
+    hold = { t: Date.now(), x: e.clientX, y: e.clientY, segurou: false, timer: 0 };
+    hold.timer = setTimeout(() => {
+      if (!hold) return;
+      hold.timer = 0;
+      hold.segurou = true;
+      iniciarEdicao(hold.x, hold.y);
+    }, HOLD_MS);
+  });
+
+  summaryEl.addEventListener('pointermove', e => {
+    if (!hold || editando) return;
+    if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > MOVE_PX) {
+      if (hold.timer) { clearTimeout(hold.timer); hold.timer = 0; }
+    }
+  });
+
+  const limpaHold = () => {
+    if (hold?.timer) { clearTimeout(hold.timer); hold.timer = 0; }
+  };
+  summaryEl.addEventListener('pointerup', limpaHold);
+  summaryEl.addEventListener('pointercancel', () => { limpaHold(); hold = null; });
+
+  summaryEl.addEventListener('click', e => {
+    const h = hold;
+    hold = null;
+    if (h?.timer) clearTimeout(h.timer);
+    if (editando || (Date.now() - acabouDeEditar < 200)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (h && (h.segurou || Date.now() - h.t >= HOLD_MS)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+
+  span.addEventListener('keydown', e => {
+    if (!editando) return;
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      finalizar(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      finalizar(false);
+    }
+  });
+
+  span.addEventListener('keyup', e => {
+    if (!editando) return;
+    e.stopPropagation();
+    if (e.key === ' ') e.preventDefault();
+  });
+
+  span.addEventListener('blur', () => finalizar(true));
+}
+
+function sincronizaEditoresTopico(detailsEl, deps) {
+  if (!detailsEl) return;
+  const hosts = detailsEl.querySelectorAll('.atl-ed-host');
+  if (detailsEl.open) {
+    hosts.forEach(host => {
+      if (host.dataset.atlMontado === '1') return;
+      host.dataset.atlMontado = '1';
+      deps.montarEditorBloco?.(host, host.dataset.aulaId, host.dataset.blocoId);
+    });
+  } else {
+    hosts.forEach(host => {
+      if (host.dataset.atlMontado !== '1') return;
+      delete host.dataset.atlMontado;
+      deps.desmontarEditorBloco?.(`${host.dataset.aulaId}::${host.dataset.blocoId}`);
+    });
+  }
+}
+
+function renderPilaresHtml(nomeArea, mapaPilares, cfg, q, abertos) {
+  let pilaresHtml = '';
+  let nArea = 0;
+  for (const [nomePilar, mapaTopicos] of mapaPilares.entries()) {
+    if (!mapaTopicos.size) continue;
+    nArea += mapaTopicos.size;
+    const pKey = `p:${nomeArea}:${nomePilar}`;
+    const pOpen = q || abertos.has(pKey);
+    const pNomeExib = cfg.nomesPilares?.[pKey] || nomePilar;
+
+    const topicosHtml = [...mapaTopicos.values()].map(grp => {
+      const tKey = `t:${nomeArea}:${nomePilar}:${grp.chave}`;
+      const tOpen = q || abertos.has(tKey);
+      const multi = grp.contribuicoes.length > 1;
+      const badge = multi ? `<span class="atl-count">${grp.contribuicoes.length} aulas</span>` : '';
+      const sumHtml = (multi && cfg.nomesTopicos?.[grp.chave])
+        ? esc(cfg.nomesTopicos[grp.chave])
+        : (grp.tituloHtml || esc(grp.titulo));
+
+      const contribsHtml = grp.contribuicoes.map(ct => `
+        <div class="atl-contrib" data-aula-id="${esc(ct.aulaId)}" data-bloco-id="${esc(ct.blocoId)}">
+          <div class="atl-origem">
+            <span class="atl-origem-nome">${esc(ct.aulaTitulo)}${multi && norm(ct.tituloOriginal) !== norm(grp.titulo) ? ` · ${esc(ct.tituloOriginal)}` : ''}</span>
+            <button type="button" class="atl-link-bt" data-atl-abrir="${esc(ct.aulaId)}" title="Abrir aula original">↗</button>
+          </div>
+          <div class="atl-ed-host" data-aula-id="${esc(ct.aulaId)}" data-bloco-id="${esc(ct.blocoId)}"></div>
+        </div>`).join('');
+
+      const tMeta = multi ? `data-topico-chave="${esc(grp.chave)}"` : `data-aula-id="${esc(grp.contribuicoes[0].aulaId)}" data-bloco-id="${esc(grp.contribuicoes[0].blocoId)}"`;
+      return `
+        <details class="atl-tgl atl-tgl-topico" data-atl-key="${esc(tKey)}"${tOpen ? ' open' : ''}>
+          <summary ${tMeta}><span class="atl-sum-txt">${sumHtml}</span>${badge}</summary>
+          <div class="atl-tgl-body">${contribsHtml}</div>
+        </details>`;
+    }).join('');
+
+    pilaresHtml += `
+      <details class="atl-tgl atl-tgl-pilar" data-atl-key="${esc(pKey)}"${pOpen ? ' open' : ''}>
+        <summary data-pilar-key="${esc(pKey)}"><span class="atl-sum-txt">${esc(pNomeExib)}</span><span class="atl-count">${mapaTopicos.size}</span></summary>
+        <div class="atl-tgl-body">${topicosHtml}</div>
+      </details>`;
+  }
+  return { pilaresHtml, nArea };
 }
 
 function pinta() {
   if (!_ctx || !_ctx.raiz?.isConnected) return;
-  const { raiz, deps, cfg, aulas, organizando, busca, abertos, editando } = _ctx;
+  const { raiz, deps, cfg, aulas, organizando, busca, abertos, areaFoco } = _ctx;
 
-  // Guarda toggles abertos atuais antes de redesenhar
+  // Guarda toggles abertos e desmonta editores antes de reconstruir o DOM
   raiz.querySelectorAll('details[data-atl-key]').forEach(d => {
     if (d.open) abertos.add(d.dataset.atlKey);
     else abertos.delete(d.dataset.atlKey);
   });
+  deps.desmontarEditorBloco?.();
 
   const ativas = aulas.filter(a => a.ativo);
-  const { arvore, totalTopicos, totalImgs } = agregaHierarquia(ativas, busca);
+  const ord = ordemAreas(cfg);
+  const { arvore, totalTopicos, totalImgs, totalAulas } = agregaHierarquia(ativas, busca, ord, areaFoco || '');
   const q = norm(busca);
 
   let orgHtml = '';
@@ -369,7 +450,7 @@ function pinta() {
         <span class="atl-org-tit">${esc(a.titulo)}</span>
         <span class="atl-org-meta">${a.nToggles} tópicos · ${a.nImgs} imgs</span>
         <select class="atl-area-sel" data-id="${esc(a.id)}" aria-label="Área de ${esc(a.titulo)}">
-          ${AREAS.map(ar => `<option value="${esc(ar)}"${ar === a.area ? ' selected' : ''}>${esc(ar)}</option>`).join('')}
+          ${ord.map(ar => `<option value="${esc(ar)}"${ar === a.area ? ' selected' : ''}>${esc(ar)}</option>`).join('')}
         </select>
         <button type="button" class="atl-link-bt" data-atl-abrir="${esc(a.id)}" title="Abrir aula original">↗</button>
       </div>`).join('');
@@ -377,6 +458,13 @@ function pinta() {
     const extrasDisp = (deps.listarPaginas() || [])
       .filter(p => p?.id && p.id !== 'notas' && !aulas.some(a => a.id === p.id))
       .sort((a, b) => String(a.titulo || '').localeCompare(String(b.titulo || ''), 'pt-BR'));
+
+    const ordAreasHtml = ord.map((ar, i) => `
+      <div class="atl-ord-row" data-area="${esc(ar)}">
+        <span class="atl-ord-nome">${esc(cfg.nomesAreas?.[ar] || ar)}</span>
+        <button type="button" class="atl-link-bt" data-atl-area-up="${i}" title="Subir área" aria-label="Subir ${esc(ar)}"${i === 0 ? ' disabled' : ''}>↑</button>
+        <button type="button" class="atl-link-bt" data-atl-area-down="${i}" title="Descer área" aria-label="Descer ${esc(ar)}"${i === ord.length - 1 ? ' disabled' : ''}>↓</button>
+      </div>`).join('');
 
     orgHtml = `
       <div class="atl-org-painel">
@@ -389,79 +477,44 @@ function pinta() {
             </select>
             <button type="button" class="atl-link-bt" id="atl_extra_add">Adicionar</button>
           </div>` : ''}
+        <div class="atl-ord-areas">
+          <div class="atl-ord-titulo">Ordem das áreas</div>
+          <div class="atl-ord-lista">${ordAreasHtml}</div>
+        </div>
       </div>`;
   }
 
-  const imgsColeta = [];
   let arvoreHtml = '';
-
-  for (const [nomeArea, mapaPilares] of arvore.entries()) {
-    let pilaresHtml = '';
-    let nArea = 0;
-    for (const [nomePilar, mapaTopicos] of mapaPilares.entries()) {
-      if (!mapaTopicos.size) continue;
-      nArea += mapaTopicos.size;
-      const pKey = `p:${nomeArea}:${nomePilar}`;
-      const pOpen = q || abertos.has(pKey);
-
-      const topicosHtml = [...mapaTopicos.values()].map(grp => {
-        const tKey = `t:${nomeArea}:${nomePilar}:${grp.chave}`;
-        const tOpen = q || abertos.has(tKey) || (editando && grp.contribuicoes.some(c => c.aulaId === editando.aulaId && c.blocoId === editando.blocoId));
-        const multi = grp.contribuicoes.length > 1;
-        const badge = multi ? `<span class="atl-count">${grp.contribuicoes.length} aulas</span>` : '';
-
-        const contribsHtml = grp.contribuicoes.map(ct => {
-          const emEdicao = editando && editando.aulaId === ct.aulaId && editando.blocoId === ct.blocoId;
-          return `
-            <div class="atl-contrib" data-aula-id="${esc(ct.aulaId)}" data-bloco-id="${esc(ct.blocoId)}">
-              <div class="atl-origem">
-                <span class="atl-origem-nome">${esc(ct.aulaTitulo)}${multi && norm(ct.tituloOriginal) !== norm(grp.titulo) ? ` · ${esc(ct.tituloOriginal)}` : ''}</span>
-                <span class="atl-origem-acoes">
-                  ${emEdicao
-                    ? `<button type="button" class="atl-link-bt atl-concluir" data-atl-concluir="1">✓ Concluir</button>`
-                    : `<button type="button" class="atl-link-bt" data-atl-editar-inline="${esc(ct.aulaId)}" data-atl-bloco="${esc(ct.blocoId)}">✎ Editar</button>`}
-                  <button type="button" class="atl-link-bt" data-atl-abrir="${esc(ct.aulaId)}" title="Abrir aula inteira">↗</button>
-                </span>
-              </div>
-              ${emEdicao
-                ? `<div class="atl-ed-host" id="atl_ed_host"></div>`
-                : `<div class="atl-contrib-body">${ct.nosCorpo.map(n => renderBloco(n, imgsColeta)).join('')}</div>`}
-            </div>`;
-        }).join('');
-
-        return `
-          <details class="atl-tgl atl-tgl-topico" data-atl-key="${esc(tKey)}"${tOpen ? ' open' : ''}>
-            <summary><span class="atl-sum-txt">${grp.tituloHtml}</span>${badge}</summary>
-            <div class="atl-tgl-body">${contribsHtml}</div>
-          </details>`;
-      }).join('');
-
-      pilaresHtml += `
-        <details class="atl-tgl atl-tgl-pilar" data-atl-key="${esc(pKey)}"${pOpen ? ' open' : ''}>
-          <summary>${esc(nomePilar)} <span class="atl-count">${mapaTopicos.size}</span></summary>
-          <div class="atl-tgl-body">${topicosHtml}</div>
+  if (areaFoco) {
+    const mapaPilares = arvore.get(areaFoco);
+    if (mapaPilares) {
+      arvoreHtml = renderPilaresHtml(areaFoco, mapaPilares, cfg, q, abertos).pilaresHtml;
+    }
+  } else {
+    for (const [nomeArea, mapaPilares] of arvore.entries()) {
+      const { pilaresHtml, nArea } = renderPilaresHtml(nomeArea, mapaPilares, cfg, q, abertos);
+      if (!nArea) continue;
+      const aKey = `a:${nomeArea}`;
+      const aOpen = q || abertos.has(aKey);
+      const aNomeExib = cfg.nomesAreas?.[nomeArea] || nomeArea;
+      arvoreHtml += `
+        <details class="atl-tgl atl-tgl-area" data-atl-key="${esc(aKey)}"${aOpen ? ' open' : ''}>
+          <summary data-area-chave="${esc(nomeArea)}"><span class="atl-sum-txt"><b>${esc(aNomeExib)}</b></span><span class="atl-count">${nArea}</span></summary>
+          <div class="atl-tgl-body">${pilaresHtml}</div>
         </details>`;
     }
-
-    if (!nArea) continue;
-    const aKey = `a:${nomeArea}`;
-    const aOpen = q || abertos.has(aKey);
-    arvoreHtml += `
-      <details class="atl-tgl atl-tgl-area" data-atl-key="${esc(aKey)}"${aOpen ? ' open' : ''}>
-        <summary><b>${esc(nomeArea)}</b> <span class="atl-count">${nArea}</span></summary>
-        <div class="atl-tgl-body">${pilaresHtml}</div>
-      </details>`;
   }
 
+  const tituloPagina = areaFoco ? (cfg.nomesAreas?.[areaFoco] || areaFoco) : 'Atlas Vivo';
   raiz.innerHTML = `
     <div class="atl-pag">
       <div class="atl-head">
-        <h1 class="nt-pagina-titulo atl-h1">Atlas</h1>
+        <h1 class="nt-pagina-titulo atl-h1">${esc(tituloPagina)}</h1>
         <div class="atl-bar">
           <input type="search" class="atl-busca" id="atl_busca" placeholder="Filtrar tema, achado ou aula…" value="${esc(busca)}">
           <button type="button" class="atl-org-bt${organizando ? ' on' : ''}" id="atl_org_bt">Organizar Aulas (${ativas.length}/${aulas.length})</button>
         </div>
-        <div class="atl-meta-lin">${ativas.length} aulas · ${totalTopicos} tópicos · ${totalImgs} imagens</div>
+        <div class="atl-meta-lin">${totalAulas} aulas · ${totalTopicos} tópicos · ${totalImgs} imagens</div>
       </div>
       ${orgHtml}
       <div class="atl-arvore">
@@ -469,17 +522,8 @@ function pinta() {
       </div>
     </div>`;
 
-  // Eventos
-  const fechaEdicaoSeAtiva = async () => {
-    if (!_ctx?.editando) return;
-    await deps.desmontarEditorBloco?.();
-    _ctx.editando = null;
-    const candidatas = listaCandidatasAulas(deps, _ctx.cfg);
-    _ctx.aulas = await carregaAulasComConteudo(deps, candidatas, _ctx.cfg);
-  };
-
-  raiz.querySelector('#atl_org_bt')?.addEventListener('click', async () => {
-    await fechaEdicaoSeAtiva();
+  // Eventos do cabeçalho e painel Organizar Aulas
+  raiz.querySelector('#atl_org_bt')?.addEventListener('click', () => {
     _ctx.organizando = !_ctx.organizando;
     _ui.organizando = _ctx.organizando;
     pinta();
@@ -487,8 +531,7 @@ function pinta() {
 
   const inp = raiz.querySelector('#atl_busca');
   if (inp) {
-    inp.addEventListener('input', async () => {
-      await fechaEdicaoSeAtiva();
+    inp.addEventListener('input', () => {
       _ctx.busca = inp.value;
       _ui.busca = _ctx.busca;
       const pos = inp.selectionStart;
@@ -498,8 +541,7 @@ function pinta() {
     });
   }
 
-  raiz.querySelectorAll('.atl-chk-aula').forEach(chk => chk.addEventListener('change', async () => {
-    await fechaEdicaoSeAtiva();
+  raiz.querySelectorAll('.atl-chk-aula').forEach(chk => chk.addEventListener('change', () => {
     const id = chk.dataset.id;
     const aula = _ctx.aulas.find(a => a.id === id);
     if (!aula) return;
@@ -509,8 +551,7 @@ function pinta() {
     pinta();
   }));
 
-  raiz.querySelectorAll('.atl-area-sel').forEach(sel => sel.addEventListener('change', async () => {
-    await fechaEdicaoSeAtiva();
+  raiz.querySelectorAll('.atl-area-sel').forEach(sel => sel.addEventListener('change', () => {
     const id = sel.dataset.id;
     const aula = _ctx.aulas.find(a => a.id === id);
     if (!aula) return;
@@ -520,8 +561,20 @@ function pinta() {
     pinta();
   }));
 
+  raiz.querySelectorAll('[data-atl-area-up],[data-atl-area-down]').forEach(bt => bt.addEventListener('click', () => {
+    const up = bt.hasAttribute('data-atl-area-up');
+    const idx = Number(up ? bt.dataset.atlAreaUp : bt.dataset.atlAreaDown);
+    const destino = up ? idx - 1 : idx + 1;
+    const lista = ordemAreas(_ctx.cfg);
+    if (idx < 0 || destino < 0 || destino >= lista.length) return;
+    [lista[idx], lista[destino]] = [lista[destino], lista[idx]];
+    _ctx.cfg.ordemAreas = lista;
+    gravaConfigLocal(_ctx.deps, _ctx.cfg);
+    _ctx.deps.atualizarLateral?.();
+    pinta();
+  }));
+
   raiz.querySelector('#atl_extra_add')?.addEventListener('click', async () => {
-    await fechaEdicaoSeAtiva();
     const sel = raiz.querySelector('#atl_extra_sel');
     const pid = sel?.value;
     if (!pid) return;
@@ -537,39 +590,46 @@ function pinta() {
     deps.abrirPaginaInteira(bt.dataset.atlAbrir);
   }));
 
-  raiz.querySelectorAll('[data-atl-editar-inline]').forEach(bt => bt.addEventListener('click', async () => {
-    await fechaEdicaoSeAtiva();
-    _ctx.editando = { aulaId: bt.dataset.atlEditarInline, blocoId: bt.dataset.atlBloco };
-    pinta();
-  }));
-
-  raiz.querySelector('[data-atl-concluir]')?.addEventListener('click', async () => {
-    await deps.desmontarEditorBloco?.();
-    _ctx.editando = null;
-    await atualizarAtlasVivo();
+  // Clique simples vs clicar-e-segurar nos summaries da hierarquia
+  raiz.querySelectorAll('.atl-tgl-area > summary').forEach(sum => {
+    const areaChave = sum.dataset.areaChave;
+    ligaHoldSummary(sum, novo => {
+      if (!_ctx.cfg.nomesAreas) _ctx.cfg.nomesAreas = {};
+      _ctx.cfg.nomesAreas[areaChave] = novo;
+      gravaConfigLocal(_ctx.deps, _ctx.cfg);
+      _ctx.deps.atualizarLateral?.();
+    });
   });
 
-  raiz.querySelectorAll('a[data-atl-link="1"]').forEach(a => a.addEventListener('click', e => {
-    const href = a.getAttribute('href') || '';
-    const m = /[?&]pagina=([^&#]+)/.exec(href);
-    if (m) {
-      e.preventDefault();
-      let pid = m[1];
-      try { pid = decodeURIComponent(pid); } catch (err) {}
-      deps.abrirNoPeek(pid);
-    }
-  }));
-
-  hidrataImagens(raiz, imgsColeta, deps);
-
-  // Se há bloco em edição inline, monta o mini-editor Tiptap no host
-  const edHost = raiz.querySelector('#atl_ed_host');
-  if (edHost && editando && typeof deps.montarEditorBloco === 'function') {
-    deps.montarEditorBloco(edHost, editando.aulaId, editando.blocoId, async () => {
-      if (!_ctx || _ctx.editando) return;
-      await atualizarAtlasVivo();
+  raiz.querySelectorAll('.atl-tgl-pilar > summary').forEach(sum => {
+    const pKey = sum.dataset.pilarKey;
+    ligaHoldSummary(sum, novo => {
+      if (!_ctx.cfg.nomesPilares) _ctx.cfg.nomesPilares = {};
+      _ctx.cfg.nomesPilares[pKey] = novo;
+      gravaConfigLocal(_ctx.deps, _ctx.cfg);
     });
-  }
+  });
+
+  raiz.querySelectorAll('.atl-tgl-topico > summary').forEach(sum => {
+    const aulaId = sum.dataset.aulaId;
+    const blocoId = sum.dataset.blocoId;
+    const chave = sum.dataset.topicoChave;
+    ligaHoldSummary(sum, novo => {
+      if (aulaId && blocoId) {
+        _ctx.deps.salvarTituloBloco?.(aulaId, blocoId, novo);
+      } else if (chave) {
+        if (!_ctx.cfg.nomesTopicos) _ctx.cfg.nomesTopicos = {};
+        _ctx.cfg.nomesTopicos[chave] = novo;
+        gravaConfigLocal(_ctx.deps, _ctx.cfg);
+      }
+    });
+  });
+
+  // Editores Tiptap sempre vivos para cada tópico aberto
+  raiz.querySelectorAll('.atl-tgl-topico').forEach(det => {
+    det.addEventListener('toggle', () => sincronizaEditoresTopico(det, deps));
+    if (det.open) sincronizaEditoresTopico(det, deps);
+  });
 }
 
 export async function montarAtlasVivo(raiz, deps) {
@@ -580,13 +640,30 @@ export async function montarAtlasVivo(raiz, deps) {
   const candidatas = listaCandidatasAulas(deps, cfg);
   const aulas = await carregaAulasComConteudo(deps, candidatas, cfg);
   if (gen !== _gen || !raiz?.isConnected) return;
-  _ctx = { raiz, deps, cfg, aulas, organizando: _ui.organizando, busca: _ui.busca, abertos: _ui.abertos, editando: null };
+  _ui.areaFoco = deps.areaFoco?.() || '';
+  _ctx = {
+    raiz,
+    deps,
+    cfg,
+    aulas,
+    organizando: _ui.organizando,
+    busca: _ui.busca,
+    abertos: _ui.abertos,
+    areaFoco: _ui.areaFoco,
+  };
+  pinta();
+}
+
+export function definirAreaFoco(area) {
+  _ui.areaFoco = String(area || '');
+  if (!_ctx || !_ctx.raiz?.isConnected) return;
+  _ctx.areaFoco = _ui.areaFoco;
   pinta();
 }
 
 export async function atualizarAtlasVivo() {
   if (!_ctx || !_ctx.raiz?.isConnected) return;
-  if (_ctx.editando) return; // não interrompe digitação enquanto edita inline
+  if (document.activeElement?.closest('.atl-ed-host,[contenteditable="true"]')) return;
   const gen = ++_gen;
   const ctxAtual = _ctx;
   const candidatas = listaCandidatasAulas(ctxAtual.deps, ctxAtual.cfg);
@@ -594,6 +671,17 @@ export async function atualizarAtlasVivo() {
   if (gen !== _gen || _ctx !== ctxAtual || !ctxAtual.raiz?.isConnected) return;
   ctxAtual.aulas = aulas;
   pinta();
+}
+
+export function sincronizarAulaLocal(aulaId, pgAtual) {
+  if (!_ctx || !pgAtual) return;
+  const aula = _ctx.aulas.find(a => a.id === aulaId);
+  if (!aula) return;
+  const blocos = Array.isArray(pgAtual.doc?.blocos) ? pgAtual.doc.blocos : [];
+  aula.blocos = blocos;
+  aula.nImgs = blocos.reduce((s, b) => s + contaImgsNo(b.conteudo), 0);
+  aula.nToggles = blocos.filter(b => b?.conteudo?.type === 'details').length;
+  if (pgAtual.atualizado) aula.atualizado = pgAtual.atualizado;
 }
 
 export function desmontarAtlasVivo() {

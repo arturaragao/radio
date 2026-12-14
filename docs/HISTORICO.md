@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.5.0 — 14/12/2026
+
+- v2.5.0: Notas Laudos — glossário das alterações do Banco de Laudos (Crânio; Cabeça e Pescoço)
+
 ### 2.4.3 — 14/12/2026
 
 - v2.4.3: Ctrl+F no Atlas igual ao das páginas das Notas

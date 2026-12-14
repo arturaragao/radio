@@ -502,3 +502,52 @@ body .nt-barra-l{padding:0}
   body .nt-topo .b,body .nt-topo .nt-inicio,body .nt-topo .nt-busca-bt,body .nt-barra button{min-height:34px;min-width:34px}
 }
 .nt-barra button svg.nt-ic{display:block;width:18px;height:18px}
+
+/* 2.0.0: Atlas Vivo */
+.atl-wrap{max-width:960px;margin:0 auto;padding:8px 4px 48px}
+.atl-topo{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px;border-bottom:1px solid var(--bd);padding-bottom:12px}
+.atl-titulo-wrap h1{margin:0;font-size:1.55rem;line-height:1.2}
+.atl-sub{margin:4px 0 0;font-size:.9rem;color:var(--mut)}
+.atl-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.atl-tab{padding:7px 14px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-weight:600;cursor:pointer}
+.atl-tab.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.atl-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.atl-pills{display:flex;flex-wrap:wrap;gap:6px}
+.atl-pill{padding:5px 11px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:.86rem;cursor:pointer}
+.atl-pill span{opacity:.7;font-size:.8em;margin-left:3px}
+.atl-pill.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.atl-busca{flex:1 1 220px;max-width:340px;padding:7px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:.92rem}
+.atl-sec{margin-bottom:22px}
+.atl-sec-tit{font-size:1.12rem;margin:0 0 8px;color:var(--tx)}
+.atl-lista{display:flex;flex-direction:column;gap:8px}
+.atl-det{border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:6px 12px}
+.atl-det>summary{cursor:pointer;font-size:.97rem;line-height:1.45;padding:3px 0;list-style-position:outside}
+.atl-det-body{padding:6px 0 4px 10px}
+.atl-det-body p{margin:4px 0}
+.atl-det-body ul,.atl-det-body ol{margin:4px 0 4px 18px;padding:0}
+.atl-det-body li{margin:3px 0}
+.atl-badge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:.76rem;font-weight:600;background:var(--card2);border:1px solid var(--bd);color:var(--mut);vertical-align:middle}
+.atl-contrib{border-left:2px solid var(--bd);padding-left:10px;margin:8px 0}
+.atl-origem{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82rem;color:var(--mut);margin-bottom:4px}
+.atl-origem-acoes{display:flex;gap:4px;flex-shrink:0}
+.atl-btn,.atl-btn-mini{padding:4px 9px;border-radius:7px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:.82rem;cursor:pointer}
+.atl-btn-mini{padding:2px 7px;font-size:.78rem}
+.atl-img-wrap{margin:6px 0;max-width:100%}
+.atl-img{max-width:100%;height:auto;border-radius:8px;cursor:zoom-in;display:block}
+.atl-tbl-wrap{overflow-x:auto;margin:6px 0}
+.atl-tbl-wrap table{border-collapse:collapse;width:100%;font-size:.88rem}
+.atl-tbl-wrap th,.atl-tbl-wrap td{border:1px solid var(--bd);padding:5px 8px;text-align:left}
+.atl-org-card{border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:14px}
+.atl-org-hint{margin:0 0 12px;color:var(--mut);font-size:.9rem}
+.atl-org-lista{display:flex;flex-direction:column;gap:8px}
+.atl-org-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--card2)}
+.atl-check{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;font-size:.86rem}
+.atl-check input{width:17px;height:17px;accent-color:var(--pri);cursor:pointer}
+.atl-org-info{flex:1 1 220px;min-width:0}
+.atl-org-tit{font-weight:600;font-size:.95rem}
+.atl-org-meta{font-size:.8rem;color:var(--mut)}
+.atl-area-sel{padding:5px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:.85rem}
+.atl-org-extra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)}
+.atl-org-extra select{flex:1 1 240px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+.atl-vazio{padding:24px;text-align:center;color:var(--mut);border:1px dashed var(--bd);border-radius:12px}
+

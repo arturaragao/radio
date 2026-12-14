@@ -148,4 +148,29 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
     return JSON.stringify(pg.doc.blocos[0].conteudo.content[0]).includes('Drenagem Sinonasal Atualizada');
   })()`);
   assert.equal(titSalvo, true, 'título editado por hold-to-edit foi salvo na aula original');
+
+  // 6. Foto 2: fechar toggle interno dentro de .atl-ed-host não trava minHeight
+  await ev("(() => { const t = document.querySelector('.atl-tgl-topico'); if (!t.open) { t.open = true; t.dispatchEvent(new Event('toggle')); } })()");
+  await ate("!!document.querySelector('.atl-ed-host .nt-seta')");
+  await ev("document.querySelector('.atl-ed-host .nt-seta').click()");
+  const minH = await ev("document.querySelector('.atl-ed-host .nt-ed').style.minHeight");
+  assert.equal(minH, '', 'fechar toggle no Atlas não trava minHeight (Foto 2)');
+
+  // 7. Arrasto de área no Atlas Completo reordena áreas no DOM e na barra lateral
+  await ev("document.querySelector('#nt_lat [data-pg=\"atlas-vivo\"] a').click()");
+  await ate("document.querySelector('.atl-h1')?.textContent.trim() === 'Atlas Vivo'");
+  const ordAntesDrag = await ev("[...document.querySelectorAll('.atl-tgl-area')].map(e => e.dataset.ordId)");
+  assert.equal(ordAntesDrag.length, 2);
+  await ev(`(() => {
+    const areas = [...document.querySelectorAll('.atl-tgl-area')];
+    const alca = areas[0].querySelector(':scope > summary .atl-alca');
+    const r0 = alca.getBoundingClientRect();
+    const r1 = areas[1].querySelector(':scope > summary').getBoundingClientRect();
+    alca.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, clientX: r0.left + 4, clientY: r0.top + 4 }));
+    alca.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: r0.left + 4, clientY: r1.bottom - 2 }));
+    alca.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1, clientX: r0.left + 4, clientY: r1.bottom - 2 }));
+  })()`);
+  await espera(100);
+  const ordDepoisDrag = await ev("[...document.querySelectorAll('.atl-tgl-area')].map(e => e.dataset.ordId)");
+  assert.equal(ordDepoisDrag[0], ordAntesDrag[1], 'arrastar área reordenou no Atlas');
 });

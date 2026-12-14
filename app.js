@@ -1,4 +1,4 @@
-// Banco CBR app 2.2.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.3.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -2948,7 +2948,7 @@ function ntPoeAberto(dom,aberto,semLazy){if(aberto&&!semLazy)ntLazyDom(dom);dom.
 // não encolher e subir sozinha no fim da rolagem; o resto (altura mudando acima) é compensado pela diferença de `top`.
 function ntAbreFixo(dom,aberto){
   const el=dom.closest('.ProseMirror')?.parentElement,antes=dom.getBoundingClientRect().top;
-  if(el&&!aberto)el.style.minHeight=el.offsetHeight+'px';
+  if(el&&!aberto&&!el.closest('.atl-ed-host'))el.style.minHeight=el.offsetHeight+'px';
   ntPoeAberto(dom,aberto);
   const d=dom.getBoundingClientRect().top-antes;if(d)window.scrollBy(0,d);
 }

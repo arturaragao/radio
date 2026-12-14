@@ -25,6 +25,12 @@ function ordemAreas(cfg) {
   return out;
 }
 
+function ordemLista(saved, originais) {
+  const s = Array.isArray(saved) ? saved.filter(x => originais.includes(x)) : [];
+  for (const x of originais) if (!s.includes(x)) s.push(x);
+  return s;
+}
+
 function detectaArea(titulo) {
   const t = norm(titulo);
   if (/seio|paranasal|cerebr|neuro|cranio|cabeca|pescoco|glioblastoma|meningioma|avc|orbita/.test(t)) return 'Neuro e Cabeça & Pescoço';
@@ -264,12 +270,15 @@ function posicionarCaretNoPonto(el, x, y) {
   } catch (e) {}
 }
 
-function ligaHoldSummary(summaryEl, onSalvar) {
+function ligaHoldSummary(summaryEl, onSalvar, onReordenar) {
   const span = summaryEl.querySelector('.atl-sum-txt');
-  if (!span) return;
+  const det = summaryEl.closest('details.atl-tgl');
+  if (!span || !det) return;
   let hold = null;
+  let arrasto = null;
   let editando = false;
   let acabouDeEditar = 0;
+  let acabouDeArrastar = 0;
   let origHtml = '';
   let origTxt = '';
 
@@ -290,7 +299,7 @@ function ligaHoldSummary(summaryEl, onSalvar) {
   };
 
   const iniciarEdicao = (x, y) => {
-    if (editando) return;
+    if (editando || arrasto) return;
     editando = true;
     origHtml = span.innerHTML;
     origTxt = (span.textContent || '').replace(/\s+/g, ' ').trim();
@@ -300,36 +309,110 @@ function ligaHoldSummary(summaryEl, onSalvar) {
     posicionarCaretNoPonto(span, x, y);
   };
 
+  const limpaMarcasArrasto = (pai) => {
+    pai?.querySelectorAll(':scope > details.atl-tgl').forEach(x => {
+      x.classList.remove('atl-arrastando', 'atl-alvo-antes', 'atl-alvo-depois');
+    });
+  };
+
+  const atualizaAlvoArrasto = () => {
+    if (!arrasto) return;
+    const { irmaos, y } = arrasto;
+    limpaMarcasArrasto(arrasto.pai);
+    det.classList.add('atl-arrastando');
+    const outros = irmaos.filter(x => x !== det);
+    if (!outros.length) { arrasto.alvo = null; return; }
+    let ref = null;
+    for (const x of outros) {
+      const r = x.getBoundingClientRect();
+      if (y < r.top + r.height / 2) { ref = x; break; }
+    }
+    const alvoEl = ref || outros[outros.length - 1];
+    const depois = !ref;
+    alvoEl.classList.add(depois ? 'atl-alvo-depois' : 'atl-alvo-antes');
+    arrasto.alvo = { el: alvoEl, depois };
+  };
+
+  const terminaArrasto = (aplica) => {
+    if (!arrasto) return;
+    const a = arrasto;
+    arrasto = null;
+    acabouDeArrastar = Date.now();
+    limpaMarcasArrasto(a.pai);
+    try { summaryEl.releasePointerCapture?.(a.pid); } catch (e) {}
+    if (aplica && a.alvo && typeof onReordenar === 'function') {
+      const ids = a.irmaos.map(x => x.dataset.ordId).filter(Boolean);
+      const meuId = det.dataset.ordId;
+      const alvoId = a.alvo.el.dataset.ordId;
+      const semMim = ids.filter(x => x !== meuId);
+      let idx = semMim.indexOf(alvoId);
+      if (idx >= 0) {
+        if (a.alvo.depois) idx++;
+        semMim.splice(idx, 0, meuId);
+        if (semMim.join('\0') !== ids.join('\0')) onReordenar(semMim);
+      }
+    }
+  };
+
   summaryEl.addEventListener('pointerdown', e => {
     if (editando || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (hold?.timer) clearTimeout(hold.timer);
-    hold = { t: Date.now(), x: e.clientX, y: e.clientY, segurou: false, timer: 0 };
-    hold.timer = setTimeout(() => {
-      if (!hold) return;
-      hold.timer = 0;
-      hold.segurou = true;
-      iniciarEdicao(hold.x, hold.y);
-    }, HOLD_MS);
-  });
-
-  summaryEl.addEventListener('pointermove', e => {
-    if (!hold || editando) return;
-    if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > MOVE_PX) {
-      if (hold.timer) { clearTimeout(hold.timer); hold.timer = 0; }
+    const naAlca = !!e.target.closest('.atl-alca');
+    hold = { t: Date.now(), x: e.clientX, y: e.clientY, pid: e.pointerId, segurou: false, timer: 0, naAlca };
+    if (!naAlca) {
+      hold.timer = setTimeout(() => {
+        if (!hold || arrasto) return;
+        hold.timer = 0;
+        hold.segurou = true;
+        iniciarEdicao(hold.x, hold.y);
+      }, HOLD_MS);
     }
   });
 
-  const limpaHold = () => {
+  summaryEl.addEventListener('pointermove', e => {
+    if (arrasto && e.pointerId === arrasto.pid) {
+      e.preventDefault();
+      arrasto.y = e.clientY;
+      atualizaAlvoArrasto();
+      return;
+    }
+    if (!hold || editando) return;
+    const dist = Math.hypot(e.clientX - hold.x, e.clientY - hold.y);
+    const lim = hold.naAlca ? 3 : MOVE_PX;
+    if (dist > lim) {
+      if (hold.timer) { clearTimeout(hold.timer); hold.timer = 0; }
+      if (typeof onReordenar === 'function' && det.parentElement) {
+        const pai = det.parentElement;
+        const cls = det.classList.contains('atl-tgl-area') ? 'atl-tgl-area'
+          : det.classList.contains('atl-tgl-pilar') ? 'atl-tgl-pilar' : 'atl-tgl-topico';
+        const irmaos = [...pai.children].filter(x => x.matches(`details.${cls}`));
+        if (irmaos.length > 1) {
+          arrasto = { pid: hold.pid, pai, irmaos, y: e.clientY, alvo: null };
+          hold = null;
+          try { summaryEl.setPointerCapture?.(e.pointerId); } catch (err) {}
+          atualizaAlvoArrasto();
+        }
+      }
+    }
+  });
+
+  const limpaHold = (e, aplica) => {
+    if (arrasto && (!e || e.pointerId === arrasto.pid)) terminaArrasto(aplica);
     if (hold?.timer) { clearTimeout(hold.timer); hold.timer = 0; }
   };
-  summaryEl.addEventListener('pointerup', limpaHold);
-  summaryEl.addEventListener('pointercancel', () => { limpaHold(); hold = null; });
+  summaryEl.addEventListener('pointerup', e => limpaHold(e, true));
+  summaryEl.addEventListener('pointercancel', e => { limpaHold(e, false); hold = null; });
 
   summaryEl.addEventListener('click', e => {
     const h = hold;
     hold = null;
     if (h?.timer) clearTimeout(h.timer);
-    if (editando || (Date.now() - acabouDeEditar < 200)) {
+    if (e.target.closest('.atl-alca')) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (editando || (Date.now() - acabouDeEditar < 200) || (Date.now() - acabouDeArrastar < 200)) {
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -382,14 +465,18 @@ function sincronizaEditoresTopico(detailsEl, deps) {
 function renderPilaresHtml(nomeArea, mapaPilares, cfg, q, abertos) {
   let pilaresHtml = '';
   let nArea = 0;
-  for (const [nomePilar, mapaTopicos] of mapaPilares.entries()) {
-    if (!mapaTopicos.size) continue;
+  const pilaresOrd = ordemLista(cfg.ordemPilares?.[nomeArea], [...mapaPilares.keys()]);
+  for (const nomePilar of pilaresOrd) {
+    const mapaTopicos = mapaPilares.get(nomePilar);
+    if (!mapaTopicos || !mapaTopicos.size) continue;
     nArea += mapaTopicos.size;
     const pKey = `p:${nomeArea}:${nomePilar}`;
     const pOpen = q || abertos.has(pKey);
     const pNomeExib = cfg.nomesPilares?.[pKey] || nomePilar;
 
-    const topicosHtml = [...mapaTopicos.values()].map(grp => {
+    const topicosOrd = ordemLista(cfg.ordemTopicos?.[pKey], [...mapaTopicos.keys()]);
+    const topicosHtml = topicosOrd.map(ch => {
+      const grp = mapaTopicos.get(ch);
       const tKey = `t:${nomeArea}:${nomePilar}:${grp.chave}`;
       const tOpen = q || abertos.has(tKey);
       const multi = grp.contribuicoes.length > 1;
@@ -409,15 +496,15 @@ function renderPilaresHtml(nomeArea, mapaPilares, cfg, q, abertos) {
 
       const tMeta = multi ? `data-topico-chave="${esc(grp.chave)}"` : `data-aula-id="${esc(grp.contribuicoes[0].aulaId)}" data-bloco-id="${esc(grp.contribuicoes[0].blocoId)}"`;
       return `
-        <details class="atl-tgl atl-tgl-topico" data-atl-key="${esc(tKey)}"${tOpen ? ' open' : ''}>
-          <summary ${tMeta}><span class="atl-sum-txt">${sumHtml}</span>${badge}</summary>
+        <details class="atl-tgl atl-tgl-topico" data-atl-key="${esc(tKey)}" data-ord-id="${esc(grp.chave)}"${tOpen ? ' open' : ''}>
+          <summary ${tMeta}><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-sum-txt">${sumHtml}</span>${badge}</summary>
           <div class="atl-tgl-body">${contribsHtml}</div>
         </details>`;
     }).join('');
 
     pilaresHtml += `
-      <details class="atl-tgl atl-tgl-pilar" data-atl-key="${esc(pKey)}"${pOpen ? ' open' : ''}>
-        <summary data-pilar-key="${esc(pKey)}"><span class="atl-sum-txt">${esc(pNomeExib)}</span><span class="atl-count">${mapaTopicos.size}</span></summary>
+      <details class="atl-tgl atl-tgl-pilar" data-atl-key="${esc(pKey)}" data-ord-id="${esc(nomePilar)}"${pOpen ? ' open' : ''}>
+        <summary data-pilar-key="${esc(pKey)}" data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-sum-txt">${esc(pNomeExib)}</span><span class="atl-count">${mapaTopicos.size}</span></summary>
         <div class="atl-tgl-body">${topicosHtml}</div>
       </details>`;
   }
@@ -498,8 +585,8 @@ function pinta() {
       const aOpen = q || abertos.has(aKey);
       const aNomeExib = cfg.nomesAreas?.[nomeArea] || nomeArea;
       arvoreHtml += `
-        <details class="atl-tgl atl-tgl-area" data-atl-key="${esc(aKey)}"${aOpen ? ' open' : ''}>
-          <summary data-area-chave="${esc(nomeArea)}"><span class="atl-sum-txt"><b>${esc(aNomeExib)}</b></span><span class="atl-count">${nArea}</span></summary>
+        <details class="atl-tgl atl-tgl-area" data-atl-key="${esc(aKey)}" data-ord-id="${esc(nomeArea)}"${aOpen ? ' open' : ''}>
+          <summary data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-sum-txt"><b>${esc(aNomeExib)}</b></span><span class="atl-count">${nArea}</span></summary>
           <div class="atl-tgl-body">${pilaresHtml}</div>
         </details>`;
     }
@@ -590,7 +677,7 @@ function pinta() {
     deps.abrirPaginaInteira(bt.dataset.atlAbrir);
   }));
 
-  // Clique simples vs clicar-e-segurar nos summaries da hierarquia
+  // Clique simples vs clicar-e-segurar vs arrastar nos summaries da hierarquia
   raiz.querySelectorAll('.atl-tgl-area > summary').forEach(sum => {
     const areaChave = sum.dataset.areaChave;
     ligaHoldSummary(sum, novo => {
@@ -598,15 +685,26 @@ function pinta() {
       _ctx.cfg.nomesAreas[areaChave] = novo;
       gravaConfigLocal(_ctx.deps, _ctx.cfg);
       _ctx.deps.atualizarLateral?.();
+    }, novaLista => {
+      _ctx.cfg.ordemAreas = ordemLista(novaLista, ordemAreas(_ctx.cfg));
+      gravaConfigLocal(_ctx.deps, _ctx.cfg);
+      _ctx.deps.atualizarLateral?.();
+      pinta();
     });
   });
 
   raiz.querySelectorAll('.atl-tgl-pilar > summary').forEach(sum => {
     const pKey = sum.dataset.pilarKey;
+    const areaChave = sum.dataset.areaChave;
     ligaHoldSummary(sum, novo => {
       if (!_ctx.cfg.nomesPilares) _ctx.cfg.nomesPilares = {};
       _ctx.cfg.nomesPilares[pKey] = novo;
       gravaConfigLocal(_ctx.deps, _ctx.cfg);
+    }, novaLista => {
+      if (!_ctx.cfg.ordemPilares) _ctx.cfg.ordemPilares = {};
+      _ctx.cfg.ordemPilares[areaChave] = ordemLista(novaLista, _ctx.cfg.ordemPilares[areaChave] || novaLista);
+      gravaConfigLocal(_ctx.deps, _ctx.cfg);
+      pinta();
     });
   });
 
@@ -614,6 +712,8 @@ function pinta() {
     const aulaId = sum.dataset.aulaId;
     const blocoId = sum.dataset.blocoId;
     const chave = sum.dataset.topicoChave;
+    const pDet = sum.closest('.atl-tgl-pilar');
+    const pKey = pDet?.dataset.atlKey || (areaFoco ? `p:${areaFoco}:${pDet?.dataset.ordId || ''}` : '');
     ligaHoldSummary(sum, novo => {
       if (aulaId && blocoId) {
         _ctx.deps.salvarTituloBloco?.(aulaId, blocoId, novo);
@@ -622,6 +722,12 @@ function pinta() {
         _ctx.cfg.nomesTopicos[chave] = novo;
         gravaConfigLocal(_ctx.deps, _ctx.cfg);
       }
+    }, novaLista => {
+      if (!pKey) return;
+      if (!_ctx.cfg.ordemTopicos) _ctx.cfg.ordemTopicos = {};
+      _ctx.cfg.ordemTopicos[pKey] = ordemLista(novaLista, _ctx.cfg.ordemTopicos[pKey] || novaLista);
+      gravaConfigLocal(_ctx.deps, _ctx.cfg);
+      pinta();
     });
   });
 

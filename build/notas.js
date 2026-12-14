@@ -151,7 +151,7 @@ function ntPoeAberto(dom,aberto,semLazy){if(aberto&&!semLazy)ntLazyDom(dom);dom.
 // não encolher e subir sozinha no fim da rolagem; o resto (altura mudando acima) é compensado pela diferença de `top`.
 function ntAbreFixo(dom,aberto){
   const el=dom.closest('.ProseMirror')?.parentElement,antes=dom.getBoundingClientRect().top;
-  if(el&&!aberto)el.style.minHeight=el.offsetHeight+'px';
+  if(el&&!aberto&&!el.closest('.atl-ed-host'))el.style.minHeight=el.offsetHeight+'px';
   ntPoeAberto(dom,aberto);
   const d=dom.getBoundingClientRect().top-antes;if(d)window.scrollBy(0,d);
 }

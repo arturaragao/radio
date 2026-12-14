@@ -793,13 +793,16 @@ function ntPreImgs(c){
     }
   }catch(e){}
 }// 1.86.0: celular — tocar na area vazia da linha do toggle (a direita do texto) abre/fecha; tocar no texto continua editando
-function ntTglToque(e){
+function ntTglAreaLivre(sm,clientX,clientY){
+  const r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()].filter(x=>x.width>0),ult=rs[rs.length-1];
+  return !ult||(clientX>ult.right+12&&clientY>=ult.top-6&&clientY<=ult.bottom+6);
+}
+function ntTglToque(e,c){
   if(e.button||!window.matchMedia?.('(max-width:600px)').matches)return false;
+  if(c&&Date.now()-(c._tglToqAt||0)<450)return false;
   const sm=e.target.closest?.('summary');if(!sm)return false;
   const seta=sm.closest('[data-type="details"]')?.querySelector(':scope>.nt-seta');if(!seta)return false;
-  const r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()].filter(x=>x.width>0),ult=rs[rs.length-1];
-  const livre=!ult||(e.clientX>ult.right+12&&e.clientY>=ult.top-6&&e.clientY<=ult.bottom+6);
-  if(!livre)return false;
+  if(!ntTglAreaLivre(sm,e.clientX,e.clientY))return false;
   e.preventDefault();seta.click();return true;
 }
 // 1.86.0: em tempo ocioso (poucas por vez), pre-carrega as imagens das paginas filhas (blocos-link) e das 2 seguintes na lista, lendo SO o cache local das paginas
@@ -954,11 +957,20 @@ function ntToggle(){
   return TT.ext.Details.extend({
     addNodeView(){return ({node})=>{
       const dom=document.createElement('div');dom.setAttribute('data-type','details');
-      const tg=document.createElement('button');tg.type='button';tg.className='nt-seta';tg.setAttribute('aria-label','Abrir ou fechar o toggle');tg.textContent='▶';
+      const tg=document.createElement('button');tg.type='button';tg.className='nt-seta';tg.contentEditable='false';tg.tabIndex=-1;tg.setAttribute('aria-label','Abrir ou fechar o toggle');tg.textContent='▶';
       const conteudo=document.createElement('div');conteudo.className='nt-tgl-c';dom.append(tg,conteudo);
       let id=node.attrs.id;const poe=()=>{if(id)dom.dataset.id=id;ntPoeAberto(dom,ntAberto(id),true)};poe();
-      tg.addEventListener('mousedown',e=>e.preventDefault());   // não rouba o foco do editor (teclado do celular não aparece)
-      tg.addEventListener('click',()=>{const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(id,a)});
+      let toq=null,ultToq=0;
+      const alterna=()=>{const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(id,a)};
+      tg.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation()});   // não rouba o foco do editor (teclado do celular não aparece)
+      tg.addEventListener('touchstart',e=>{const t=e.changedTouches?.[0];if(!t)return;toq={x:t.clientX,y:t.clientY,mov:false,focado:!!document.activeElement?.closest?.('.ProseMirror')}},{passive:true});
+      tg.addEventListener('touchmove',e=>{if(!toq)return;const t=e.changedTouches?.[0];if(t&&Math.hypot(t.clientX-toq.x,t.clientY-toq.y)>8)toq.mov=true},{passive:true});
+      tg.addEventListener('touchend',e=>{
+        if(!toq)return;const cur=toq;toq=null;if(cur.mov)return;
+        e.preventDefault();e.stopPropagation();ultToq=Date.now();alterna();
+        if(!cur.focado&&document.activeElement?.closest?.('.ProseMirror'))document.activeElement.blur();
+      });
+      tg.addEventListener('click',()=>{if(Date.now()-ultToq<450)return;alterna()});
       return {dom,contentDOM:conteudo,
         ignoreMutation:m=>m.type==='selection'?false:tg.contains(m.target)||!dom.contains(m.target)||dom===m.target,
         update(n){if(n.type!==node.type)return false;if(n.attrs.id!==id){id=n.attrs.id;poe()}return true}};
@@ -1321,7 +1333,7 @@ const NT_DRAG_ACK_LS='bcbr_notas_drag_ack';
 const NT_DRAG_PENDENTES=new Map();
 const NT_DRAG_CONSUMIDOS=new Set();
 const NT_DRAG_BC=(typeof BroadcastChannel==='function')?new BroadcastChannel('bcbr_notas_drag'):null;
-const NT_DRAG_ANINHO_PX=48;
+const NT_DRAG_ANINHO_PX=28;
 
 function ntBlocoDestHref(el){
   const pl=el?.closest?.('.nt-plink[data-pagina]');
@@ -1360,8 +1372,9 @@ function ntPosicoesArrasto(c,bloco){
   const sel=st.selection;
   if(!sel.empty&&sel instanceof TT.pm.state.TextSelection){
     const encontrados=[];
-    const coleta=(pai,ini)=>{
-      pai.forEach((n,off)=>{
+    const coleta=(pai,ini,desde=0)=>{
+      pai.forEach((n,off,idx)=>{
+        if(idx<desde)return;
         const p=ini+off,fim=p+n.nodeSize;
         if(fim<=sel.from||p>=sel.to)return;
         if(NT_LISTAS.includes(n.type.name)){coleta(n,p+1);return}
@@ -1371,9 +1384,15 @@ function ntPosicoesArrasto(c,bloco){
           if(sel.from<sumFim&&sel.to>p)encontrados.push(p);
           else coleta(n.lastChild,sumFim+1);
         }else if(ntEhItem(n)){
-          const p0Fim=p+1+n.firstChild.nodeSize;
-          if(sel.from<p0Fim&&sel.to>p)encontrados.push(p);
-          else coleta(n,p+1);
+          if(n.firstChild?.type.name==='details'&&n.firstChild.childCount===2){
+            const det=n.firstChild,sumFim=p+2+det.firstChild.nodeSize;
+            if(sel.from<sumFim&&sel.to>p)encontrados.push(p);
+            else{coleta(det.lastChild,sumFim+1);coleta(n,p+1,1)}
+          }else{
+            const p0Fim=p+1+n.firstChild.nodeSize;
+            if(sel.from<p0Fim&&sel.to>p)encontrados.push(p);
+            else coleta(n,p+1,1);
+          }
         }else if(!n.isTextblock&&!n.isAtom&&n.content.size){
           coleta(n,p+1);
         }else encontrados.push(p);
@@ -1484,27 +1503,27 @@ function ntCalculaAlvoDrop(v,e,dragPosicoes,ehItensLista){
   }
   // Se caiu em item de lista
   if(ntEhItem(b.node)){
-    if(ehItensLista){
-      const relY=(e.clientY-rect.top)/Math.max(1,rect.height);
-      if(relY<0.45)return {tipo:'item',modo:'antes',pos:b.pos,rect,label:''};
-      if(e.clientX>=rect.left+NT_DRAG_ANINHO_PX)return {tipo:'item',modo:'dentro',pos:b.pos,rect,label:'Dentro'};
-      return {tipo:'item',modo:'depois',pos:b.pos,rect,label:''};
-    }
-    // Bloco comum sobre lista: sobe até a lista mais externa
+    let prim=null;try{prim=v.nodeDOM(b.pos+1)}catch(x){prim=null}
+    const pr=prim instanceof Element?prim.getBoundingClientRect():null;
+    const lr=(pr&&(pr.width||pr.height))?{left:rect.left,right:rect.right,top:pr.top,bottom:pr.bottom,width:rect.width,height:pr.height}:rect;
+    const relY=(e.clientY-lr.top)/Math.max(1,lr.height);
+    if(relY<0.30)return {tipo:'item',modo:'antes',pos:b.pos,rect:lr,label:''};
+    if(relY<=0.70||e.clientX>=lr.left+NT_DRAG_ANINHO_PX)return {tipo:'item',modo:'dentro',pos:b.pos,rect:lr,label:'Dentro'};
     let dLista=$b.depth;
     while(dLista>1&&!NT_PAIS.has($b.node(dLista-1).type.name))dLista--;
-    const listaPos=$b.before(dLista),listaNode=$b.node(dLista);
-    if(emOrigem(listaPos))return null;
-    const liInfo=ntNoDomRect(v,listaPos);
-    const lr=liInfo?liInfo.rect:rect;
-    const relY=(e.clientY-lr.top)/Math.max(1,lr.height);
-    return {tipo:'bloco',modo:relY<0.5?'antes':'depois',pos:listaPos,indent:listaNode.attrs?.indent||0,rect:lr,label:''};
+    const listaPos=$b.before(dLista),listaNode=$b.node(dLista),listaInfo=ntNoDomRect(v,listaPos);
+    if($b.parent===listaNode&&$b.index()===$b.parent.childCount-1&&listaInfo&&e.clientX<listaInfo.rect.left+14&&!emOrigem(listaPos)){
+      return {tipo:'bloco',modo:'depois',pos:listaPos,indent:listaNode.attrs?.indent||0,rect:listaInfo.rect,label:'Fora da lista'};
+    }
+    return {tipo:'item',modo:'depois',pos:b.pos,rect:lr,label:''};
   }
-  // Bloco comum dentro de doc ou detailsContent
-  if(!NT_PAIS.has($b.parent.type.name))return null;
+  // Bloco comum dentro de doc, detailsContent ou item de lista
+  const emItem=ntEhItem($b.parent);
+  if(!NT_PAIS.has($b.parent.type.name)&&!emItem)return null;
   const relY=(e.clientY-rect.top)/Math.max(1,rect.height);
-  const curIndent=b.node.attrs?.indent||0;
+  const curIndent=emItem?0:(b.node.attrs?.indent||0);
   if(relY<0.45)return {tipo:'bloco',modo:'antes',pos:b.pos,indent:curIndent,rect,label:''};
+  if(emItem)return {tipo:'bloco',modo:'depois',pos:b.pos,indent:0,rect,label:''};
   // Último filho de um toggle aberto: puxar bem à esquerda sai para logo depois do toggle
   if($b.parent.type.name==='detailsContent'&&$b.index()===$b.parent.childCount-1){
     const dDet=$b.depth-1,detPos=$b.before(dDet),detNode=$b.node(dDet),detInfo=ntNoDomRect(v,detPos);
@@ -1625,32 +1644,73 @@ function ntAplicarDrop(c,nodes,ehItensLista,alvo,posicoesRemoverOrigem){
     const itemNode=doc.nodeAt(alvo.pos);
     if(!itemNode||!ntEhItem(itemNode))return false;
     const itens=ntExtrairItensLista(nodes);
-    if(!itens.length)return false;
     const $it=doc.resolve(alvo.pos),listaPai=$it.parent;
-    if(alvo.modo==='dentro'){
-      if(rsOrig.some(r=>(alvo.pos>=r.from&&alvo.pos<r.to)||(r.from>=alvo.pos&&r.to<=alvo.pos+itemNode.nodeSize)))return false;
-      for(const r of rsOrig.slice().reverse())ntBselRemove(tr,r.from);
-      const alvoMap=tr.mapping.map(alvo.pos),itemPosRem=tr.doc.nodeAt(alvoMap);
-      if(!itemPosRem||!ntEhItem(itemPosRem))return false;
-      const fimItem=alvoMap+itemPosRem.nodeSize-1,ult=itemPosRem.lastChild;
-      if(ult&&NT_LISTAS.includes(ult.type.name)){
-        const at=fimItem-1;
-        tr.insert(at,itens);
-        novasPos=ntBselPosicoes(at,itens);
+    if(itens.length){
+      const ehTaskDest=listaPai.type.name==='taskList';
+      const convItem=(it,paraTask)=>paraTask
+        ?(it.type.name==='taskItem'?it:state.schema.nodes.taskItem.create({checked:false},it.content))
+        :(it.type.name==='listItem'?it:state.schema.nodes.listItem.create(null,it.content));
+      if(alvo.modo==='dentro'){
+        if(rsOrig.some(r=>(alvo.pos>=r.from&&alvo.pos<r.to)||(r.from>=alvo.pos&&r.to<=alvo.pos+itemNode.nodeSize)))return false;
+        const ult0=itemNode.lastChild,listaDestTipo=ult0&&NT_LISTAS.includes(ult0.type.name)?ult0.type:listaPai.type;
+        const itensOk=itens.map(it=>convItem(it,listaDestTipo.name==='taskList'));
+        if(!listaDestTipo.validContent(Fragment.from(itensOk)))return false;
+        for(const r of rsOrig.slice().reverse())ntBselRemove(tr,r.from);
+        const alvoMap=tr.mapping.map(alvo.pos),itemPosRem=tr.doc.nodeAt(alvoMap);
+        if(!itemPosRem||!ntEhItem(itemPosRem))return false;
+        const fimItem=alvoMap+itemPosRem.nodeSize-1,ult=itemPosRem.lastChild;
+        if(ult&&NT_LISTAS.includes(ult.type.name)){
+          const at=fimItem-1;
+          tr.insert(at,itensOk);
+          novasPos=ntBselPosicoes(at,itensOk);
+        }else{
+          const sub=listaPai.type.create(null,itensOk);
+          tr.insert(fimItem,sub);
+          novasPos=ntBselPosicoes(fimItem+1,itensOk);
+        }
       }else{
-        const sub=listaPai.type.create(null,itens);
-        tr.insert(fimItem,sub);
-        novasPos=ntBselPosicoes(fimItem+1,itens);
+        const insPos=alvo.modo==='antes'?alvo.pos:alvo.pos+itemNode.nodeSize;
+        if(rsOrig.length&&insPos>=rsOrig[0].from&&insPos<=rsOrig[rsOrig.length-1].to&&rsOrig.every((r,i)=>i===0||r.from===rsOrig[i-1].to))return false;
+        const itensOk=itens.map(it=>convItem(it,ehTaskDest));
+        const $d=doc.resolve(insPos);
+        if(!$d.parent.canReplace($d.index(),$d.index(),Fragment.from(itensOk)))return false;
+        for(const r of rsOrig.slice().reverse())ntBselRemove(tr,r.from);
+        const at=tr.mapping.map(insPos);
+        tr.insert(at,itensOk);
+        novasPos=ntBselPosicoes(at,itensOk);
       }
     }else{
-      const insPos=alvo.modo==='antes'?alvo.pos:alvo.pos+itemNode.nodeSize;
-      if(rsOrig.length&&insPos>=rsOrig[0].from&&insPos<=rsOrig[rsOrig.length-1].to&&rsOrig.every((r,i)=>i===0||r.from===rsOrig[i-1].to))return false;
-      const $d=doc.resolve(insPos);
-      if(!$d.parent.canReplace($d.index(),$d.index(),Fragment.from(itens)))return false;
-      for(const r of rsOrig.slice().reverse())ntBselRemove(tr,r.from);
-      const at=tr.mapping.map(insPos);
-      tr.insert(at,itens);
-      novasPos=ntBselPosicoes(at,itens);
+      const inserir=ntAjustaIndentNos(nodes,0);
+      if(alvo.modo==='dentro'){
+        if(rsOrig.some(r=>(alvo.pos>=r.from&&alvo.pos<r.to)||(r.from>=alvo.pos&&r.to<=alvo.pos+itemNode.nodeSize)))return false;
+        for(const r of rsOrig.slice().reverse())ntBselRemove(tr,r.from);
+        const alvoMap=tr.mapping.map(alvo.pos),itemPosRem=tr.doc.nodeAt(alvoMap);
+        if(!itemPosRem||!ntEhItem(itemPosRem))return false;
+        let insItem=alvoMap+itemPosRem.nodeSize-1,offAcc=0;
+        for(let i=0;i<itemPosRem.childCount;i++){
+          const ch=itemPosRem.child(i);
+          if(NT_LISTAS.includes(ch.type.name)){insItem=alvoMap+1+offAcc;break}
+          offAcc+=ch.nodeSize;
+        }
+        const $d=tr.doc.resolve(insItem);
+        if(!$d.parent.canReplace($d.index(),$d.index(),Fragment.from(inserir)))return false;
+        tr.insert(insItem,inserir);
+        novasPos=ntBselPosicoes(insItem,inserir);
+      }else{
+        const insPos=alvo.modo==='antes'?alvo.pos:alvo.pos+itemNode.nodeSize;
+        if(rsOrig.length&&insPos>=rsOrig[0].from&&insPos<=rsOrig[rsOrig.length-1].to&&rsOrig.every((r,i)=>i===0||r.from===rsOrig[i-1].to))return false;
+        const ehTask=listaPai.type.name==='taskList';
+        const novosItens=inserir.map(n=>{
+          const cont=n.type.name==='paragraph'?n:[state.schema.nodes.paragraph.create(),n];
+          return ehTask?state.schema.nodes.taskItem.create({checked:false},cont):state.schema.nodes.listItem.create(null,cont);
+        });
+        const $d=doc.resolve(insPos);
+        if(!$d.parent.canReplace($d.index(),$d.index(),Fragment.from(novosItens)))return false;
+        for(const r of rsOrig.slice().reverse())ntBselRemove(tr,r.from);
+        const at=tr.mapping.map(insPos);
+        tr.insert(at,novosItens);
+        novasPos=ntBselPosicoes(at,novosItens);
+      }
     }
   }else if(alvo.tipo==='bloco'){
     const refNode=doc.nodeAt(alvo.pos);
@@ -2156,8 +2216,30 @@ function ntEditor(c,blocos,aoMudar){
         },
         pointerup:()=>{if(c._pgClique?.timer){clearTimeout(c._pgClique.timer);c._pgClique.timer=0}return false},
         pointercancel:()=>{if(c._pgClique?.timer)clearTimeout(c._pgClique.timer);c._pgClique=null;return false},
+        touchstart:(_v,e)=>{
+          c._tglToq=null;
+          if(!window.matchMedia?.('(max-width:600px)').matches)return false;
+          const t=e.changedTouches?.[0],sm=t&&e.target.closest?.('summary');
+          if(!sm||!ntTglAreaLivre(sm,t.clientX,t.clientY))return false;
+          c._tglToq={sm,x:t.clientX,y:t.clientY,mov:false,focado:!!document.activeElement?.closest?.('.ProseMirror')};
+          return false;
+        },
+        touchmove:(_v,e)=>{
+          const info=c._tglToq;if(!info)return false;
+          const t=e.changedTouches?.[0];
+          if(t&&Math.hypot(t.clientX-info.x,t.clientY-info.y)>8)info.mov=true;
+          return false;
+        },
+        touchend:(_v,e)=>{
+          const info=c._tglToq;c._tglToq=null;if(!info||info.mov)return false;
+          const dom=info.sm.closest('[data-type="details"]');if(!dom)return false;
+          e.preventDefault();e.stopPropagation();c._tglToqAt=Date.now();
+          const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(dom.dataset.id,a);
+          if(!info.focado&&document.activeElement?.closest?.('.ProseMirror'))document.activeElement.blur();
+          return true;
+        },
         click:(v,e)=>{
-          ntImgToque(c,e);if(ntTglToque(e))return true;
+          ntImgToque(c,e);if(ntTglToque(e,c))return true;
           const a=e.target.closest?.('a[href]'),b=a&&ntBlocoHref(a.getAttribute('href'));
           if(!b||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return false;
           if(a.closest('p.nt-p-link')){

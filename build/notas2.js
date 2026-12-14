@@ -386,6 +386,14 @@ function ntRubberPos(v,node,ini,q){
       return;
     }
     if(ntEhItem(n)){
+      if(n.firstChild?.type.name==='details'&&n.firstChild.childCount===2){
+        const det=n.firstChild;
+        if(cruza(v.nodeDOM(p+2)))return void out.push(p);
+        const detDom=v.nodeDOM(p+1);
+        if(detDom instanceof Element&&detDom.classList.contains('is-open'))anda(det.lastChild,p+2+det.firstChild.nodeSize+1,0);
+        return anda(n,p+1,1);
+      }
+      if(n.firstChild&&!n.firstChild.isTextblock&&!n.firstChild.isAtom)return anda(n,p+1,0);
       if(cruza(v.nodeDOM(p+1)))return void out.push(p);
       return anda(n,p+1,1);
     }

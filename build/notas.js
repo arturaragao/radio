@@ -2897,6 +2897,9 @@ async function ntAtlasMonta(){
       abrirZoom:(u,lista,idx)=>{if(typeof zoom==='function')zoom(u,lista,idx)},
       toast:t=>{if(typeof toast==='function')toast(t)},
       desmontarEditorBloco:(key)=>ntAtlasEditorDesmonta(key),
+      contarBuscaEditor:(key,q)=>{const m=NT._atlasEds?.get(key);if(!m?.ed)return null;return ntAchaTexto(m.ed.state.doc,q).length},
+      aplicarBuscaEditor:(key,q,sel,mostrar)=>{const m=NT._atlasEds?.get(key);if(!m?.ed)return false;ntBuscaSet(m,q,sel);if(mostrar&&sel>=0)ntBuscaMostra(m);return true},
+      limparBuscaEditores:()=>{if(!NT._atlasEds)return;for(const m of NT._atlasEds.values()){if(!m?.ed)continue;try{ntBuscaLimpaToggles(m);ntBuscaSet(m,'',0)}catch(e){}}},
       salvarTituloBloco:async(aulaId,blocoId,novoTexto)=>{
         const txt=String(novoTexto||'').trim();if(!txt)return false;
         let pg=await SyncNotas.abrirPaginaCache?.(aulaId)||NT._atlasPgCache?.get(aulaId);
@@ -2919,6 +2922,7 @@ async function ntAtlasMonta(){
       montarEditorBloco:async(hostEl,aulaId,blocoId)=>{
         if(!hostEl||!hostEl.isConnected)return;
         const key=aulaId+'::'+blocoId;
+        if(hostEl.dataset.atlMontado==='1'&&NT._atlasEds?.get(key)?.ed&&hostEl.contains(NT._atlasEds.get(key).el))return;
         ntAtlasEditorDesmonta(key);
         let pg=await SyncNotas.abrirPaginaCache?.(aulaId)||NT._atlasPgCache?.get(aulaId);
         if(!pg){await SyncNotas.listarPaginas();pg=await SyncNotas.abrirPagina(aulaId)}

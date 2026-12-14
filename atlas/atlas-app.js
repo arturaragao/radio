@@ -526,8 +526,8 @@ function pinta(semSalvarAbertos = false) {
 
   const ativas = aulas.filter(a => a.ativo);
   const ord = ordemAreas(cfg);
-  const { arvore, totalTopicos, totalImgs, totalAulas } = agregaHierarquia(ativas, busca, ord, areaFoco || '');
-  const q = norm(busca);
+  const { arvore, totalTopicos, totalImgs, totalAulas } = agregaHierarquia(ativas, '', ord, areaFoco || '');
+  const q = '';
 
   let orgHtml = '';
   if (organizando) {
@@ -614,7 +614,10 @@ function pinta(semSalvarAbertos = false) {
     pinta();
   });
 
-  if (_buscaEl) atualizaBuscaContador();
+  if (_buscaEl && _ctx.busca) {
+    _buscaAbertosDom.clear();
+    irParaOcorrencia(_buscaIdx, false);
+  }
 
   raiz.querySelectorAll('.atl-chk-aula').forEach(chk => chk.addEventListener('change', () => {
     const id = chk.dataset.id;
@@ -753,6 +756,11 @@ export function definirAreaFoco(area) {
   if (!_ctx || !_ctx.raiz?.isConnected) return;
   _ctx.areaFoco = _ui.areaFoco;
   pinta();
+  if (_buscaEl && _ctx.busca) {
+    _buscaAbertosDom.clear();
+    _buscaIdx = 0;
+    irParaOcorrencia(0, true);
+  }
 }
 
 function temFocoAtivoAtlas() {
@@ -793,38 +801,287 @@ export function sincronizarAulaLocal(aulaId, pgAtual) {
 let _buscaEl = null;
 let _buscaIdx = 0;
 let _buscaTimer = 0;
+let _buscaGen = 0;
+const _buscaAbertosDom = new Set();
 
-function atualizaBuscaContador(rolar = false) {
-  if (!_buscaEl || !_ctx?.raiz) return;
-  const nEl = _buscaEl.querySelector('.nt-busca-n');
-  const q = norm(_ctx.busca);
-  _ctx.raiz.querySelectorAll('.atl-busca-atual').forEach(el => el.classList.remove('atl-busca-atual'));
-  if (!q) {
-    if (nEl) { nEl.textContent = ''; nEl.dataset.vazio = '0'; }
-    return;
+const TEXTBLOCKS_JSON = new Set(['paragraph', 'heading', 'detailsSummary', 'codeBlock']);
+
+function normBusca(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function achaIndicesNorm(txt, nq) {
+  const out = [];
+  if (!nq) return out;
+  let i = txt.indexOf(nq);
+  while (i >= 0) {
+    out.push([i, i + nq.length]);
+    i = txt.indexOf(nq, i + nq.length);
   }
-  const hits = [..._ctx.raiz.querySelectorAll('.atl-tgl-topico')];
-  if (!hits.length) {
-    if (nEl) { nEl.textContent = '0/0'; nEl.dataset.vazio = '1'; }
-    return;
+  return out;
+}
+
+function contaOcorrenciasJson(node, nq) {
+  if (!node || !nq) return 0;
+  let total = 0;
+  const anda = n => {
+    if (!n || typeof n !== 'object') return;
+    if (TEXTBLOCKS_JSON.has(n.type)) {
+      let txt = '';
+      for (const ch of (n.content || [])) {
+        if (ch?.type === 'text') txt += ch.text || '';
+        else txt += '\ufffc';
+      }
+      if (txt) total += achaIndicesNorm(normBusca(txt), nq).length;
+      return;
+    }
+    for (const ch of (n.content || [])) anda(ch);
+  };
+  anda(node);
+  return total;
+}
+
+function mapaTextoDom(rootEl) {
+  const w = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
+  let txt = '';
+  const mapa = [];
+  let no;
+  while ((no = w.nextNode())) {
+    const v = no.nodeValue || '';
+    for (let i = 0; i < v.length; i++) {
+      const nv = normBusca(v[i]);
+      if (!nv) continue;
+      for (let j = 0; j < nv.length; j++) mapa.push([no, i, i + 1]);
+      txt += nv;
+    }
   }
-  _buscaIdx = ((_buscaIdx % hits.length) + hits.length) % hits.length;
-  const alvo = hits[_buscaIdx];
-  alvo.classList.add('atl-busca-atual');
-  if (nEl) { nEl.textContent = `${_buscaIdx + 1}/${hits.length}`; nEl.dataset.vazio = '0'; }
-  if (rolar) {
-    try { alvo.querySelector(':scope > summary')?.scrollIntoView({ block: 'center' }); } catch (e) {}
+  return { txt, mapa };
+}
+
+function limparDestaquesDom(raiz) {
+  if (!raiz) return;
+  const spans = raiz.querySelectorAll('span[data-atl-hit="1"]');
+  const pais = new Set();
+  spans.forEach(sp => {
+    const p = sp.parentNode;
+    if (!p) return;
+    while (sp.firstChild) p.insertBefore(sp.firstChild, sp);
+    p.removeChild(sp);
+    pais.add(p);
+  });
+  pais.forEach(p => { try { p.normalize(); } catch (e) {} });
+}
+
+function aplicarDestaquesDom(el, hitsDoEl, hitAtual) {
+  if (!el || !hitsDoEl.length) return;
+  const { mapa } = mapaTextoDom(el);
+  if (!mapa.length) return;
+  // Aplica de trás para frente para não deslocar offsets dos text nodes
+  const ordenados = [...hitsDoEl].sort((a, b) => b.start - a.start);
+  for (const h of ordenados) {
+    const ini = mapa[h.start];
+    const fim = mapa[h.end - 1];
+    if (!ini || !fim) continue;
+    const ehAtual = h === hitAtual;
+    const cls = ehAtual ? 'nt-busca-hit atual' : 'nt-busca-hit';
+    const rng = document.createRange();
+    try {
+      rng.setStart(ini[0], ini[1]);
+      rng.setEnd(fim[0], fim[2]);
+      if (ini[0] === fim[0]) {
+        const sp = document.createElement('span');
+        sp.className = cls;
+        sp.dataset.atlHit = '1';
+        rng.surroundContents(sp);
+      } else {
+        // Trecho cruza <b> / <span style="background:...">: envolve cada pedaço de text node
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const partes = [];
+        let no;
+        while ((no = w.nextNode())) {
+          if (!rng.intersectsNode(no)) continue;
+          const s = no === ini[0] ? ini[1] : 0;
+          const e = no === fim[0] ? fim[2] : (no.nodeValue || '').length;
+          if (e > s) partes.push([no, s, e]);
+        }
+        for (let k = partes.length - 1; k >= 0; k--) {
+          const [tno, s, e] = partes[k];
+          const r2 = document.createRange();
+          r2.setStart(tno, s);
+          r2.setEnd(tno, e);
+          const sp = document.createElement('span');
+          sp.className = cls;
+          sp.dataset.atlHit = '1';
+          r2.surroundContents(sp);
+        }
+      }
+    } catch (e) {}
   }
 }
 
+function coletarOcorrencias(q) {
+  const nq = normBusca(q);
+  if (!nq || !_ctx?.raiz) return [];
+  const hits = [];
+  const mapaBlocos = new Map();
+  for (const a of (_ctx.aulas || [])) {
+    for (const b of (a.blocos || [])) {
+      mapaBlocos.set(`${a.id}::${b.id}`, b);
+    }
+  }
+
+  const empurraDom = (det, parents) => {
+    const el = det.querySelector(':scope > summary > .atl-sum-txt');
+    if (!el) return;
+    const { txt } = mapaTextoDom(el);
+    for (const [start, end] of achaIndicesNorm(txt, nq)) {
+      hits.push({ tipo: 'dom', el, start, end, parents });
+    }
+  };
+
+  const processaTopico = (topDet, parentsTop) => {
+    empurraDom(topDet, parentsTop);
+    topDet.querySelectorAll('.atl-ed-host').forEach(hostEl => {
+      const aulaId = hostEl.dataset.aulaId;
+      const blocoId = hostEl.dataset.blocoId;
+      if (!aulaId || !blocoId) return;
+      const key = `${aulaId}::${blocoId}`;
+      let n = _ctx.deps.contarBuscaEditor?.(key, q);
+      if (n == null) {
+        const blk = mapaBlocos.get(key);
+        const body = blk?.conteudo?.content?.[1];
+        n = body ? contaOcorrenciasJson(body, nq) : 0;
+      }
+      for (let k = 0; k < n; k++) {
+        hits.push({ tipo: 'editor', aulaId, blocoId, key, hostEl, idxNoEd: k, parents: parentsTop });
+      }
+    });
+  };
+
+  const processaPilar = (pilDet, parentsPil) => {
+    empurraDom(pilDet, parentsPil);
+    pilDet.querySelectorAll(':scope > .atl-tgl-body > .atl-tgl-topico').forEach(topDet => {
+      processaTopico(topDet, [...parentsPil, topDet]);
+    });
+  };
+
+  const areas = _ctx.raiz.querySelectorAll('.atl-arvore > .atl-tgl-area');
+  if (areas.length) {
+    areas.forEach(areaDet => {
+      empurraDom(areaDet, [areaDet]);
+      areaDet.querySelectorAll(':scope > .atl-tgl-body > .atl-tgl-pilar').forEach(pilDet => {
+        processaPilar(pilDet, [areaDet, pilDet]);
+      });
+    });
+  } else {
+    _ctx.raiz.querySelectorAll('.atl-arvore > .atl-tgl-pilar').forEach(pilDet => {
+      processaPilar(pilDet, [pilDet]);
+    });
+  }
+  return hits;
+}
+
+function limpaDestaquesEditoresPassivo(q) {
+  if (!_ctx?.raiz) return;
+  _ctx.raiz.querySelectorAll('.atl-ed-host[data-atl-montado="1"]').forEach(hostEl => {
+    const key = `${hostEl.dataset.aulaId}::${hostEl.dataset.blocoId}`;
+    try { _ctx.deps.aplicarBuscaEditor?.(key, q, -1, false); } catch (e) {}
+  });
+}
+
+async function irParaOcorrencia(idx, rolar = true) {
+  if (!_buscaEl || !_ctx?.raiz) return;
+  const gen = ++_buscaGen;
+  const nEl = _buscaEl.querySelector('.nt-busca-n');
+  const q = _ctx.busca || '';
+  limparDestaquesDom(_ctx.raiz);
+
+  if (!normBusca(q)) {
+    if (nEl) { nEl.textContent = ''; nEl.dataset.vazio = '0'; }
+    _ctx.deps.limparBuscaEditores?.();
+    return;
+  }
+
+  const hits = coletarOcorrencias(q);
+  if (!hits.length) {
+    if (nEl) { nEl.textContent = '0/0'; nEl.dataset.vazio = '1'; }
+    limpaDestaquesEditoresPassivo('');
+    return;
+  }
+
+  _buscaIdx = ((idx % hits.length) + hits.length) % hits.length;
+  const atual = hits[_buscaIdx];
+  if (nEl) { nEl.textContent = `${_buscaIdx + 1}/${hits.length}`; nEl.dataset.vazio = '0'; }
+
+  // Aplica destaques passivos em todos os títulos (e .atual se for no título)
+  const porEl = new Map();
+  for (const h of hits) {
+    if (h.tipo !== 'dom') continue;
+    if (!porEl.has(h.el)) porEl.set(h.el, []);
+    porEl.get(h.el).push(h);
+  }
+  for (const [el, lista] of porEl.entries()) aplicarDestaquesDom(el, lista, atual);
+
+  // Destaques passivos nos editores já montados
+  limpaDestaquesEditoresPassivo(q);
+
+  // Abre só os toggles externos fechados que envolvem a ocorrência atual
+  for (const pDet of (atual.parents || [])) {
+    if (pDet && !pDet.open) {
+      pDet.open = true;
+      _buscaAbertosDom.add(pDet);
+    }
+  }
+
+  if (atual.tipo === 'dom') {
+    if (rolar) {
+      const sp = atual.el.querySelector('.nt-busca-hit.atual');
+      try { sp?.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
+    }
+    return;
+  }
+
+  // Ocorrência dentro de um tópico: garante o editor montado e aplica destaque exato
+  const hostEl = atual.hostEl;
+  if (!hostEl?.isConnected) return;
+  if (hostEl.dataset.atlMontado !== '1') {
+    hostEl.dataset.atlMontado = '1';
+    await _ctx.deps.montarEditorBloco?.(hostEl, atual.aulaId, atual.blocoId);
+  } else {
+    // Se já estiver marcado como montado, garante que o editor terminou de subir
+    await _ctx.deps.montarEditorBloco?.(hostEl, atual.aulaId, atual.blocoId);
+  }
+  if (gen !== _buscaGen || !_buscaEl || !_ctx?.raiz?.isConnected) return;
+  _ctx.deps.aplicarBuscaEditor?.(atual.key, q, atual.idxNoEd, rolar);
+}
+
 export function fecharBuscaAtlas() {
+  _buscaGen++;
   clearTimeout(_buscaTimer); _buscaTimer = 0;
   if (_buscaEl) { _buscaEl.remove(); _buscaEl = null; }
   _buscaIdx = 0;
-  if (_ctx && _ctx.busca) {
+  if (_ctx?.raiz) limparDestaquesDom(_ctx.raiz);
+  try { _ctx?.deps?.limparBuscaEditores?.(); } catch (e) {}
+  if (_buscaAbertosDom.size) {
+    const ativo = document.activeElement;
+    // Fecha do mais interno para o mais externo, mantendo toggles com foco do usuário
+    const lista = [..._buscaAbertosDom].reverse();
+    for (const det of lista) {
+      if (!det?.isConnected) continue;
+      if (ativo && det.contains(ativo) && !ativo.closest('.nt-busca')) continue;
+      det.open = false;
+      if (det.classList.contains('atl-tgl-topico')) {
+        det.querySelectorAll('.atl-ed-host[data-atl-montado="1"]').forEach(h => {
+          delete h.dataset.atlMontado;
+          _ctx?.deps?.desmontarEditorBloco?.(`${h.dataset.aulaId}::${h.dataset.blocoId}`);
+        });
+      }
+    }
+    _buscaAbertosDom.clear();
+  }
+  if (_ctx) {
     _ctx.busca = '';
     _ui.busca = '';
-    pinta(true);
   }
 }
 
@@ -834,29 +1091,42 @@ export function abrirBuscaAtlas() {
     const b = document.createElement('div');
     b.className = 'nt-busca';
     b.setAttribute('role', 'search');
-    b.innerHTML = `<div class="nt-busca-c"><span class="nt-busca-ico" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input type="text" class="nt-busca-in" placeholder="Buscar no Atlas" aria-label="Buscar no Atlas" autocomplete="off" spellcheck="false"><span class="nt-busca-n" aria-live="polite"></span><span class="nt-busca-sep" aria-hidden="true"></span><button type="button" data-b="-1" title="Anterior (↑ ou Shift+Enter)" aria-label="Ocorrência anterior"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button><button type="button" data-b="1" title="Próxima (↓ ou Enter)" aria-label="Próxima ocorrência"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" data-b="x" title="Fechar (Esc)" aria-label="Fechar busca"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>`;
+    b.innerHTML = `<div class="nt-busca-c"><span class="nt-busca-ico" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input type="text" class="nt-busca-in" placeholder="Buscar na página" aria-label="Buscar no Atlas" autocomplete="off" spellcheck="false"><span class="nt-busca-n" aria-live="polite"></span><span class="nt-busca-sep" aria-hidden="true"></span><button type="button" data-b="-1" title="Anterior (↑ ou Shift+Enter)" aria-label="Ocorrência anterior"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button><button type="button" data-b="1" title="Próxima (↓ ou Enter)" aria-label="Próxima ocorrência"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" data-b="x" title="Fechar (Esc)" aria-label="Fechar busca"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>`;
     const inp = b.querySelector('input');
     inp.value = _ctx.busca || '';
     inp.addEventListener('input', () => {
       clearTimeout(_buscaTimer);
       const val = inp.value;
+      if (!val) {
+        _ctx.busca = '';
+        _ui.busca = '';
+        _buscaIdx = 0;
+        irParaOcorrencia(0, false);
+        return;
+      }
       _buscaTimer = setTimeout(() => {
         _buscaTimer = 0;
         if (!_ctx) return;
         _ctx.busca = val;
         _ui.busca = val;
         _buscaIdx = 0;
-        pinta(true);
-        atualizaBuscaContador(true);
-      }, 120);
+        irParaOcorrencia(0, true);
+      }, 100);
     });
     inp.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharBuscaAtlas(); return; }
       if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
+        if (_buscaTimer) {
+          clearTimeout(_buscaTimer); _buscaTimer = 0;
+          _ctx.busca = inp.value;
+          _ui.busca = inp.value;
+          _buscaIdx = 0;
+          irParaOcorrencia(0, true);
+          return;
+        }
         const dir = (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey)) ? -1 : 1;
-        _buscaIdx += dir;
-        atualizaBuscaContador(true);
+        irParaOcorrencia(_buscaIdx + dir, true);
       }
     });
     b.addEventListener('click', e => {
@@ -864,8 +1134,16 @@ export function abrirBuscaAtlas() {
       if (!bt) return;
       const ac = bt.dataset.b;
       if (ac === 'x') { fecharBuscaAtlas(); return; }
-      _buscaIdx += Number(ac);
-      atualizaBuscaContador(true);
+      if (_buscaTimer) {
+        clearTimeout(_buscaTimer); _buscaTimer = 0;
+        _ctx.busca = inp.value;
+        _ui.busca = inp.value;
+        _buscaIdx = 0;
+        irParaOcorrencia(0, true);
+        inp.focus();
+        return;
+      }
+      irParaOcorrencia(_buscaIdx + Number(ac), true);
       inp.focus();
     });
     const hostBusca = _ctx.raiz.parentElement || _ctx.raiz;
@@ -873,13 +1151,24 @@ export function abrirBuscaAtlas() {
     _buscaEl = b;
   }
   const inp = _buscaEl.querySelector('input');
+  const selTxt = String(window.getSelection?.() || '').trim();
+  if (selTxt && selTxt.length <= 80 && !selTxt.includes('\n')) {
+    if (inp) inp.value = selTxt;
+    _ctx.busca = selTxt;
+    _ui.busca = selTxt;
+    _buscaIdx = 0;
+    irParaOcorrencia(0, true);
+  } else {
+    irParaOcorrencia(_buscaIdx, false);
+  }
   if (inp) { inp.focus(); inp.select(); }
-  atualizaBuscaContador(false);
 }
 
 export function desmontarAtlasVivo() {
   _gen++;
+  _buscaGen++;
   clearTimeout(_buscaTimer); _buscaTimer = 0;
+  _buscaAbertosDom.clear();
   if (_buscaEl) { _buscaEl.remove(); _buscaEl = null; }
   _buscaIdx = 0;
   try { _ctx?.deps?.desmontarEditorBloco?.(); } catch (e) {}

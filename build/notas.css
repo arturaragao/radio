@@ -532,7 +532,6 @@ body .nt-barra-l{padding:0}
 .atl-tgl-area>summary{padding:4px}
 .atl-tgl-pilar>summary{font-weight:600;color:var(--tx)}
 .atl-tgl-body{padding:1px 0 4px 20px}
-.atl-busca-atual>summary{background:color-mix(in srgb,#facc15 35%,transparent)!important;outline:1px solid color-mix(in srgb,#ca8a04 55%,transparent)}
 .atl-contrib{margin:2px 0 6px;padding:0;border:none}
 .atl-origem{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.76rem;color:var(--mut);opacity:.68;padding:0 0 0 22px;margin:2px 0 0}
 .atl-origem:hover{opacity:1}

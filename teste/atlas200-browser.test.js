@@ -92,13 +92,32 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   assert.equal(uiIni.headPaddingLeft, '30px', 'título do Atlas alinhado à esquerda com .nt-titulo-wrap');
   assert.equal(uiIni.h1, 'Atlas');
 
-  // Testa Ctrl+F integrado no Atlas
+  // Testa Ctrl+F integrado no Atlas (igual ao Notas: não filtra a árvore, destaca trecho exato no título e dentro de tópico fechado, limpa no Esc)
   await ev("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))");
   await ate("!!document.querySelector('.nt-busca .nt-busca-in')");
   await ev("(() => { const i = document.querySelector('.nt-busca .nt-busca-in'); i.value = 'Drenagem'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
   await ate("document.querySelector('.nt-busca .nt-busca-n')?.textContent.trim() === '1/1'");
+  const buscaTit = await ev(`(() => ({
+    nAreas: document.querySelectorAll('.atl-tgl-area').length,
+    hitTxt: document.querySelector('.atl-sum-txt .nt-busca-hit.atual')?.textContent
+  }))()`);
+  assert.equal(buscaTit.nAreas, 2, 'Ctrl+F no Atlas não esconde outras áreas');
+  assert.equal(buscaTit.hitTxt, 'Drenagem', 'Ctrl+F destaca exatamente o trecho pesquisado no título');
+
+  // Busca palavra dentro do corpo de um tópico fechado -> abre o tópico, monta o editor e destaca o trecho exato
+  await ev("(() => { const i = document.querySelector('.nt-busca .nt-busca-in'); i.value = 'ostiomeatal'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+  await ate("document.querySelector('.nt-busca .nt-busca-n')?.textContent.trim() === '1/1' && !!document.querySelector('.atl-ed-host .ProseMirror .nt-busca-hit.atual')");
+  const hitCorpo = await ev("document.querySelector('.atl-ed-host .ProseMirror .nt-busca-hit.atual')?.textContent");
+  assert.equal(hitCorpo, 'ostiomeatal', 'Ctrl+F destaca exatamente o trecho dentro do corpo do tópico');
+
   await ev("document.querySelector('.nt-busca .nt-busca-in').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))");
   await ate("!document.querySelector('.nt-busca')");
+  const posEsc = await ev(`(() => ({
+    hits: document.querySelectorAll('.nt-busca-hit').length,
+    areasAbertas: [...document.querySelectorAll('.atl-tgl-area')].filter(d => d.open).length
+  }))()`);
+  assert.equal(posEsc.hits, 0, 'Esc remove todos os destaques de busca');
+  assert.equal(posEsc.areasAbertas, 0, 'Esc fecha os toggles abertos só pela busca');
 
   // 2. Reordena áreas em Organizar Aulas (desce Tórax para depois de Neuro)
   await ev("document.querySelector('#atl_org_bt').click()");
@@ -122,6 +141,14 @@ test('Radio 2.2.0: Atlas Vivo na lateral, reordenação, editor vivo sem botões
   })`);
   assert.equal(focoInfo.nAreas, 0, 'modo focado não repete toggle de Área');
   assert.ok(focoInfo.nPilares >= 1, 'mostra Pilares direto na raiz');
+
+  // Ctrl+F na página focada da área também destaca o trecho exato no corpo do tópico e fecha no Esc
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))");
+  await ate("!!document.querySelector('.nt-busca .nt-busca-in')");
+  await ev("(() => { const i = document.querySelector('.nt-busca .nt-busca-in'); i.value = 'ostiomeatal'; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+  await ate("document.querySelector('.nt-busca .nt-busca-n')?.textContent.trim() === '1/1' && !!document.querySelector('.atl-ed-host .ProseMirror .nt-busca-hit.atual')");
+  await ev("document.querySelector('.nt-busca .nt-busca-in').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))");
+  await ate("!document.querySelector('.nt-busca')");
 
   // 4. Abre pilar e tópico -> monta editor Tiptap vivo, focar coloca barra em #nt_barra, digitar salva na aula original
   await ev("document.querySelector('.atl-tgl-pilar').open = true");

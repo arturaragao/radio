@@ -1,4 +1,4 @@
-// Banco CBR app 2.4.2 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.4.3 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -5694,6 +5694,9 @@ async function ntAtlasMonta(){
       abrirZoom:(u,lista,idx)=>{if(typeof zoom==='function')zoom(u,lista,idx)},
       toast:t=>{if(typeof toast==='function')toast(t)},
       desmontarEditorBloco:(key)=>ntAtlasEditorDesmonta(key),
+      contarBuscaEditor:(key,q)=>{const m=NT._atlasEds?.get(key);if(!m?.ed)return null;return ntAchaTexto(m.ed.state.doc,q).length},
+      aplicarBuscaEditor:(key,q,sel,mostrar)=>{const m=NT._atlasEds?.get(key);if(!m?.ed)return false;ntBuscaSet(m,q,sel);if(mostrar&&sel>=0)ntBuscaMostra(m);return true},
+      limparBuscaEditores:()=>{if(!NT._atlasEds)return;for(const m of NT._atlasEds.values()){if(!m?.ed)continue;try{ntBuscaLimpaToggles(m);ntBuscaSet(m,'',0)}catch(e){}}},
       salvarTituloBloco:async(aulaId,blocoId,novoTexto)=>{
         const txt=String(novoTexto||'').trim();if(!txt)return false;
         let pg=await SyncNotas.abrirPaginaCache?.(aulaId)||NT._atlasPgCache?.get(aulaId);
@@ -5716,6 +5719,7 @@ async function ntAtlasMonta(){
       montarEditorBloco:async(hostEl,aulaId,blocoId)=>{
         if(!hostEl||!hostEl.isConnected)return;
         const key=aulaId+'::'+blocoId;
+        if(hostEl.dataset.atlMontado==='1'&&NT._atlasEds?.get(key)?.ed&&hostEl.contains(NT._atlasEds.get(key).el))return;
         ntAtlasEditorDesmonta(key);
         let pg=await SyncNotas.abrirPaginaCache?.(aulaId)||NT._atlasPgCache?.get(aulaId);
         if(!pg){await SyncNotas.listarPaginas();pg=await SyncNotas.abrirPagina(aulaId)}
@@ -6404,9 +6408,9 @@ function ntBuscaExt(){
         const q=m&&m.q!=null?m.q:v.q;let sel=m&&m.sel!=null?m.sel:v.sel;
         if(!q)return v.q?{q:'',sel:0,ms:[],deco:DecorationSet.empty}:v;
         const ms=(!tr.docChanged&&q===v.q)?v.ms:ntAchaTexto(nw.doc,q);
-        if(sel>=ms.length||sel<0)sel=0;
+        if(sel>=ms.length)sel=0;
         let ini=0,fim=ms.length;
-        if(ms.length>500){ini=Math.max(0,sel-250);fim=Math.min(ms.length,ini+500);if(fim-ini<500)ini=Math.max(0,fim-500);}
+        if(ms.length>500){ini=Math.max(0,(sel<0?0:sel)-250);fim=Math.min(ms.length,ini+500);if(fim-ini<500)ini=Math.max(0,fim-500);}
         const decos=[];
         for(let i=ini;i<fim;i++){const x=ms[i];decos.push(Decoration.inline(x.from,x.to,{class:i===sel?'nt-busca-hit atual':'nt-busca-hit'}))}
         return {q,sel,ms,deco:DecorationSet.create(nw.doc,decos)};
@@ -6470,30 +6474,33 @@ function ntBuscaAbre(c){
   if(!s.empty&&s.to-s.from<=80){const t=c.ed.state.doc.textBetween(s.from,s.to,' ');if(t.trim()){i.value=t;ntBuscaSet(c,t,0);ntBuscaPinta(c);ntBuscaMostra(c)}}
   i.focus();i.select();
 }
+function ntBuscaLimpaToggles(c){
+  if(!c?.ed)return;
+  if(!(c.buscaAbertos?.size||c.buscaAbertosDom?.size))return;
+  const manter=new Set(),manterDom=new Set();
+  const $=c.ed.state.selection.$from;
+  for(let d=$.depth;d>=1;d--)if($.node(d).type.name==='details'){
+    if($.node(d).attrs.id)manter.add($.node(d).attrs.id);
+    const dom=c.ed.view.nodeDOM($.before(d));if(dom instanceof Element)manterDom.add(dom);
+  }
+  c.el?.querySelectorAll('[data-type="details"]:hover').forEach(dom=>{
+    manterDom.add(dom);if(dom.dataset.id)manter.add(dom.dataset.id);
+  });
+  for(const id of manter)if(c.buscaAbertos?.has(id))ntAbertoSalva(id,true);
+  c.el?.querySelectorAll('[data-type="details"]').forEach(dom=>{
+    const id=dom.dataset.id;
+    const foiAberto=(id&&c.buscaAbertos?.has(id))||c.buscaAbertosDom?.has(dom);
+    if(foiAberto&&!manterDom.has(dom)&&!(id&&manter.has(id)))ntPoeAberto(dom,false);
+  });
+  c.buscaAbertos?.clear();c.buscaAbertosDom?.clear();
+}
 function ntBuscaFecha(c){
   if(!c?.buscaEl)return;
   if(c.buscaTimer){clearTimeout(c.buscaTimer);c.buscaTimer=null;}
   const b=c.buscaEl;c.buscaEl=null;b.remove();
   if(c.ed){
     try{
-      if(c.buscaAbertos?.size||c.buscaAbertosDom?.size){
-        const manter=new Set(),manterDom=new Set();
-        const $=c.ed.state.selection.$from;
-        for(let d=$.depth;d>=1;d--)if($.node(d).type.name==='details'){
-          if($.node(d).attrs.id)manter.add($.node(d).attrs.id);
-          const dom=c.ed.view.nodeDOM($.before(d));if(dom instanceof Element)manterDom.add(dom);
-        }
-        c.el?.querySelectorAll('[data-type="details"]:hover').forEach(dom=>{
-          manterDom.add(dom);if(dom.dataset.id)manter.add(dom.dataset.id);
-        });
-        for(const id of manter)if(c.buscaAbertos?.has(id))ntAbertoSalva(id,true);
-        c.el?.querySelectorAll('[data-type="details"]').forEach(dom=>{
-          const id=dom.dataset.id;
-          const foiAberto=(id&&c.buscaAbertos?.has(id))||c.buscaAbertosDom?.has(dom);
-          if(foiAberto&&!manterDom.has(dom)&&!(id&&manter.has(id)))ntPoeAberto(dom,false);
-        });
-        c.buscaAbertos?.clear();c.buscaAbertosDom?.clear();
-      }
+      ntBuscaLimpaToggles(c);
       ntBuscaSet(c,'',0);c.ed.commands.focus(null,{scrollIntoView:false});
     }catch(e){}
   }

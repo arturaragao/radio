@@ -1,4 +1,4 @@
-// Banco CBR app 1.99.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 1.99.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3338,9 +3338,16 @@ function ntPluginEnvio(){
     return set}},props:{decorations(s){return NT_PH().getState(s)}}});
 }
 const ntPhPos=(state,id)=>NT_PH().getState(state).find(undefined,undefined,s=>s.id===id)[0]?.from??null;
-// Onde entra a imagem: depois do bloco do cursor (ou no lugar dele, se for um parágrafo vazio).
-function ntPontoImagem(state,pos){
+// Onde entra a imagem: depois do bloco do cursor (ou dentro do toggle aberto, se estiver no título dele).
+function ntPontoImagem(state,pos,view){
   const $p=state.doc.resolve(Math.max(0,Math.min(pos,state.doc.content.size))),tipo=state.schema.nodes.image;
+  if($p.parent.type.name==='detailsSummary'){
+    const dDet=$p.depth-1,detPos=$p.before(dDet),det=$p.node(dDet);
+    if(view?.nodeDOM(detPos)?.classList?.contains('is-open')){
+      const cont=det.lastChild;
+      if(cont?.canReplaceWith(cont.childCount,cont.childCount,tipo))return detPos+1+det.firstChild.nodeSize+1+cont.content.size;
+    }
+  }
   for(let d=$p.depth;d>=1;d--){const pai=$p.node(d-1),i=$p.indexAfter(d-1);if(pai.canReplaceWith(i,i,tipo))return $p.after(d)}
   return state.doc.content.size;
 }
@@ -3511,12 +3518,16 @@ async function ntInsereImagem(arquivo,pos,c=NT){
   await ntImgSalvaCache(nome,blob);
   if(!c.ed)return;
   ntImgMarcaEnvio(nome,true);
-  const st=c.ed.state,p=ntPontoImagem(st,posAlvo),tr=st.tr;
+  const st=c.ed.state,p=ntPontoImagem(st,posAlvo,c.ed.view),tr=st.tr;
   const $p=st.doc.resolve(p);let emToggle=false;
   for(let d=$p.depth;d>0;d--)if($p.node(d).type.name==='details'){emToggle=true;break}
   const no=st.schema.nodes.image.create({src:'./img/'+nome,...(emToggle?{largura:100}:{})}),antes=tr.doc.resolve(p).nodeBefore;
   let posNo=p;
-  if(antes?.type.name==='paragraph'&&!antes.content.size){posNo=p-antes.nodeSize;tr.replaceWith(posNo,p,no)}else tr.insert(p,no);
+  if(antes?.type.name==='paragraph'&&!antes.content.size){
+    const $a=tr.doc.resolve(p-antes.nodeSize);
+    if($a.parent.canReplaceWith($a.index(),$a.index()+1,no.type)){posNo=p-antes.nodeSize;tr.replaceWith(posNo,p,no)}
+    else tr.insert(p,no);
+  }else tr.insert(p,no);
   try{tr.setSelection(TT.pm.state.NodeSelection.create(tr.doc,posNo))}catch(x){}   // 1.67: a imagem recém-anexada fica selecionada
   c.ed.view.dispatch(tr.scrollIntoView());
   try{
@@ -3898,6 +3909,7 @@ function ntAtalhos(c){
     'Backspace':()=>ntToggleParaParagrafo(this.editor,true)||ntBackspaceNoToggle(this.editor),
     'Delete':()=>ntToggleParaParagrafo(this.editor,false),
     'Enter':()=>ntDivideToggle(this.editor),
+    'ArrowDown':()=>ntSetaBaixo(this.editor),
     'Mod-Alt-t':()=>ntTodosNo(c),'Mod-Enter':()=>ntToggleCursor(c),
     'Tab':()=>ntTab(this.editor,false),'Shift-Tab':()=>ntTab(this.editor,true)}}});
 }
@@ -3966,6 +3978,60 @@ function ntDivideToggle(ed){
   tr.insert(ins,novo);
   try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,ins+2))}catch(e){}
   view.dispatch(tr.scrollIntoView());return true;
+}
+function ntSetaBaixo(ed){
+  if(document.querySelector('.nt-slash')||document.activeElement?.closest?.('.nt-busca'))return false;
+  const {state,view}=ed,s=state.selection,{$from}=s,doc=state.doc;
+  let emTab=false;for(let d=$from.depth;d>0;d--)if($from.node(d).type.name==='table'){emTab=true;break}
+  if(!s.empty||s.node||emTab)return false;
+  if(!view.endOfTextblock('down')){
+    if($from.parent.type.name==='detailsSummary'){
+      try{
+        const r=view.coordsAtPos(s.from),ini=$from.start(),fim=$from.end();
+        const hit=view.posAtCoords({left:r.left,top:r.bottom+4});
+        if(hit&&hit.pos>s.from&&hit.pos>=ini&&hit.pos<=fim){
+          view.dispatch(state.tr.setSelection(TT.pm.state.TextSelection.create(doc,hit.pos)).scrollIntoView());
+          return true;
+        }
+      }catch(x){}
+    }
+    return false;
+  }
+  let depois=$from.after();
+  if($from.parent.type.name==='detailsSummary'){
+    const dDet=$from.depth-1,detPos=$from.before(dDet);
+    if(!view.nodeDOM(detPos)?.classList?.contains('is-open'))depois=$from.after(dDet);
+  }
+  let destPos=null;
+  const achaProx=(pai,ini)=>{
+    for(let i=0;i<pai.childCount&&destPos==null;i++){
+      const ch=pai.child(i),pos=ini,fim=pos+ch.nodeSize;
+      ini=fim;
+      if(fim<=depois)continue;
+      if(ch.type.name==='details'){
+        if(ch.childCount>=1){
+          const sumPos=pos+1;
+          if(sumPos>=depois){destPos=sumPos;return}
+        }
+        if(destPos==null&&ch.childCount>=2&&view.nodeDOM(pos)?.classList?.contains('is-open'))achaProx(ch.lastChild,pos+1+ch.firstChild.nodeSize+1);
+        continue;
+      }
+      if(ch.isTextblock){if(pos>=depois)destPos=pos;return}
+      if(!ch.isAtom&&ch.content.size)achaProx(ch,pos+1);
+    }
+  };
+  achaProx(doc,0);
+  if(destPos==null)return false;
+  const destNode=doc.nodeAt(destPos);if(!destNode)return false;
+  const inicio=destPos+1,fim=destPos+destNode.nodeSize-1;
+  let alvo=inicio;
+  try{
+    const curX=view.coordsAtPos(s.from).left,r0=view.coordsAtPos(inicio);
+    const hit=view.posAtCoords({left:curX,top:r0.top+2});
+    if(hit&&hit.pos>=inicio&&hit.pos<=fim&&view.coordsAtPos(hit.pos).top<=r0.bottom+2)alvo=hit.pos;
+  }catch(x){}
+  view.dispatch(state.tr.setSelection(TT.pm.state.TextSelection.create(doc,alvo)).scrollIntoView());
+  return true;
 }
 // Link (Ctrl+K ou botão da barra): campo ao lado do botão (prompt() não existe no WebView do APK).
 function ntLink(c){
@@ -4921,7 +4987,11 @@ function ntColaCursorExt(){
         const rp=pt.doc.resolve(end);
         if(rp.parent.isTextblock&&rp.parentOffset===0&&rp.before()>start)end=rp.before();
         for(let j=pi+1;j<trs.length;j++)end=trs[j].mapping.map(end,-1);
-        const sel=Selection.near(newState.doc.resolve(Math.max(0,Math.min(end,newState.doc.content.size))),-1);
+        const endOk=Math.max(0,Math.min(end,newState.doc.content.size));
+        const $e=newState.doc.resolve(endOk),nb=$e.nodeBefore;
+        const sel=nb?.type.name==='image'
+          ?TT.pm.state.NodeSelection.create(newState.doc,endOk-nb.nodeSize)
+          :Selection.near($e,-1);
         if(sel&&!newState.selection.eq(sel))return newState.tr.setSelection(sel).scrollIntoView().setMeta('addToHistory',false);
       }catch(e){}
       return null;
@@ -4936,7 +5006,7 @@ function ntExtensoes(c){
     E.BulletList,E.OrderedList,E.ListItem,E.TaskList,E.TaskItem.configure({nested:true}),
     E.Blockquote.extend({addInputRules(){return []}}),   // "> " é toggle; citação só pelo menu "/"
     E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(),ntPaginaLink(),
-    E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode,
+    E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode.configure({notAfter:['paragraph','image']}),
     E.Placeholder.configure({placeholder:({node})=>node.type.name==='detailsSummary'?'Toggle':node.type.name==='heading'?'Título':"Digite '/' para ver os comandos"}),
     ntIds(),ntRecuoExt(),ntLinkPgCartaoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),
     TT.Extension.create({name:'envioImagem',addProseMirrorPlugins(){return [ntPluginEnvio()]}}),ntColaCursorExt()];

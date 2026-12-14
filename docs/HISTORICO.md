@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.3.0 — 14/12/2026
+
+- feat(notas): Radio 2.3.0 - corrige espaco apos fechar toggle no Atlas e arrasto para reordenar
+
 ### 2.2.0 — 14/12/2026
 
 - feat(notas): Atlas Vivo 2.2.0 - pasta lateral, reordenacao, editores sempre vivos e hold-to-edit

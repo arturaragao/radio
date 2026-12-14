@@ -81,10 +81,11 @@ function ntNotaParaBloco(n){
     {type:'detailsSummary',...(String(n.titulo||'').trim()?{content:ntTxt(String(n.titulo).trim())}:{})},
     {type:'detailsContent',content:cont.length?cont:[ntPar('')]}]}};
 }
-function ntAntes(){if(NT.ed&&NT.sujo)ntSalvaDoc();ntTituloSalva();if(NP)ntPeekAntes(NP)}
+function ntAntes(){if(NT.ed&&NT.sujo)ntSalvaDoc();ntTituloSalva();if(NP)ntPeekAntes(NP);if(NT._atlasEd?.ed&&NT._atlasEd.sujo)NT._atlasEd._salvaBloco?.()}
 function ntTemPendentes(){return (SyncNotas.resumo?SyncNotas.resumo():SyncNotas.estado()).pendentes>0}
 function ntSync(){return SyncNotas.enviar()}
-function ntSalvaDoc(c=NT){   // c: contexto do editor (NT = página principal; NP = painel flutuante)
+function ntSalvaDoc(c=NT){   // c: contexto do editor (NT = página principal; NP = painel flutuante; mini = Atlas inline)
+  if(c._salvaBloco){c._salvaBloco();return}
   clearTimeout(c.timer);c.timer=0;
   if(c.idleId&&typeof cancelIdleCallback==='function'){cancelIdleCallback(c.idleId);c.idleId=0}
   if(!c.ed||!c.paginaDados)return;
@@ -2828,7 +2829,17 @@ function ntPaginaMove(id,ref,depois,pasta){
 const NT_PREL='preliminares';
 const NT_LAUDOS='banco-laudos';
 const NT_ATLAS='atlas-vivo';
-function ntAtlasDesmonta(){NT._atlasRaiz=null;try{NT._atlasMod?.desmontarAtlasVivo?.()}catch(e){}}
+let ntAtlasEdGen=0;
+function ntAtlasEditorDesmonta(){
+  ntAtlasEdGen++;
+  const c=NT._atlasEd;if(!c)return;NT._atlasEd=null;
+  clearTimeout(c.timer);c.timer=0;clearTimeout(c._barraT);clearTimeout(c._tabT);
+  if(c.idleId&&typeof cancelIdleCallback==='function')cancelIdleCallback(c.idleId);
+  try{if(c.ed&&c.sujo&&c._salvaBloco)c._salvaBloco()}catch(e){}
+  try{c.ed?.destroy()}catch(e){}
+  c.ed=null;c.barra?.remove();c.el?.remove();
+}
+function ntAtlasDesmonta(){ntAtlasEditorDesmonta();NT._atlasRaiz=null;try{NT._atlasMod?.desmontarAtlasVivo?.()}catch(e){}}
 async function ntAtlasMonta(){
   const raiz=document.getElementById('nt_raiz');if(!raiz||!NT.atlas||NT._atlasRaiz===raiz)return;
   NT._atlasRaiz=raiz;
@@ -2845,6 +2856,45 @@ async function ntAtlasMonta(){
       salvarConfig:cfg=>{if(SM.d)smMudar(d=>{d.notasAtlas=cfg},'notasAtlas')},
       abrirZoom:(u,lista,idx)=>{if(typeof zoom==='function')zoom(u,lista,idx)},
       toast:t=>{if(typeof toast==='function')toast(t)},
+      desmontarEditorBloco:()=>ntAtlasEditorDesmonta(),
+      montarEditorBloco:async(hostEl,aulaId,blocoId,onSalvo)=>{
+        ntAtlasEditorDesmonta();
+        const myGen=++ntAtlasEdGen;
+        let pg=await SyncNotas.abrirPaginaCache?.(aulaId);
+        if(!pg){await SyncNotas.listarPaginas();pg=await SyncNotas.abrirPagina(aulaId)}
+        if(myGen!==ntAtlasEdGen||!pg||!hostEl.isConnected)return;
+        const idx=(pg.doc?.blocos||[]).findIndex(b=>b.id===blocoId);
+        if(idx<0)return;
+        const blk=pg.doc.blocos[idx];
+        const corpoOrig=blk?.conteudo?.content?.[1]?.content;
+        if(!Array.isArray(corpoOrig))return;
+        const mini=Object.assign(ntCtx(),{pagina:aulaId,paginaDados:pg});
+        const salvaBloco=()=>{
+          if(!mini.ed||!mini.paginaDados)return;
+          clearTimeout(mini.timer);mini.timer=0;mini.sujo=false;
+          const novoCorpo=ntLazyJson(mini)?.content||[];
+          if(!novoCorpo.length)return;
+          const agora=ntAgora();
+          const blocos=[...(mini.paginaDados.doc?.blocos||[])];
+          const b0=blocos[idx];if(!b0||b0.id!==blocoId)return;
+          const det=b0.conteudo;
+          blocos[idx]={...b0,atualizado:agora,conteudo:{...det,content:[det.content[0],{type:'detailsContent',content:novoCorpo}]}};
+          const pgAtual={...mini.paginaDados,doc:{v:1,blocos},atualizado:agora};
+          mini.paginaDados=pgAtual;
+          SyncNotas.salvarPagina(pgAtual);
+          ntMemGuarda(aulaId,pgAtual);
+          if(typeof onSalvo==='function')onSalvo();
+        };
+        mini._salvaBloco=salvaBloco;
+        NT._atlasEd=mini;
+        ntEditor(mini,corpoOrig.map((n,i)=>({id:blocoId+'_e'+i,atualizado:blk.atualizado,conteudo:n})),()=>{
+          mini.sujo=true;clearTimeout(mini.timer);mini.timer=setTimeout(salvaBloco,600);
+        });
+        ntBarra(mini);ntBarraPinta(mini);
+        const slot=document.createElement('div');slot.className='atl-ed-barra';slot.appendChild(mini.barra);
+        hostEl.replaceChildren(slot,mini.el);
+        mini.ed.commands.focus();
+      },
     });
   }catch(e){
     if(raiz.isConnected)raiz.innerHTML=`<div class="card"><p class="mut">Erro ao carregar Atlas: ${esc(e.message)}</p></div>`;

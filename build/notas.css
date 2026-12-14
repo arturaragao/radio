@@ -503,51 +503,50 @@ body .nt-barra-l{padding:0}
 }
 .nt-barra button svg.nt-ic{display:block;width:18px;height:18px}
 
-/* 2.0.0: Atlas Vivo */
-.atl-wrap{max-width:960px;margin:0 auto;padding:8px 4px 48px}
-.atl-topo{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px;border-bottom:1px solid var(--bd);padding-bottom:12px}
-.atl-titulo-wrap h1{margin:0;font-size:1.55rem;line-height:1.2}
-.atl-sub{margin:4px 0 0;font-size:.9rem;color:var(--mut)}
-.atl-tabs{display:flex;gap:6px;flex-wrap:wrap}
-.atl-tab{padding:7px 14px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-weight:600;cursor:pointer}
-.atl-tab.on{background:var(--pri);color:#fff;border-color:var(--pri)}
-.atl-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
-.atl-pills{display:flex;flex-wrap:wrap;gap:6px}
-.atl-pill{padding:5px 11px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:.86rem;cursor:pointer}
-.atl-pill span{opacity:.7;font-size:.8em;margin-left:3px}
-.atl-pill.on{background:var(--pri);color:#fff;border-color:var(--pri)}
-.atl-busca{flex:1 1 220px;max-width:340px;padding:7px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:.92rem}
-.atl-sec{margin-bottom:22px}
-.atl-sec-tit{font-size:1.12rem;margin:0 0 8px;color:var(--tx)}
-.atl-lista{display:flex;flex-direction:column;gap:8px}
-.atl-det{border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:6px 12px}
-.atl-det>summary{cursor:pointer;font-size:.97rem;line-height:1.45;padding:3px 0;list-style-position:outside}
-.atl-det-body{padding:6px 0 4px 10px}
-.atl-det-body p{margin:4px 0}
-.atl-det-body ul,.atl-det-body ol{margin:4px 0 4px 18px;padding:0}
-.atl-det-body li{margin:3px 0}
-.atl-badge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:.76rem;font-weight:600;background:var(--card2);border:1px solid var(--bd);color:var(--mut);vertical-align:middle}
-.atl-contrib{border-left:2px solid var(--bd);padding-left:10px;margin:8px 0}
-.atl-origem{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82rem;color:var(--mut);margin-bottom:4px}
-.atl-origem-acoes{display:flex;gap:4px;flex-shrink:0}
-.atl-btn,.atl-btn-mini{padding:4px 9px;border-radius:7px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:.82rem;cursor:pointer}
-.atl-btn-mini{padding:2px 7px;font-size:.78rem}
+/* 2.1.0: Atlas Vivo — visual limpo idêntico às páginas das Notas */
+.atl-pag{max-width:780px;margin:0 auto;padding:2px 0 60px}
+.atl-head{margin-bottom:14px}
+.atl-h1{margin:0 0 10px}
+.atl-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.atl-busca{flex:1 1 200px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-size:.92rem}
+.atl-org-bt{padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-size:.86rem;font-weight:600;cursor:pointer}
+.atl-org-bt:hover,.atl-org-bt.on{background:var(--card2)}
+.atl-meta-lin{margin-top:6px;font-size:.82rem;color:var(--mut)}
+.atl-arvore{display:flex;flex-direction:column;gap:2px}
+.atl-tgl{margin:2px 0;padding:0;border:none;background:transparent}
+.atl-tgl>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:7px;padding:3px 2px;border-radius:6px;font-size:1rem;line-height:1.48;color:var(--tx)}
+.atl-tgl>summary::-webkit-details-marker{display:none}
+.atl-tgl>summary::before{content:'▶';font-size:.66em;color:var(--mut);flex-shrink:0;transition:transform .12s ease;display:inline-block;transform:translateY(-1px)}
+.atl-tgl[open]>summary::before{transform:rotate(90deg) translateX(-1px)}
+.atl-tgl>summary:hover{background:color-mix(in srgb,var(--tx) 5%,transparent)}
+.atl-tgl-area>summary{font-size:1.08rem;padding:5px 2px}
+.atl-tgl-pilar>summary{font-weight:600;color:var(--tx)}
+.atl-tgl-body{padding:2px 0 4px 20px}
+.atl-count{font-size:.78rem;color:var(--mut);font-weight:400;margin-left:4px}
+.atl-contrib{margin:4px 0 8px;padding-left:10px;border-left:2px solid var(--bd)}
+.atl-origem{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.78rem;color:var(--mut);margin-bottom:2px}
+.atl-origem-acoes{display:flex;gap:6px;flex-shrink:0}
+.atl-link-bt{padding:2px 7px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--mut);font-size:.78rem;cursor:pointer}
+.atl-link-bt:hover{border-color:var(--bd);color:var(--tx);background:var(--card2)}
+.atl-link-bt.atl-concluir{border-color:var(--pri);color:var(--pri);font-weight:600}
+.atl-contrib-body p{margin:3px 0;line-height:1.52}
+.atl-contrib-body ul,.atl-contrib-body ol{margin:3px 0 3px 18px;padding:0}
+.atl-contrib-body li{margin:2px 0;line-height:1.5}
 .atl-img-wrap{margin:6px 0;max-width:100%}
-.atl-img{max-width:100%;height:auto;border-radius:8px;cursor:zoom-in;display:block}
+.atl-img{max-width:100%;height:auto;border-radius:6px;cursor:zoom-in;display:block}
 .atl-tbl-wrap{overflow-x:auto;margin:6px 0}
 .atl-tbl-wrap table{border-collapse:collapse;width:100%;font-size:.88rem}
 .atl-tbl-wrap th,.atl-tbl-wrap td{border:1px solid var(--bd);padding:5px 8px;text-align:left}
-.atl-org-card{border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:14px}
-.atl-org-hint{margin:0 0 12px;color:var(--mut);font-size:.9rem}
-.atl-org-lista{display:flex;flex-direction:column;gap:8px}
-.atl-org-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--card2)}
-.atl-check{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;font-size:.86rem}
-.atl-check input{width:17px;height:17px;accent-color:var(--pri);cursor:pointer}
-.atl-org-info{flex:1 1 220px;min-width:0}
-.atl-org-tit{font-weight:600;font-size:.95rem}
-.atl-org-meta{font-size:.8rem;color:var(--mut)}
-.atl-area-sel{padding:5px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:.85rem}
-.atl-org-extra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)}
-.atl-org-extra select{flex:1 1 240px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
-.atl-vazio{padding:24px;text-align:center;color:var(--mut);border:1px dashed var(--bd);border-radius:12px}
+.atl-org-painel{margin:8px 0 18px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+.atl-org-lista{display:flex;flex-direction:column;gap:4px}
+.atl-org-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 4px;border-radius:6px}
+.atl-org-row:hover{background:var(--card2)}
+.atl-check input{width:16px;height:16px;accent-color:var(--pri);cursor:pointer;vertical-align:middle}
+.atl-org-tit{flex:1 1 200px;font-size:.92rem;font-weight:500}
+.atl-org-meta{font-size:.78rem;color:var(--mut)}
+.atl-area-sel{padding:3px 6px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-size:.82rem}
+.atl-org-extra{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)}
+.atl-org-extra select{flex:1 1 220px;padding:5px 8px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--tx)}
+.atl-ed-host{margin:4px 0;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+.atl-ed-barra{margin-bottom:6px;border-bottom:1px solid var(--bd);padding-bottom:4px}
 

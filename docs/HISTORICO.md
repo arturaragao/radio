@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 1.99.1 — 14/12/2026
+
+- Radio 1.99.1: colar imagem mantem selecao sem linha extra e seta para baixo precisa
+
 ### 1.99.0 — 14/12/2026
 
 - Radio 1.99.0: Notas mobile sem teclado no toggle, drop livre em listas/linhas e selecao precisa

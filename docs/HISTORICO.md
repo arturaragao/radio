@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.6.0 — 14/12/2026
+
+- v2.6.0: Notas Laudos — laudo lido inteiro, leitura da IA por laudo, achados incidentais e laudo lateral com imagens
+
 ### 2.5.0 — 14/12/2026
 
 - v2.5.0: Notas Laudos — glossário das alterações do Banco de Laudos (Crânio; Cabeça e Pescoço)

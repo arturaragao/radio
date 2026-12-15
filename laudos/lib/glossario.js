@@ -43,20 +43,36 @@ export const caminho = (nos, id) => { const r = []; for (let n = nos.get(id); n;
 export const plano = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   .replace(/(\d)[.,](\d)/g, "$1$2").replace(/[;()]/g, ",").replace(/[^a-z0-9,]+/g, " ").replace(/\s*,[\s,]*/g, " , ").trim();
 export const frases = (t) => String(t || "").split(/(?<=[a-zà-ú)\]%])(?<!(?:^|[^a-zà-ú])(?:dra?|sra?|profa?|enf))[.!?]+(?=\s|$)|[\r\n]+/i).map((x) => x.trim()).filter((x) => x.length > 3);
-const NEGA = /(?:^|[^a-z])(?:sem(?! duvida)|nao(?! (?:rot|obstrut|calcific|especif|transfix|recent|puntif|complic|desviad|aument|pode|totalment|completament))|ausencia(?! de (?:opacific|fluxo|contrast|enchiment))|ausentes?|negativ[oa]s? para|descartad[oa]s?|livres?)(?![a-z])[^]*?(?= , (?:com |compativ|sugest|suger|poden|associad|notand|observand|caracteri|inferind|relacion|determinan|mas |porem|contudo|exceto|de aspecto|medindo)| (?:mas|porem|contudo|exceto|salvo) |$)/g;
+const NEGA = /(?:^|[^a-z])(?:sem(?! duvida)|nao(?! (?:se descart|rot|obstrut|calcific|especif|transfix|recent|puntif|complic|desviad|aument|pode|totalment|completament))|ausencia(?! de (?:opacific|fluxo|contrast|enchiment))|ausentes?|negativ[oa]s? para|descartad[oa]s?|livres?|na suspeita de|(?:pouco |menos )provave(?:l|is)|improvave(?:l|is))(?![a-z])[^]*?(?= , (?:com |compativ|sugest|suger|poden|associad|notand|observand|caracteri|inferind|relacion|determinan|mas |porem|contudo|exceto|de aspecto|medindo)| (?:mas|porem|contudo|exceto|salvo) |$)/g;
 const semNegacao = (p) => p.replace(NEGA, " , ");
-const NORMAL = /(?:morfologia|dimensoes|calibre|contornos|aspecto|densidade|sinal|aeracao|transparencia|espessura|forma|situacao|amplitude)[^,]{0,60}(?:preservad|normal|normais|habitual|habituais|conservad|anatomic)|(?:preservad|normais|normal|habitua(?:l|is)|livres|simetric|permeave(?:l|is)|pervi[oa])s?$|dentro d[oa]s? (?:limites|normalidade)|nao ha|limites da normalidade/;
+const NORMAL = /(?:morfologia|configuracao|dimensoes|calibre|contornos|aspecto|densidade|sinal|aeracao|transparencia|espessura|forma|situacao|amplitude)[^,]{0,60}(?:preservad|normal|normais|habitual|habituais|conservad|anatomic)|dentro d[oa]s? padroes de normalidade|(?:preservad[oa]s?|normais|normal|habitua(?:l|is)|livres|simetric|permeave(?:l|is)|pervi[oa])s?$|dentro d[oa]s? (?:limites|normalidade)|nao ha|limites da normalidade/;
 
 // ---------- classificar ----------
-const EXPLICA = { cavernoma: ["microhem", "hip", "neo-ind", "adv"], diasquise: ["schwannoma"], olivar: ["schwannoma", "waller"], mening: ["calc-base", "calc-resid", "neo-ind"],
+const EXPLICA = { cavernoma: ["microhem", "hip", "neo-ind", "adv"], diasquise: ["schwannoma", "hipoperf"], olivar: ["schwannoma", "waller"], mening: ["calc-base", "calc-resid", "neo-ind"],
   "nod-tir": ["calc-resid"], bocio: ["calc-resid"], "calc-tons": ["calc-resid", "adenoide"], "calc-base": ["calc-resid"], neurocist: ["calc-resid"], "aterom-car": ["calc-resid"],
-  "estenose-ic": ["calc-resid", "aterom-car"], conchas: ["septo"], "var-sei": ["nervo-opt", "silencioso"], "sinus-aguda": ["sinus", "ostiomeatal"], "sinus-cronica": ["sinus-aguda", "sinus", "ostiomeatal"],
-  atrofia: ["hidro", "assim-ventr"], hpn: ["hidro", "edema-cer", "atrofia"], torus: ["lingua"], em: ["microangio"], macroadenoma: ["neo-ind", "microadenoma", "sela-out"], "cisto-pineal": ["ventric-tum", "coroide"],
-  "prega-vocal": ["laringe", "hipofar"], "avc-antigo": ["avc-agudo", "atrofia"], hipocampo: ["atrofia"], "ln-meta": ["ln-aum", "ln-reac"] };
+  "estenose-ic": ["calc-resid", "aterom-car", "aterom-ic"], "aterom-ic": ["calc-resid", "calc-base", "aterom-car"], conchas: ["septo"], "var-sei": ["nervo-opt", "silencioso"], "sinus-aguda": ["sinus", "ostiomeatal"], "sinus-cronica": ["sinus-aguda", "sinus", "ostiomeatal"],
+  atrofia: ["hidro", "assim-ventr", "sulcos-prom", "ventric-dil"], hidro: ["ventric-dil", "assim-ventr"], hpn: ["hidro", "edema-cer", "atrofia", "ventric-dil", "sulcos-prom"], "sulcos-prom": ["ventric-dil"],
+  microangio: ["focos-sb", "lacunar"], em: ["microangio", "focos-sb"], 
+  torus: ["lingua"], macroadenoma: ["neo-ind", "microadenoma", "sela-out", "lesao-sel"], microadenoma: ["lesao-sel"], "cisto-pineal": ["ventric-tum", "coroide"],
+  "prega-vocal": ["laringe", "hipofar"], "avc-antigo": ["avc-agudo", "atrofia"], "ln-meta": ["ln-aum", "ln-reac", "ln-necro"], "ln-necro": ["ln-aum", "ln-reac"],
+  schwannoma: ["perineural", "massa-orb"], "oclusao-ic": ["estenose-car"], craniotomia: ["hsd", "hed", "higroma", "realce-mening"], "glomus-tem": ["jugular-tem"], "tum-globo": ["globo"], "ca-nasofar": ["nasofar"],
+  "tum-odont": ["cisto-mand"], "sal-het": ["sialoaden"], graves: ["musc-orb"], "massa-orb": ["nervo-opt"], dvp: ["sulcos-prom", "ventric-dil", "hidro", "assim-ventr"] };
+// o diagnóstico absorve o detalhe só dentro da mesma frase (não liga achado à conclusão)
+const ABSORVE = { virchow: ["microangio", "focos-sb", "dem-out"] };
+// Nós que afirmam suspeita ou doença maligna: o texto precisa dizer isso; "inespecífico", "indeterminado", "provavelmente benigno" ou "estável" os impedem
+const SUSPEITOS = new Set(["ln-meta", "meta-cer", "calota-meta", "ca-tir", "ca-nasofar", "ln-linfoma", "tum-globo", "linfoma-snc", "recidiva"]);
+const DURO = /metast|secundari|carcinom|linfoma|malign/;      // diagnóstico dito com todas as letras
+// o texto afirma ou admite a doença com todas as letras ("suspeito para metástase", "não se descartando neoplasia")
+const EXPLICITO = /(?:suspeit|compativ|sugest|nao se descart|nao pode(?:m)? (?:ser )?descart|nao (?:se )?(?:pode )?afast)\w*[^,]{0,40}(?:metast|neoplas|linfoma|carcinom|malign)/;
+const HEDGE = /inespecific|indetermin|a esclarecer|esclarecimento|provavelmente benign|aspecto benign|favorece benign|baixa suspeita|reaciona/;
+const CALMA = /estavel|estabilidade|inalterad|sem alteracao (?:evolutiv|significativa)/;
+// "mais comumente relacionadas a microangiopatia", "inespecíficas ... pequenas artérias": é o achado descritivo, não o diagnóstico
+const SOFT = /inespecific|indetermin|eventualmente|nao preench|isoladamente|valor diagnostico|mais comumente/;
+const ASSERT = /compativ|correspond|devendo|caracteriz|indicam|consistente|por microangiopat/;
 // forca: 1 = só "lesão expansiva indeterminada" (vai para a IA conferir), 2 = regra, 3 = decisão dele ou da IA
 // uma frase -> [{id, forca}] (pode ter mais de uma alteração); o termo mais longo ganha quando dois pegam o mesmo trecho
 export function classificarFrase(nos, texto) {
-  const p = semNegacao(plano(texto));
+  const p0 = plano(texto), p = semNegacao(p0), hedge = HEDGE.test(p0), calma = CALMA.test(p0), explicito = EXPLICITO.test(p0);
   let achados = [];
   for (const no of nos.values()) {
     for (const re of [no.re, no.mais]) {
@@ -65,12 +81,14 @@ export function classificarFrase(nos, texto) {
       for (const m of p.matchAll(re)) if (m[0].trim()) achados.push({ id: no.id, ini: m.index, fim: m.index + m[0].length, g: no.generico && re === no.re });
     }
   }
+  achados = achados.filter((a) => !SUSPEITOS.has(a.id) || !((hedge || calma) && !explicito && !DURO.test(p.slice(a.ini, a.fim))));
+  if (SOFT.test(p0)) for (const a of achados) if (a.id === "microangio" && !ASSERT.test(p.slice(Math.max(0, a.ini - 40), a.fim))) a.id = "focos-sb";
   if (achados.some((a) => !a.g)) {
     const temas = new Set(achados.filter((a) => !a.g).map((a) => nos.get(a.id).pai));
     achados = achados.filter((a) => !a.g || (!temas.has(nos.get(a.id).pai) && a.id !== "neo-ind"));
   }
   // o diagnóstico explica o detalhe: cavernoma tem hemossiderina, meningioma calcifica
-  const fora = new Set(achados.flatMap((a) => EXPLICA[a.id] || []));
+  const fora = new Set(achados.flatMap((a) => [...(EXPLICA[a.id] || []), ...(ABSORVE[a.id] || [])]));
   achados = achados.filter((a) => !fora.has(a.id));
   achados.sort((a, b) => (b.fim - b.ini) - (a.fim - a.ini));
   const fica = [];
@@ -106,10 +124,10 @@ const REGIOES = new Set(["cranio", "angio-cranio", "hipofise", "fossa", "perfusa
 export const laudoEntra = (r) => !r.apagado && !!r.pars?.length
   && regioesDoExame([r.titulo, r.desc, r.exame].filter(Boolean).join(" + "), r.mod || "").some((x) => REGIOES.has(x));
 const ABRE = /^\s*(?:(?:o |a )?(?:presente |atual )?(?:estudo|exame|avaliação|análise|controle)\b[^.]{0,120}?\b(?:mostra|demonstra|evidencia|revela|identifica|caracteriza|apresenta|exibe)(?:ou|m|ram)?\s*[:,]?\s*)/i;
-const INUTIL = /^(?:sugere se|sugerimos|recomenda|correlac|controle|seguimento|a criterio|demais|restante|estudo (?:limitad|prejudic)|nota|obs|exame (?:normal|sem)|aspecto (?:normal|tomografico normal)|ausencia de|sem )|dentro d[oa]s? limites|sem alterac\w+ (?:signific|relev|evident)/;
+const INUTIL = /^(?:sugere se|sugerimos|(?:e )?recomenda|correlac|controle|seguimento|a criterio|demais|restante|estudo (?:limitad|prejudic)|nota|obs|exame (?:normal|sem)|aspecto (?:normal|tomografico normal)|ausencia de|sem )|dentro d[oa]s? limites|sem alterac\w+ (?:signific|relev|evident)/;
 
 // começo de descrição de achado mesmo sem diagnóstico ("Formação extra-axial com realce...")
-const DESCREVE = /(?:^|[^a-z])(?:formac|imagem|imagens|foco|area|colec|realce|hiper|hipo|aument|reduc|presenca|preench|material|elevac|desloc|diminu|espess|perda|compromet|lesao|lesoes|nodul|massa)/;
+const DESCREVE = /(?:^|[^a-z])(?:exceto|apesar|porem|proeminenc|dilatac|acentuac|alargament|assimetri|retificac|formac|imagem|imagens|foco|area|colec|realce|hiper|hipo|aument|reduc|presenca|preench|material|elevac|desloc|diminu|espess|perda|compromet|lesao|lesoes|nodul|massa)/;
 const RODAPE = /^(?:valores? (?:de )?referencia|criterios? (?:de|para|diagnostic)|fonte |referencias?(?: bibliog|$))/;
 
 // Laudo em frases numeradas: a = achados [{t, p (parágrafo)}], c = conclusão [{t, i (item)}]; h identifica o TEXTO (nunca o acesso).
@@ -195,11 +213,14 @@ export function entradasDoLaudo(nos, r, { decisoes = {}, parecidas = [], laudos 
   const df = new Map(), conj = [...us, ...itens.map((it) => ({ pal: it.d.pal }))];
   for (const x of conj) for (const w of x.pal) df.set(w, (df.get(w) || 0) + 1);
   const peso = (w) => Math.log(1 + conj.length / (df.get(w) || 1)), soma = (l) => l.reduce((s, w) => s + peso(w), 0);
+  const liga = (it, u) => u.d.ids.some((x) => it.d.ids.some((y) => x === y || EXPLICA[y]?.includes(x) || EXPLICA[x]?.includes(y)));
   const nota = (it, u) => {
     const q = new Set(u.pal), comum = soma(it.d.pal.filter((w) => q.has(w)));
     let n = comum / Math.sqrt((soma(it.d.pal) || 1) * (soma(u.pal) || 1));
     if (u.d?.ids.some((x) => it.d.ids.includes(x))) n += 0.6;
     else if (u.d?.ids.some((x) => it.d.ids.some((y) => EXPLICA[y]?.includes(x) || EXPLICA[x]?.includes(y)))) n += 0.3;
+    // achado e conclusão com lugares próprios e diferentes no mapa são alterações diferentes ("Keros III" não é a "sinusopatia" da conclusão)
+    if (u.d?.forca >= 2 && u.d.ids.length && it.d.forca >= 2 && it.d.ids.length && !liga(it, u)) n *= 0.3;
     return it.lado * u.lado === -1 ? n * 0.4 : n;
   };
   // lesão principal = item que nomeia lesão (tumor, vaso, hemorragia...); só um item: é ele
@@ -234,7 +255,8 @@ export function entradasDoLaudo(nos, r, { decisoes = {}, parecidas = [], laudos 
   for (const it of itens) {
     // conclusão vaga ("lesão nodular na ponte"): o lugar vem do que os achados afirmam, nunca de hipótese nem de frase de retomada
     if (it.d.forca < 2) {
-      const ids = [...new Set(it.us.filter((u) => u.d?.forca >= 2 && !u.retoma && !PODE.test(u.plano)).flatMap((u) => u.d.ids))];
+      const dito = plano(it.fs.map((x) => x.t).join(" ")), qual = HEDGE.test(dito) && !EXPLICITO.test(dito) && !DURO.test(dito);
+      const ids = [...new Set(it.us.filter((u) => u.d?.forca >= 2 && !u.retoma && !PODE.test(u.plano)).flatMap((u) => u.d.ids))].filter((x) => !(qual && SUSPEITOS.has(x)));
       if (ids.length === 1) { it.d.ids = ids; it.d.forca = 2; }
     }
     por(it.d, it.fs, it.us);

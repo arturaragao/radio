@@ -68,7 +68,7 @@ function guardarToken(valor, segundos) {
 
 // ---------- conexão permanente: o servidor do Radio guarda a autorização (cifrada) e entrega um token novo quando a hora vence ----------
 // "" = ainda não perguntei; "ligado"; "ligar" = servidor pronto, falta ele autorizar uma vez; "fora" = sem servidor (vale o jeito antigo)
-let servidor = "";
+let servidor = "", codigoServidor = "", aoMudar = null;
 const sessao = () => { const s = window.BCBR?.sessaoGoogle?.(); return s && !s.shared ? s : null; };
 async function pedirServidor(acao, dados = {}) {
   const s = sessao();
@@ -85,17 +85,20 @@ let renovacao = null;
 export function renovarServidor() {
   if (ler("drive.desligado") || !sessao() || navigator.onLine === false) return Promise.resolve(false);
   renovacao ||= pedirServidor("token").then(
-    (j) => { servidor = "ligado"; guardarToken(j.access_token, j.expires_in); return true; },
+    (j) => { servidor = "ligado"; codigoServidor = ""; guardarToken(j.access_token, j.expires_in); return true; },
     (e) => {
-      if (["nao_conectado", "revogado"].includes(e.codigo)) servidor = "ligar";
+      if (["nao_conectado", "revogado"].includes(e.codigo)) { servidor = "ligar"; codigoServidor = e.codigo; }
       else if (servidor !== "ligado") servidor = "fora";          // queda passageira não desfaz o que já está ligado
       return false;
     },
-  ).finally(() => { renovacao = null; });
+  ).finally(() => { renovacao = null; try { aoMudar?.(); } catch {} });
   return renovacao;
 }
 // ele clicou para ligar depois de ter desligado: volta a valer o servidor
 export const religar = () => gravar("drive.desligado", null);
+// "revogado" = o Google cancelou a autorização; "nao_conectado" = nunca ligou; "" = sem problema. aoMudarEstado: a tela repinta o botão
+export const codigoDoServidor = () => (servidor === "ligar" ? codigoServidor : "");
+export const aoMudarEstado = (f) => { aoMudar = f; };
 export const faltaFixar = () => servidor === "ligar" && !ler("drive.desligado");
 export const servidorConhecido = () => !!servidor || !sessao();
 export const permanente = () => servidor === "ligado";
@@ -109,7 +112,7 @@ function conectarServidor() {
       callback: (r) => {
         if (r.error) return falha(new Error(r.error_description || r.error));
         if (r.state !== state) return falha(new Error("resposta do Google não confere; tente de novo"));
-        pedirServidor("conectar", { code: r.code, email }).then((j) => { servidor = "ligado"; guardarToken(j.access_token, j.expires_in); ok(); }, (e) => {
+        pedirServidor("conectar", { code: r.code, email }).then((j) => { servidor = "ligado"; codigoServidor = ""; guardarToken(j.access_token, j.expires_in); ok(); }, (e) => {
           if (e.codigo !== "outra_conta") servidor = "fora";          // o próximo clique usa o jeito antigo, para ele não ficar sem sincronizar
           falha(e);
         });

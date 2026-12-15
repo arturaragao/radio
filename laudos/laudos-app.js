@@ -5,7 +5,7 @@ import CONFIG from "./config.js";
 import * as db from "./lib/db.js";
 import * as prefs from "./lib/prefs.js";
 import { sincronizar, imagemDe } from "./lib/nuvem.js";
-import * as drive from "./lib/drive.js?v=1.98.0";
+import * as drive from "./lib/drive.js?v=2.7.0";
 import { comExtensao, procurarExtensao, extensao, aoChegarNovos } from "./lib/ponte.js";
 import { camposDaEdicao, recalculo } from "./lib/regras.js";
 import { indexar, padronizar, filtrar, ordenar, termosPositivos, marcar, parecidos, estatisticas } from "./lib/indice.js";
@@ -918,7 +918,9 @@ export async function montarBancoLaudos(raiz, host = {}) {
     b.classList.toggle("ok", !fixar && (conectado || salvo));
     if (fixar) {
       b.innerHTML = "☁ Ligar<span class=longo> o Drive de vez</span>";
-      b.title = "Autorize uma vez e o Banco fica ligado ao Google Drive em todos os seus aparelhos.";
+      b.title = drive.codigoDoServidor() === "revogado"
+        ? "O Google cancelou a autorização. Se acontece a cada ~7 dias, o app do Google Cloud está em modo Teste: publique-o em Produção."
+        : "Autorize uma vez e o Banco fica ligado ao Google Drive em todos os seus aparelhos.";
       return;
     }
     if (conectado) b.innerHTML = "☁ Sincronizado";
@@ -1320,6 +1322,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }, { ...opt, capture: true });
 
   estadoNuvem();
+  drive.aoMudarEstado(estadoNuvem);                        // o servidor respondeu "nao_conectado"/"revogado" em qualquer tela: o botão volta
   navigator.storage?.persist?.().catch(() => {});          // pede ao navegador para não apagar os laudos quando faltar espaço
   if (memoria?.length) { todos = memoria; await buscar(); }
   await carregar();

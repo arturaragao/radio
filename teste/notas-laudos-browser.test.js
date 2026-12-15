@@ -26,7 +26,10 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
   const abre=k=>clica(`[data-k="${k}"]>.nl-cab>.nl-seta`);
   const txt=s=>b.ev(`document.querySelector(${JSON.stringify(s)})?.innerText||''`);
   try{
-    await b.abre('notas');await b.ev(semear(80));
+    await b.abre('notas');
+    // o CSS só entra no index.html pelo build: injeta build/laudos.css para provar o layout antes do build
+    await b.ev(`(()=>{const e=document.createElement('style');e.textContent=${JSON.stringify(fs.readFileSync(path.join(__dirname,'..','build','laudos.css'),'utf8'))};document.head.appendChild(e)})()`);
+    await b.ev(semear(80));
     // gravação de verdade (shim) com rede de mentira: arquivo novo, depois conflito 409 junta os dois lados
     const gr=await b.ev(`(async()=>{const f0=window.fetch;let arq=null,sha=0,briga=true;const J=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json'}});
       window.fetch=async(u,o={})=>{if(!String(u).includes('/contents/glossario/'))return f0(u,o);
@@ -45,8 +48,13 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
     await abre('n:microangio');await ate(`document.querySelectorAll('[data-k="n:microangio"] .nl-ex').length===2`,'dois grupos');
     assert.match(await txt('[data-k="n:microangio"]'),/\+9 parecidos/);
     // achado -> conclusão -> imagens
+    // aberto por padrão: o achado já mostra a conclusão; fechar à mão é lembrado e vence o padrão
+    await ate(`!!document.querySelector('.nl-ex .nl-conc')`,'conclusão dentro do achado (aberto por padrão)');
     await b.ev(`document.querySelector('[data-k="n:microangio"] .nl-ex .nl-seta').click()`);
-    await ate(`!!document.querySelector('.nl-ex .nl-conc')`,'conclusão dentro do achado');
+    await ate(`document.querySelector('[data-k="n:microangio"] .nl-ex .nl-seta').getAttribute('aria-expanded')==='false'`,'fechado à mão');
+    assert.ok(Object.values(await b.ev(`JSON.parse(localStorage.getItem('app.nlManual'))`)).includes(false),'fechado guardado');
+    await b.ev(`document.querySelector('[data-k="n:microangio"] .nl-ex .nl-seta').click()`);
+    await ate(`!!document.querySelector('.nl-ex .nl-conc')`,'reaberto à mão');
     assert.equal(await b.ev(`document.querySelectorAll('.nl-fig').length`),0);
     await b.ev(`document.querySelector('.nl-ex .nl-conc').click()`);
     await ate(`document.querySelectorAll('.nl-fig img').length===2`,'imagens só ao abrir');
@@ -60,6 +68,14 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
     assert.equal(await b.ev(`document.querySelector('#nl_laudo').hidden`),true);assert.equal(await b.ev(`document.querySelectorAll('#nl_lista [aria-expanded=true]').length`),antes);
     // jeitos de descrever, por médico
     await clica('[data-a=jeitos][data-no=microangio]');await ate(`document.querySelectorAll('.nl-jeitos section').length===2`,'jeitos');await foto('nl-jeitos');await clica('[data-a=jeitos][data-no=microangio]');
+    // modo Colunas: tema › alteração › exemplos, lembrado
+    await clica('[data-a=modo][data-modo=colunas]');await ate(`!!document.querySelector('.nl-cols')&&document.querySelector('.nl-col3 .nl-ex')===null`,'colunas');
+    assert.equal(await b.ev(`localStorage.getItem('app.nlModo')`),'"colunas"');
+    await clica('.nl-col1 [data-id=cr-isq]');await ate(`!!document.querySelector('.nl-col2 [data-id=microangio]')`,'col 2');
+    await clica('.nl-col2 [data-id=microangio]');await ate(`!!document.querySelector('.nl-col3 .nl-ex .nl-conc')`,'col 3 com conclusão');
+    assert.ok(await b.ev(`(()=>{const l=[...document.querySelectorAll('.nl-col')].map(e=>e.getBoundingClientRect());return l.length===3&&l[0].right<=l[1].left+1&&l[1].right<=l[2].left+1&&Math.abs(l[0].top-l[2].top)<2})()`),'colunas lado a lado no PC');
+    await foto('nl-colunas-pc');
+    await clica('[data-a=modo][data-modo=lista]');await ate(`!document.querySelector('.nl-cols')&&!!document.querySelector('[data-k="n:microangio"]')`,'volta à lista');
     // outra página e busca
     await clica('[data-aba=cp]');await ate(`!!document.querySelector('[data-k="t:cp-sei"]')`,'cabeça e pescoço');
     await b.ev(`(()=>{const i=document.querySelector('#nl_q');i.value='necrotico';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
@@ -83,6 +99,12 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
     await b.ev(semear(3000));const t=Date.now();await b.ev(`ntLaudosAbre(true)`);await ate(`/\\b2[67]\\d\\d exames/.test(document.querySelector('#nl_info').innerText)`,'3000 laudos');console.log('3000 laudos (ms):',Date.now()-t);
     await b.ev(`document.documentElement.dataset.theme='light'`);await b.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await espera(300);await b.ev(`ntLaudosAbre(true)`);await ate(`!!document.querySelector('[data-k="n:microangio"] .nl-ex')`,'celular');await espera(200);await foto('nl-celular');
     assert.ok(await b.ev(`document.documentElement.scrollWidth<=innerWidth+1`),'vaza na largura do celular');
+    // Colunas no celular: uma coluna por vez, com voltar
+    await clica('[data-a=modo][data-modo=colunas]');await ate(`!!document.querySelector('.nl-cols')`,'colunas no celular');
+    await clica('.nl-col1 [data-id=cr-isq]');await ate(`document.querySelector('.nl-cols').dataset.etapa==='2'`,'etapa 2');await foto('nl-colunas-celular');
+    await clica('.nl-col2 [data-id=microangio]');await ate(`document.querySelector('.nl-cols').dataset.etapa==='3'&&!!document.querySelector('.nl-col3 .nl-ex')`,'etapa 3');
+    await clica('.nl-col3 [data-a=colVolta]');await ate(`document.querySelector('.nl-cols').dataset.etapa==='2'`,'voltar');
+    assert.ok(await b.ev(`document.documentElement.scrollWidth<=innerWidth+1`),'colunas vazam no celular');
     assert.deepEqual(b.erros||[],[]);
   }finally{await b.fim()}
 });

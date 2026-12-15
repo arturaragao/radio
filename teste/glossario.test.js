@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const G=import(pathToFileURL(path.join(__dirname,'../laudos/lib/glossario.js')).href);
 const P=t=>[{t}];
-const laudo=(acc,achados,conc,mais={})=>({acc,titulo:'TC DE CRÂNIO',mod:'CT',medico:'Ana Teste',pars:['TC DE CRÂNIO','Achados:',...achados,'Conclusão:',...conc].map(P),...mais});
+const laudo=(acc,achados,conc,mais={})=>({acc,titulo:mais.titulo||'TC DE CRÂNIO',mod:'CT',medico:'Ana Teste',pars:[mais.titulo||'TC DE CRÂNIO','Achados:',...achados,'Conclusão:',...conc].map(P),...mais});
 const ids=(g,nos,t)=>g.classificarFrase(nos,t).map(x=>x.id);
 
 test('mapa: ids únicos, todo nó folha tem termos e nenhum termo pega texto vazio',async()=>{
@@ -94,6 +94,35 @@ test('termo da IA é texto simples, nunca regex; nó novo entra no mapa',async()
   assert.equal(g.termoSeguro('.*'),'');assert.equal(g.termoSeguro('(a+)+$'),'');
   const nos=g.lerMapa(undefined,{extras:[{id:'novo-x',pai:'cr-vas',nome:'Teste',termos:['vaso fictício']}],termosMais:{hidro:['sinal inventado']}});
   assert.deepEqual(ids(g,nos,'Vaso fictício proeminente'),['novo-x']);assert.deepEqual(ids(g,nos,'Presença do sinal inventado'),['hidro']);
+});
+// 15/12/2026: o nome do grupo não presume diagnóstico mais grave que o do laudo; "inespecífico/estável/provavelmente benigno" não chegam a nó suspeito
+test('linfonodo inespecífico com área central hipodensa não é metastático; suspeita explícita continua sendo',async()=>{
+  const g=await G,nos=g.lerMapa();
+  for(const [t,id] of [['Pequeno linfonodo com área central hipodensa no nível IV à esquerda, de aspecto inespecífico, estável em relação ao exame prévio','ln-necro'],
+    ['Linfonodo no nível IV à esquerda, medindo 12 x 7 mm, com área central hipodensa, de aspecto inespecífico','ln-necro'],['Linfonodo com necrose central, indeterminado','ln-necro'],
+    ['Linfonodo suspeito de metástase no nível III à direita','ln-meta'],['Linfonodos metastáticos com necrose central e extravasamento extracapsular','ln-meta'],
+    ['Linfonodos reacionais subcentimétricos','ln-reac']])assert.deepEqual(ids(g,nos,t),[id],t);
+  assert.deepEqual(ids(g,nos,'Sem linfonodos metastáticos ou necróticos'),[]);
+  for(const x of ['Linfonodo nível IV suspeito para metástase, a esclarecer com PAAF.','Linfonodos metastáticos, um deles com aspecto inespecífico.','Linfonodo indeterminado não se descartando metástase.'])assert.deepEqual(ids(g,nos,x),['ln-meta'],x);
+  assert.deepEqual(ids(g,nos,'Linfonodo de aspecto inespecífico, a esclarecer, sem sinais de malignidade'),['ln-reac']);
+  const e=g.entradasDoLaudo(nos,laudo('1',['Linfonodo no nível IV à esquerda, medindo 12 x 7 mm, com área central hipodensa, de aspecto inespecífico.'],['Pequeno linfonodo com área central hipodensa no nível IV à esquerda, de aspecto inespecífico, estável em relação ao exame prévio.'],{titulo:'TC DO PESCOÇO'}));
+  assert.deepEqual(e.map(x=>x.nos),[['ln-necro']]);assert.match(e[0].achados,/12 x 7 mm/);
+});
+test('descritivo separado do diagnóstico: sulcos, ventrículos, substância branca, pineal e sela',async()=>{
+  const g=await G,nos=g.lerMapa();
+  for(const [t,id] of [['Discreta dilatação do sistema ventricular supratentorial, sem sinais de hipertensão liquórica','ventric-dil'],['Hidrocefalia supratentorial','hidro'],
+    ['O espaço subaracnóide ao longo da convexidade cerebral é ligeiramente proeminente, inespecífico','sulcos-prom'],['Redução volumétrica encefálica difusa','atrofia'],
+    ['Pequenas imagens focais hiperintensas em T2 na substância branca, inespecíficas, em quem tem fatores de risco para doença de pequenas artérias','focos-sb'],
+    ['Focos de hipersinal na substância branca compatíveis com microangiopatia','microangio'],['Formação cística degenerativa da glândula pineal','cisto-pineal'],
+    ['Lesão expansiva sólida na topografia da hipófise, alargando a sela túrcica','lesao-sel'],['Macroadenoma hipofisário','macroadenoma'],
+    ['Lesão da calota craniana frontal','calota-les'],['Heterogeneidade do realce das glândulas submandibulares, inespecífica','sal-het'],
+    ['Placas de ateroma calcificadas nos sifões carotídeos','aterom-ic'],['Schwannoma do nervo trigêmeo no trajeto cisternal','schwannoma']])assert.deepEqual(ids(g,nos,t),[id],t);
+});
+test('mapa de 15/12/2026: ids antigos continuam existindo e os nós novos estão no tema certo',async()=>{
+  const g=await G,nos=g.lerMapa();
+  for(const id of ['ln-meta','microangio','estenose-ic','meta-cer','jugular-tem','graves','cisto-mand','atrofia','hidro','cr-des','sinus-aguda','nod-parot'])assert.ok(nos.has(id),id);
+  for(const [id,pai] of [['ln-necro','cp-lin'],['focos-sb','cr-des'],['microangio','cr-isq'],['ventric-dil','cr-liq'],['sulcos-prom','cr-deg'],['aterom-ic','cr-vas'],['glomus-tem','cp-tem'],['tum-globo','cp-orb'],['tum-odont','cp-ora']])assert.equal(nos.get(id).pai,pai,id);
+  assert.equal(g.caminho(nos,'ln-meta').at(-1),'Linfonodos suspeitos ou metastáticos');
 });
 test('edições: vale a mais nova em cada chave',async()=>{
   const g=await G,r=g.juntarEdicoes({fixos:{a:{em:5}},nomes:{x:{nome:'A',em:1}}},{fixos:{a:{em:9,apagado:true}},imgs:{h:{l:[1],em:2}}});

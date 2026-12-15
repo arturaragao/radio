@@ -558,3 +558,5 @@ body .nt-barra-l{padding:0}
 .atl-ord-nome{font-weight:500;margin-right:2px}
 @media(max-width:700px){.atl-head{margin-top:32px;padding-left:26px}.atl-arvore{padding-left:26px}.atl-org-painel{margin-left:26px}}
 
+/* 2.9.0: imagens com até 50% ficam uma ao lado da outra */
+.nt-img-wrap.lado{display:inline-block;vertical-align:top;margin:6px 6px 6px 0}

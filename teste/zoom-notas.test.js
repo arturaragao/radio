@@ -13,7 +13,7 @@ test('index.html e app.js têm legenda (#zcap) e setas laterais (.znav) no #zoom
   assert.match(indexHtml, /class="znav zprev"/);
   assert.match(indexHtml, /class="znav znext"/);
   assert.match(notasJs, /function ntImgsPagina/);
-  assert.match(notasJs, /emToggle\?\{largura:100\}:\{\}/);
+  assert.match(notasJs, /largura:larg\}/);   // 2.9.0: imagem colada entra com até 48% (antes 100% em toggle)
 });
 
 test('zoom(u, lista, idx) atualiza #zcap e navega com zStep', () => {

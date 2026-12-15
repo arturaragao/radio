@@ -1,4 +1,4 @@
-// Banco CBR app 2.8.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.9.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3542,6 +3542,16 @@ function ntCopiaRica(c,e,corta){
   if(corta){if(grupo.length)ntBselApaga(v,grupo);else v.dispatch(st.tr.deleteSelection().scrollIntoView())}
   return true;
 }
+// 2.9.0: imagem colada/anexada entra com no máximo 48% da coluna (duas cabem lado a lado) e nunca maior que o tamanho real
+const NT_IMG_PADRAO=48;
+async function ntImgLarguraPadrao(blob,c){
+  let pct=NT_IMG_PADRAO;
+  try{
+    const b=await createImageBitmap(blob),col=c?.el?.clientWidth||c?.ed?.view?.dom?.clientWidth||708;
+    if(b.width&&col)pct=Math.min(pct,Math.round(b.width/col*100));b.close?.();
+  }catch(e){}
+  return Math.max(10,Math.min(100,pct));
+}
 async function ntInsereImagem(arquivo,pos,c=NT){
   const ed=c.ed;if(!ed||!arquivo)return;
   const posAlvo=pos??ed.state.selection.from;
@@ -3551,10 +3561,9 @@ async function ntInsereImagem(arquivo,pos,c=NT){
   await ntImgSalvaCache(nome,blob);
   if(!c.ed)return;
   ntImgMarcaEnvio(nome,true);
+  const larg=await ntImgLarguraPadrao(blob,c);if(!c.ed)return;
   const st=c.ed.state,p=ntPontoImagem(st,posAlvo,c.ed.view),tr=st.tr;
-  const $p=st.doc.resolve(p);let emToggle=false;
-  for(let d=$p.depth;d>0;d--)if($p.node(d).type.name==='details'){emToggle=true;break}
-  const no=st.schema.nodes.image.create({src:'./img/'+nome,...(emToggle?{largura:100}:{})}),antes=tr.doc.resolve(p).nodeBefore;
+  const no=st.schema.nodes.image.create({src:'./img/'+nome,largura:larg}),antes=tr.doc.resolve(p).nodeBefore;   // 2.9.0: colada menor (substitui os 100% em toggle da 1.80)
   let posNo=p;
   if(antes?.type.name==='paragraph'&&!antes.content.size){
     const $a=tr.doc.resolve(p-antes.nodeSize);
@@ -3732,7 +3741,9 @@ function ntImagem(){
           img.removeAttribute('src');img.src=srcN;
           if(img.complete&&img.naturalWidth)ok();else vigia();
         }
-        wrap.style.width=n.attrs.largura?n.attrs.largura+'%':'';
+        const lado=!!n.attrs.largura&&n.attrs.largura<=50;   // 2.9.0: até 50% fica ao lado da imagem vizinha
+        wrap.classList.toggle('lado',lado);
+        wrap.style.width=n.attrs.largura?(lado?`calc(${n.attrs.largura}% - 6px)`:n.attrs.largura+'%'):'';
         img.style.width=n.attrs.largura?'100%':'';
         const env=!!(nome&&NT_IMG_ENVIANDO.has(nome));
         wrap.classList.toggle('enviando',env);
@@ -3756,7 +3767,8 @@ function ntImagem(){
             const minPx=Math.min(60,maxW*0.15);
             const newPx=Math.max(minPx,Math.min(maxW,startW+sign*(ev.clientX-startX)));
             lastPct=Math.max(10,Math.min(100,Math.round((newPx/maxW)*100)));
-            wrap.style.width=lastPct+'%';img.style.width='100%';
+            const lado=lastPct<=50;wrap.classList.toggle('lado',lado);
+            wrap.style.width=lado?`calc(${lastPct}% - 6px)`:lastPct+'%';img.style.width='100%';
           };
           const fim=()=>{
             limpaArrasto?.();limpaArrasto=null;
@@ -3992,6 +4004,12 @@ function ntDivideToggle(ed){
       return false;
     }
     const dom=view.nodeDOM(ini),aberto=dom instanceof Element&&dom.classList.contains('is-open');
+    if(!aberto||vazio){   // 2.9.0 (estilo Notion): fechado ou sem nada dentro, a linha de baixo também começa como toggle
+      const novo=N.details.create({...det.attrs,id:null},[N.detailsSummary.create(),N.detailsContent.create(null,[N.paragraph.create()])]);
+      tr.insert(fim,novo);
+      try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,fim+2))}catch(x){}
+      view.dispatch(tr.scrollIntoView());return true;
+    }
     if(aberto){
       const contIni=ini+1+det.firstChild.nodeSize+1;
       if(!vazio)tr.insert(contIni,N.paragraph.create());
@@ -5033,6 +5051,8 @@ function ntColaCursorExt(){
   }});
 }
 
+// 2.9.0: parágrafo só com espaços (Word/PACS costumam mandar no fim do que foi copiado)
+function ntParVazio(n){let ok=true;n.forEach(f=>{if(!f.isText||f.text.replace(/[\s\u00a0]/g,''))ok=false});return ok}
 function ntExtensoes(c){
   const E=TT.ext;
   return [E.Document,E.Paragraph,E.Text,E.Heading.configure({levels:[1,2,3]}),E.Bold,E.Italic,E.Underline,E.Strike,
@@ -5065,9 +5085,14 @@ function ntEditor(c,blocos,aoMudar){
     editorProps:{attributes:{class:'nt-pm','aria-label':c.pagina&&c.pagina!=='notas'?'Página':'Notas',spellcheck:'true'},
       transformPastedHTML:h=>h.replace(/<img\b(?![^>]*\b(?:data-nt-)?src="\.\/img\/)[^>]*>/gi,''),
       // 1.67: quebra de linha/parágrafo vazio no FIM do que foi copiado (PACS, Word, navegador) não vira linha nova: o cursor fica no fim da frase colada.
-      transformPasted:s=>{
-        let c=s.content;const {Slice}=TT.pm.model;
-        while(c.childCount>1&&c.lastChild.type.name==='paragraph'&&!c.lastChild.content.size)c=c.cut(0,c.size-c.lastChild.nodeSize);
+      transformPasted:(s,v)=>{
+        let c=s.content;const {Slice,Fragment}=TT.pm.model;
+        // 2.9.0: colar no título do toggle (inclusive Ctrl+Shift+V) não quebra o toggle: várias linhas viram uma só, cursor no fim
+        if(v?.state.selection.$from.parent.type.name==='detailsSummary'&&c.childCount>1){
+          const t=c.textBetween(0,c.size,' ',' ').replace(/[ \t]*\n+[ \t]*/g,' ').replace(/ {2,}/g,' ').trim();
+          return t?new Slice(Fragment.from(v.state.schema.text(t)),0,0):Slice.empty;
+        }
+        while(c.childCount>1&&c.lastChild.type.name==='paragraph'&&ntParVazio(c.lastChild))c=c.cut(0,c.size-c.lastChild.nodeSize);
         return c===s.content?s:new Slice(c,s.openStart,c.lastChild.isTextblock?1:0);
       },
       handlePaste:(v,e)=>{

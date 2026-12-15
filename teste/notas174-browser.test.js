@@ -45,7 +45,7 @@ test('Radio 1.74.0: Notas — resize de imagem, Enter em toggle/lista e Tab para
     const attrReduzida = await ev("NT.ed.getJSON().content.find(n=>n.type==='image').attrs.largura");
     assert.ok(wReduzida < wInicial - 30, `esperava reduzir (${wReduzida} < ${wInicial})`);
     assert.ok(attrReduzida >= 10 && attrReduzida < 100, `largura salva: ${attrReduzida}`);
-    assert.equal(await ev("document.querySelector('.nt-img-wrap').style.width"), attrReduzida + '%');
+    assert.equal(await ev("document.querySelector('.nt-img-wrap').style.width"), attrReduzida <= 50 ? `calc(${attrReduzida}% - 6px)` : attrReduzida + '%');
 
     // Ampliar arrastando o canto superior esquerdo (nw) para a esquerda
     const nw = await ev("(()=>{const r=document.querySelector('.nt-img-h[data-c=\"nw\"]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");

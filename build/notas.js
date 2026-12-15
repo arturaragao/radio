@@ -47,6 +47,7 @@ const pgAcharMeta=id=>ntPaginasMeta().find(p=>p.id===id);
 const ntPgOrdem=(a,b)=>(Number(a.ordem)||0)-(Number(b.ordem)||0)||String(a.id).localeCompare(String(b.id));
 const ntPaginaLarga=()=>!!(NT.pagina&&!NT.prel&&!NT.laudos&&!NT.atlas&&(NT.paginaDados?.larga??pgAcharMeta(NT.pagina)?.larga));
 const ntPaginaAtlas=()=>{if(!NT.pagina||NT.prel||NT.laudos||NT.atlas)return false;const pid=NT.paginaDados?.pasta??pgAcharMeta(NT.pagina)?.pasta;if(!pid)return false;return (ntPastas().find(f=>f.id===pid)?.titulo||'').trim().toLowerCase()==='atlas'};
+const ntPaginaAtlasOuAulas=(c=NT)=>{if(c===NT&&NT.atlas)return true;const id=c?.pagina;if(!id)return !!(NT.atlas);const pid=c.paginaDados?.pasta??pgAcharMeta(id)?.pasta;if(!pid)return false;const nome=(ntPastas().find(f=>f.id===pid)?.titulo||'').trim().toLowerCase();return nome==='atlas'||nome==='aulas'};
 const ntAplicaLargura=()=>{const el=document.querySelector('.nt');if(!el)return;el.classList.toggle('larga',ntPaginaLarga());el.classList.toggle('atlas',ntPaginaAtlas())};
 
 // Texto antigo (1.37/1.38) -> blocos do editor: "- "/"• " listas, "> " toggles (recuo = dentro), "[img:arquivo]" imagem, resto parágrafos.
@@ -745,16 +746,9 @@ function ntCopiaRica(c,e,corta){
   if(corta){if(grupo.length)ntBselApaga(v,grupo);else v.dispatch(st.tr.deleteSelection().scrollIntoView())}
   return true;
 }
-// 2.9.0: imagem colada/anexada entra com no máximo 48% da coluna (duas cabem lado a lado) e nunca maior que o tamanho real
-const NT_IMG_PADRAO=48;
-async function ntImgLarguraPadrao(blob,c){
-  let pct=NT_IMG_PADRAO;
-  try{
-    const b=await createImageBitmap(blob),col=c?.el?.clientWidth||c?.ed?.view?.dom?.clientWidth||708;
-    if(b.width&&col)pct=Math.min(pct,Math.round(b.width/col*100));b.close?.();
-  }catch(e){}
-  return Math.max(10,Math.min(100,pct));
-}
+// 2.9.1: imagem colada entra em 45% nas Notas (lado a lado, sem encolher recorte pequeno) e em 100% nas pastas Atlas e Aulas
+const NT_IMG_PADRAO=45;
+function ntImgLarguraPadrao(c){return ntPaginaAtlasOuAulas(c)?100:NT_IMG_PADRAO}
 async function ntInsereImagem(arquivo,pos,c=NT){
   const ed=c.ed;if(!ed||!arquivo)return;
   const posAlvo=pos??ed.state.selection.from;
@@ -764,7 +758,7 @@ async function ntInsereImagem(arquivo,pos,c=NT){
   await ntImgSalvaCache(nome,blob);
   if(!c.ed)return;
   ntImgMarcaEnvio(nome,true);
-  const larg=await ntImgLarguraPadrao(blob,c);if(!c.ed)return;
+  const larg=ntImgLarguraPadrao(c);
   const st=c.ed.state,p=ntPontoImagem(st,posAlvo,c.ed.view),tr=st.tr;
   const no=st.schema.nodes.image.create({src:'./img/'+nome,largura:larg}),antes=tr.doc.resolve(p).nodeBefore;   // 2.9.0: colada menor (substitui os 100% em toggle da 1.80)
   let posNo=p;

@@ -211,12 +211,12 @@ html:has(.nt){scrollbar-gutter:stable}
 .nt-pan-titulo::placeholder{color:var(--mut);opacity:.7}
 .nt-pan-ed .nt-pm{min-height:50vh}
 @media(max-width:700px){.nt-pan-c{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0}.nt-pan-topo{padding-top:calc(6px + env(safe-area-inset-top,0px))}.nt-pan-corpo{padding:14px 12px 80px}.nt-pan-titulo{font-size:1.5rem;padding-left:26px}}
-.nt-plink,.nt-pm p.nt-p-link>a[href*="?pagina="]{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer;font-weight:500;line-height:1.45;color:var(--tx);text-decoration:none;transition:background .12s}
-.nt-plink{margin:4px 0;user-select:none}
-.nt-pm p.nt-p-link{padding:0;margin:4px 0}
-.nt-plink::after,.nt-pm p.nt-p-link>a[href*="?pagina="]::after{content:"›";color:var(--mut);font-size:1.15em;line-height:1;flex:none;transition:transform .12s}
-.nt-plink:hover,.nt-pm p.nt-p-link>a[href*="?pagina="]:hover{background:var(--card2);text-decoration:none}
-.nt-plink:hover::after,.nt-pm p.nt-p-link>a[href*="?pagina="]:hover::after{transform:translateX(2px)}
+.nt-plink,.nt-pm p.nt-p-link>a[href*="?pagina="]{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border:1px solid color-mix(in srgb,var(--bd) 55%,transparent);border-radius:8px;background:color-mix(in srgb,var(--tx) 3.5%,transparent);cursor:pointer;font-weight:500;line-height:1.45;color:var(--tx);text-decoration:none;transition:background .12s,border-color .12s}
+.nt-plink{margin:3px 0;user-select:none}
+.nt-pm p.nt-p-link{padding:0;margin:3px 0}
+.nt-plink::after,.nt-pm p.nt-p-link>a[href*="?pagina="]::after{content:"›";color:var(--mut);opacity:.65;font-size:1.15em;line-height:1;flex:none;transition:transform .12s,opacity .12s}
+.nt-plink:hover,.nt-pm p.nt-p-link>a[href*="?pagina="]:hover{background:color-mix(in srgb,var(--tx) 7%,transparent);border-color:var(--bd);text-decoration:none}
+.nt-plink:hover::after,.nt-pm p.nt-p-link>a[href*="?pagina="]:hover::after{transform:translateX(2px);opacity:1}
 .nt-plink.sem{color:var(--mut);font-style:italic;cursor:default;background:none;border-color:transparent;padding:2px 4px}
 .nt-plink.sem::after{display:none}
 .nt-plink.sem:hover{background:none}

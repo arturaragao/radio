@@ -29,7 +29,21 @@ export async function procurarExtensao(ms = 700) {
   await new Promise((r) => setTimeout(r, ms));
   return !!versaoExt;
 }
-export function pedirExtensao(pedido) {
+// 2.8.1: a extensão se atualizou com o Radio aberto → a ponte antiga responde "context invalidated"; a nova é religada pela
+// própria extensão em instantes. Espera, chama de novo e, se ainda falhar, pede para recarregar a página.
+const ORFA = /context invalidated|receiving end does not exist|message port closed/i;
+export async function pedirExtensao(pedido) {
+  try { return await pedirUmaVez(pedido); }
+  catch (e) {
+    if (!ORFA.test(e.message)) throw e;
+    versaoExt = "";
+    await new Promise((r) => setTimeout(r, 1500));
+    await procurarExtensao(1200);
+    try { return await pedirUmaVez(pedido); }
+    catch (e2) { throw ORFA.test(e2.message) ? new Error("a extensão Copiar Laudos foi atualizada; recarregue esta página (F5)") : e2; }
+  }
+}
+function pedirUmaVez(pedido) {
   return new Promise((ok, falha) => {
     const id = ++seq;
     const t = setTimeout(() => { esperando.delete(id); falha(new Error("a extensão não respondeu")); }, 120e3);

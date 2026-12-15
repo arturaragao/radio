@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.8.0 — 15/12/2026
+
+- v2.8.0: Notas Laudos — página Coluna, edição por segurar na fileira (temas, subtemas, modelos), escondidos; tira o modo Colunas; áreas Mão/Axila/Sínfise/Assoalho pélvico
+
 ### 2.7.0 — 15/12/2026
 
 - v2.7.0: Notas Laudos — modo Colunas, achados abertos com a conclusão, mapa sem diagnóstico presumido, conclusão manda na classificação, aviso do Drive revogado

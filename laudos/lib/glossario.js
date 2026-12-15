@@ -60,7 +60,7 @@ const EXPLICA = { cavernoma: ["microhem", "hip", "neo-ind", "adv"], diasquise: [
 // o diagnóstico absorve o detalhe só dentro da mesma frase (não liga achado à conclusão)
 const ABSORVE = { virchow: ["microangio", "focos-sb", "dem-out"] };
 // Nós que afirmam suspeita ou doença maligna: o texto precisa dizer isso; "inespecífico", "indeterminado", "provavelmente benigno" ou "estável" os impedem
-const SUSPEITOS = new Set(["ln-meta", "meta-cer", "calota-meta", "ca-tir", "ca-nasofar", "ln-linfoma", "tum-globo", "linfoma-snc", "recidiva"]);
+const SUSPEITOS = new Set(["ln-meta", "meta-cer", "calota-meta", "meta-vert", "ca-tir", "ca-nasofar", "ln-linfoma", "tum-globo", "linfoma-snc", "recidiva"]);
 const DURO = /metast|secundari|carcinom|linfoma|malign/;      // diagnóstico dito com todas as letras
 // o texto afirma ou admite a doença com todas as letras ("suspeito para metástase", "não se descartando neoplasia")
 const EXPLICITO = /(?:suspeit|compativ|sugest|nao se descart|nao pode(?:m)? (?:ser )?descart|nao (?:se )?(?:pode )?afast)\w*[^,]{0,40}(?:metast|neoplas|linfoma|carcinom|malign)/;
@@ -120,7 +120,8 @@ export function semelhanca(a, b) {
 }
 
 // ---------- laudo -> entradas ----------
-const REGIOES = new Set(["cranio", "angio-cranio", "hipofise", "fossa", "perfusao", "seios", "mastoides", "pescoco", "laringe", "orbitas", "base", "atm", "mandibula", "boca", "salivares", "tireoide", "angio-cervical"]);
+const REGIOES = new Set(["cranio", "angio-cranio", "hipofise", "fossa", "perfusao", "seios", "mastoides", "pescoco", "laringe", "orbitas", "base", "atm", "mandibula", "boca", "salivares", "tireoide", "angio-cervical",
+  "coluna-cervical", "coluna-toracica", "coluna-lombar", "coluna"]);
 export const laudoEntra = (r) => !r.apagado && !!r.pars?.length
   && regioesDoExame([r.titulo, r.desc, r.exame].filter(Boolean).join(" + "), r.mod || "").some((x) => REGIOES.has(x));
 const ABRE = /^\s*(?:(?:o |a )?(?:presente |atual )?(?:estudo|exame|avaliação|análise|controle)\b[^.]{0,120}?\b(?:mostra|demonstra|evidencia|revela|identifica|caracteriza|apresenta|exibe)(?:ou|m|ram)?\s*[:,]?\s*)/i;

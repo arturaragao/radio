@@ -4,13 +4,13 @@
 import CONFIG from "./config.js";
 import * as db from "./lib/db.js";
 import { sincronizar, imagemDe } from "./lib/nuvem.js";
-import * as drive from "./lib/drive.js?v=2.7.0";
+import * as drive from "./lib/drive.js?v=2.8.0";
 import { comExtensao, procurarExtensao, aoChegarNovos } from "./lib/ponte.js";
 import { MAPA } from "./lib/glossario-mapa.js";
 import { lerMapa, caminho, entradasDoLaudo, laudoEntra, agrupar, jeitos, filaDe, laudoParaIA, unidades, semelhanca, plano, hash, juntarEdicoes } from "./lib/glossario.js";
 import { initVisor, abrirVisor, visorAberto } from "./ui/visor.js";
 
-const MOTOR = "4";                         // subir quando as regras de lib/glossario.js mudarem o resultado
+const MOTOR = "5";                         // subir quando as regras de lib/glossario.js mudarem o resultado
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lerLocal = (k, p) => { try { return JSON.parse(localStorage.getItem(k)) ?? p; } catch { return p; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -38,7 +38,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
   const topo = '<div class="bl-topo-bar"><h2>Notas Laudos <small id="nl_info" aria-live="polite"></small></h2></div>';
   if (naBarra) barra.innerHTML = topo;
   raiz.innerHTML = `<div class="bl-root nl">${naBarra ? "" : topo}
-  <div class="nl-topo"><div class="nl-abas" role="tablist" id="nl_abas"></div><span class="nl-modo" role="group" aria-label="Como mostrar"><button type="button" data-a="modo" data-modo="lista">Lista</button><button type="button" data-a="modo" data-modo="colunas">Colunas</button></span><input type="search" id="nl_q" placeholder="Buscar alteração, achado ou conclusão" aria-label="Buscar nas Notas Laudos"></div>
+  <div class="nl-topo"><div class="nl-abas" role="tablist" id="nl_abas"></div><input type="search" id="nl_q" placeholder="Buscar alteração, achado ou conclusão" aria-label="Buscar nas Notas Laudos"></div>
   <div id="nl_lista" class="nl-lista"><p class="nl-vazio">Organizando os laudos…</p></div>
   <aside id="nl_laudo" class="nl-laudo" aria-label="Laudo inteiro" hidden></aside>
   <div id="nl_menu" class="nl-menu" hidden></div>
@@ -53,16 +53,54 @@ export async function montarNotasLaudos(raiz, host = {}) {
 
   // ---------- estado ----------
   let ia = (await db.lerMeta("nl.ia", null)) || {};
-  let ed = juntarEdicoes(await db.lerMeta("nl.edicoes", null), null);
+  // campos de estrutura (ordem, pai, criados, escondidos, modelos) além dos do motor; a edição mais nova de cada chave vence
+  const EXTRAS = ["estrutura", "criados", "ordem", "escondidos", "modelos"];
+  const junta = (a, b) => {
+    const o = juntarEdicoes(a, b);
+    for (const c of EXTRAS) { o[c] = {}; for (const x of [a?.[c], b?.[c]]) for (const [k, v] of Object.entries(x || {})) if (!o[c][k] || (v.em || 0) > (o[c][k].em || 0)) o[c][k] = v; }
+    return o;
+  };
+  let ed = junta(await db.lerMeta("nl.edicoes", null), null);
   let lidosIA = 0, nos, regs = new Map(), porAcc = new Map(), porNo = new Map(), fila = [], foraN = 0;
   let aba = lerLocal("app.nlAba", "cr"), q = "", carregado = false;
   const abertos = new Set(lerLocal("app.nlAbertos", []));
   const manual = lerLocal("app.nlManual", {});            // hash da entrada -> true/false: escolha dele no toggle do achado (vence o padrão)
-  let modo = lerLocal("app.nlModo", "lista") === "colunas" ? "colunas" : "lista", colT = null, colN = null;
+  let foco = null, ultimoDesfaz = null, edita = null, seg = null, hold = null, escondidosLi = [];
   const vivas = (c) => Object.entries(ed[c]).filter(([, v]) => !v.apagado);
   const tem = (c, k) => !!ed[c][k] && !ed[c][k].apagado;
   const hDe = (e) => hash(e.chave);
-  const refazMapa = () => { nos = lerMapa(MAPA, { extras: ia.extras || [], termosMais: ia.termos || {}, nomes: Object.fromEntries(vivas("nomes").map(([id, v]) => [id, v.nome])) }); };
+  // estrutura dele sobre o mapa: nós criados, mudança de pai, escondidos e ordem (a edição dele vence a da IA)
+  function aplicarEstrutura() {
+    escondidosLi = [];
+    const sob = (id, alvo) => { for (let n = nos.get(alvo); n; n = nos.get(n.pai)) if (n.id === id) return true; return false; };
+    for (const [id, v] of vivas("criados").sort((a, b) => (a[1].em || 0) - (b[1].em || 0))) {
+      const p = nos.get(v.pai);
+      if (nos.has(id) || !p) continue;
+      nos.set(id, { id, nome: tem("nomes", id) ? ed.nomes[id].nome : v.nome, pai: v.pai, pagina: p.pagina, filhos: [], generico: false, re: null, criado: true });
+      p.filhos.push(id);
+    }
+    for (const [id, v] of vivas("estrutura")) {
+      const n = nos.get(id), p = nos.get(v.pai);
+      if (!n || !p || !n.pai || n.pai === v.pai || sob(id, v.pai)) continue;
+      const o = nos.get(n.pai); o.filhos = o.filhos.filter((x) => x !== id);
+      p.filhos.push(id); n.pai = v.pai;
+    }
+    const pag = (id, pg) => { const n = nos.get(id); n.pagina = pg; n.filhos.forEach((f) => pag(f, pg)); };
+    for (const n of [...nos.values()]) if (!n.pai) pag(n.id, n.id);
+    const some = (id) => { const n = nos.get(id); n.filhos.slice().forEach(some); nos.delete(id); };
+    for (const [id] of vivas("escondidos")) {
+      const n = nos.get(id);
+      if (!n || !n.pai) continue;
+      escondidosLi.push({ id, nome: n.nome, pagina: n.pagina, onde: caminho(nos, n.pai).slice(1).join(" › ") });
+      const o = nos.get(n.pai); o.filhos = o.filhos.filter((x) => x !== id); some(id);
+    }
+    for (const [pai, v] of vivas("ordem")) {
+      const p = nos.get(pai), ix = (x) => { const i = (v.ids || []).indexOf(x); return i < 0 ? 1e9 : i; };
+      if (p) p.filhos = [...p.filhos].sort((a, b) => ix(a) - ix(b));
+    }
+  }
+  const refazMapa = () => { nos = lerMapa(MAPA, { extras: ia.extras || [], termosMais: ia.termos || {}, nomes: Object.fromEntries(vivas("nomes").map(([id, v]) => [id, v.nome])) }); aplicarEstrutura(); };
+  const modeloDe = (id) => (tem("modelos", id) ? ed.modelos[id] : ia.modelos?.[id]);
   // edição dele vence a da IA
   const regrasDe = () => {
     const j = { ...(ia.decisoes || {}) };
@@ -70,7 +108,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
     const regra = (o) => ({ decisoes: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.id])), parecidas: Object.values(o).filter((v) => v.pal?.length) });
     return { ...regra(j), laudos: ia.laudos || {}, dele: regra(Object.fromEntries(vivas("decisoes"))) };
   };
-  const versao = () => `${MOTOR}:${hash(MAPA)}:${ia.em || ""}:${hash(JSON.stringify(vivas("decisoes").map(([k, v]) => [k, v.id]).sort()))}`;
+  const versao = () => `${MOTOR}:${hash(MAPA)}:${ia.em || ""}:${hash(JSON.stringify(vivas("decisoes").map(([k, v]) => [k, v.id]).sort()))}:${hash(JSON.stringify([vivas("criados"), vivas("estrutura"), vivas("escondidos")].map((l) => l.map(([k, v]) => [k, v.pai || ""]).sort())))}`;
   const guardarCache = () => db.gravarMeta("nl.cache", { ver: versao(), itens: Object.fromEntries([...porAcc].map(([acc, e]) => [acc, { m: regs.get(acc).m, e }])) }).catch(() => {});
   refazMapa();
 
@@ -139,11 +177,12 @@ export async function montarNotasLaudos(raiz, host = {}) {
   const textoDe = (a, c) => [a, c].filter(Boolean).join("\n");
   const copiar = (a, c) => `<button type="button" class="nl-lk" data-a="copiar" data-t="${esc(textoDe(a, c))}">copiar</button>`;
   function htmlNo(id) {
-    const l = entradasDe(id), m = ia.modelos?.[id];
+    const l = entradasDe(id), m = modeloDe(id);
     if (abertos.has(`j:${id}`)) {
       return `<div class="nl-jeitos">${jeitos(l, regs).map((x) => `<section><h4>${esc(x.medico)}</h4>${x.exemplos.map((e) => `<div class="nl-jeito">${e.achados ? `<p>${linhas(e.achados)}</p>` : ""}${e.texto ? `<p class="nl-jc">${linhas(e.texto)}</p>` : ""}${copiar(e.achados, e.texto)} <button type="button" class="nl-lk" data-a="laudo" data-acc="${esc(e.acc)}">ver laudo</button></div>`).join("")}</section>`).join("")}</div>`;
     }
-    const modelo = m && !q ? `<div class="nl-modelo"><b>Modelo</b>${m.achado ? `<p>${esc(m.achado)}</p>` : ""}${m.conclusao ? `<p class="nl-jc">${esc(m.conclusao)}</p>` : ""}${copiar(m.achado, m.conclusao)}</div>` : "";
+    const modelo = m && !q ? `<div class="nl-modelo" data-no="${id}" title="Clique e segure para editar"><b>Modelo</b>${m?.achado ? `<p>${esc(m.achado)}</p>` : ""}${m?.conclusao ? `<p class="nl-jc">${esc(m.conclusao)}</p>` : ""}${m && (m.achado || m.conclusao) ? copiar(m.achado, m.conclusao) : ""}</div>` : "";
+    if (!l.length) return modelo;
     const g = agrupar(l, regs);
     const mais = g.escondidos.length ? tog(`m:${id}`, `<span class="nl-sut">Ver mais ${plural(g.escondidos.length, "exemplo", "exemplos")}</span>`, () => g.escondidos.map((x) => htmlExemplo(id, x)).join(""), { cls: "nl-par" }) : "";
     return modelo + g.principais.map((x) => htmlExemplo(id, x)).join("") + mais;
@@ -152,35 +191,15 @@ export async function montarNotasLaudos(raiz, host = {}) {
   const conta = (ids) => new Set(ids.flatMap(entradasDe).map((e) => e.chave)).size;
   function htmlRamo(id, auto) {
     const no = nos.get(id), l = entradasDe(id), filhos = no.filhos.map((f) => htmlRamo(f, auto)).filter(Boolean);
-    if (!l.length && !filhos.length) return "";
-    const tema = !l.length, k = (tema ? "t:" : "n:") + id;
-    const extra = tema ? "" : `<button type="button" class="nl-lk nl-bj" data-a="jeitos" data-no="${id}" aria-pressed="${abertos.has(`j:${id}`)}">Jeitos de descrever</button><button type="button" class="nl-mais" data-a="menuNo" data-no="${id}" aria-label="Opções da alteração" title="Opções">⋯</button>`;
-    return tog(k, `<b>${esc(no.nome)}</b> <span class="nl-n">${conta([id, ...descend(id)])}</span>`, () => (l.length ? htmlNo(id) : "") + filhos.join(""),
+    if (!l.length && !filhos.length && !no.criado) return "";
+    const tema = !l.length && filhos.length > 0, k = (tema ? "t:" : "n:") + id;
+    const mais = `<button type="button" class="nl-mais" data-a="menuNo" data-no="${id}" aria-label="Opções da alteração" title="Opções">⋯</button>`;
+    const extra = (l.length ? `<button type="button" class="nl-lk nl-bj" data-a="jeitos" data-no="${id}" aria-pressed="${abertos.has(`j:${id}`)}">Jeitos de descrever</button>` : "") + mais;
+    return tog(k, `<b>${esc(no.nome)}</b> <span class="nl-n">${conta([id, ...descend(id)])}</span>`, () => (l.length || no.criado ? htmlNo(id) : "") + filhos.join(""),
       { cls: tema ? "nl-tema" : "nl-no", extra, abre: auto ? tema || auto.has(id) : abertos.has(k) });
   }
   const paginas = () => [...nos.values()].filter((n) => !n.pai);
 
-  const itemCol = (a, id, sel) => `<button type="button" class="nl-ci" data-a="${a}" data-id="${id}" aria-pressed="${sel}"><span>${esc(nos.get(id).nome)}</span><span class="nl-n">${conta([id, ...descend(id)])}</span><span class="nl-chev" aria-hidden="true">›</span></button>`;
-  const comEntradas = (ids) => ids.filter((id) => conta([id, ...descend(id)]));
-  // modo Colunas (estilo Finder): tema › subtema/alteração › exemplos; só a coluna aberta é montada
-  function htmlColunas() {
-    const temas = comEntradas(nos.get(aba).filhos);
-    if (!temas.length) return '<p class="nl-vazio">Nada encontrado.</p>';
-    if (!temas.includes(colT)) { colT = null; colN = null; }
-    const sub = colT ? comEntradas(nos.get(colT).filhos) : [];
-    if (!sub.includes(colN)) colN = null;
-    const alvo = colN || (colT && !sub.length ? colT : null), etapa = alvo ? 3 : colT ? 2 : 1;
-    const volta = '<button type="button" class="nl-lk nl-volta" data-a="colVolta">‹ Voltar</button>';
-    let c3 = '<p class="nl-sut nl-dica">Escolha uma alteração.</p>';
-    if (alvo) {
-      const l = entradasDe(alvo), no = nos.get(alvo);
-      const extra = l.length ? `<button type="button" class="nl-lk nl-bj" data-a="jeitos" data-no="${alvo}" aria-pressed="${abertos.has(`j:${alvo}`)}">Jeitos de descrever</button><button type="button" class="nl-mais" data-a="menuNo" data-no="${alvo}" aria-label="Opções da alteração" title="Opções">⋯</button>` : "";
-      c3 = `<div class="nl-col-cab">${volta}<b>${esc(no.nome)}</b>${extra}</div>${l.length ? htmlNo(alvo) : ""}${comEntradas(no.filhos).map((f) => htmlRamo(f, null)).join("")}`;
-    }
-    return `<div class="nl-cols" data-etapa="${etapa}"><div class="nl-col nl-col1">${temas.map((id) => itemCol("colTema", id, id === colT)).join("")}</div>
-      <div class="nl-col nl-col2">${colT ? `<div class="nl-col-cab">${volta}<b>${esc(nos.get(colT).nome)}</b></div>${sub.map((id) => itemCol("colNo", id, id === colN)).join("")}` : '<p class="nl-sut nl-dica">Escolha um tema.</p>'}</div>
-      <div class="nl-col nl-col3">${c3}</div></div>`;
-  }
   function htmlFila() {
     const p = palavrasQ(), l = fila.filter((x) => p.every((w) => plano(x.t).includes(w)));
     return `<div class="nl-lote"><button type="button" class="nl-bt" data-a="lote">Enviar laudos para a IA</button><span class="nl-sut" id="nl_lote">${lidosIA ? `A IA já leu ${plural(lidosIA, "laudo", "laudos")} (os sem alteração não precisam). ` : "A IA ainda não leu nenhum laudo. "}Vão só achados e conclusão, sem acesso, nome, data nem médico.</span></div>
@@ -192,20 +211,23 @@ export async function montarNotasLaudos(raiz, host = {}) {
     if (!vivo()) return;
     const y = scrollY, pg = paginas();
     if (aba !== "fila" && !pg.some((p) => p.id === aba)) aba = pg[0].id;
-    raiz.querySelectorAll("[data-a=modo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === modo)));
     $("abas").innerHTML = [...pg.map((p) => [p.id, p.nome, conta(descend(p.id))]), ["fila", "A classificar", fila.length]]
       .map(([id, nome, n]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${aba === id}">${esc(nome)} <span class="nl-n">${n}</span></button>`).join("");
     let h;
     if (!regs.size) h = '<p class="nl-vazio">Ainda não há laudos de crânio ou cabeça e pescoço neste aparelho.<br><button type="button" class="nl-bt" data-a="banco">Abrir o Banco de Laudos</button></p>';
     else if (aba === "fila") h = htmlFila();
-    else if (modo === "colunas") h = htmlColunas();
     else {
       // busca: abre sozinha as primeiras alterações encontradas
       const auto = q ? new Set(descend(aba).filter((id) => entradasDe(id).length).slice(0, 8)) : null;
       h = nos.get(aba).filhos.map((id) => htmlRamo(id, auto)).join("") || '<p class="nl-vazio">Nada encontrado.</p>';
+      const esc2 = escondidosLi.filter((x) => x.pagina === aba);
+      if (esc2.length && !q) h += tog("esc", `<span class="nl-sut">Escondidos (${esc2.length})</span>`, () => esc2.map((x) => `<div class="nl-fi"><div>${esc(x.nome)}${x.onde ? ` <span class="nl-sut">em ${esc(x.onde)}</span>` : ""}</div><button type="button" class="nl-lk" data-a="reexibir" data-no="${x.id}">Reexibir</button></div>`).join(""), { cls: "nl-par" });
     }
     $("lista").innerHTML = h;
     $("lista").querySelectorAll(".nl-imgs").forEach(carregarImagens);
+    $("lista").querySelectorAll(".nl-tema,.nl-no").forEach((t) => { const c = t.querySelector(":scope>.nl-cab"); c.dataset.no = t.dataset.k.slice(2); c.classList.toggle("nl-seg", c.dataset.no === seg); const mb = c.querySelector(":scope>.nl-mais"); if (mb) mb.draggable = true; });
+    if (edita) montaInput();
+    else if (foco) { $("lista").querySelector(`.nl-cab[data-no="${foco}"]`)?.focus({ preventScroll: true }); foco = null; }
     info();
     scrollTo(0, y);
   }
@@ -240,7 +262,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
     const g = window.BCBR?.glossario;
     if (!g) return;
     try {
-      ed = juntarEdicoes(ed, await g.gravar("edicoes", ed, juntarEdicoes));
+      ed = junta(ed, await g.gravar("edicoes", ed, junta));
       await db.gravarMeta("nl.edicoes", ed);
       await db.gravarMeta("nl.sujo", false);
     } catch { if (vivo()) aviso("Edição guardada só neste aparelho; tento enviar de novo quando você abrir a página."); }
@@ -284,8 +306,8 @@ export async function montarNotasLaudos(raiz, host = {}) {
     m.onclick = (ev) => { const i = ev.target.dataset.i; if (i == null) return; fechaMenu(); itens[+i][1](); };
   }
   const cabDlg = (t) => `<h2>${t} <button type="button" class="bl-icone" data-x aria-label="Fechar">×</button></h2>`;
-  function escolherLugar(texto, ok) {
-    const d = $("dlg"), ops = [...nos.values()].filter((n) => n.pai && nos.get(n.pai).pai).map((n) => ({ id: n.id, c: caminho(nos, n.id).join(" › ") }));
+  function escolherLugar(texto, ok, filtro = (n) => n.pai && nos.get(n.pai).pai) {
+    const d = $("dlg"), ops = [...nos.values()].filter(filtro).map((n) => ({ id: n.id, c: caminho(nos, n.id).join(" › ") }));
     d.innerHTML = `${cabDlg("Mover para…")}<p class="nl-sut">${esc(texto)}</p><input type="search" placeholder="Buscar no mapa" aria-label="Buscar no mapa"><div class="nl-ops"></div>`;
     const i = d.querySelector("input"), box = d.querySelector(".nl-ops");
     const lista = () => { const p = plano(i.value).split(/[ ,]+/).filter(Boolean); box.innerHTML = ops.filter((o) => p.every((w) => plano(o.c).includes(w))).map((o) => `<button type="button" data-id="${o.id}">${esc(o.c)}</button>`).join("") || '<p class="nl-sut">Nada no mapa com esse nome.</p>'; };
@@ -294,20 +316,96 @@ export async function montarNotasLaudos(raiz, host = {}) {
     d.onclick = (ev) => { if (ev.target === d || ev.target.closest("[data-x]")) return d.close(); const b = ev.target.closest("[data-id]"); if (b) { d.close(); ok(b.dataset.id); } };
     d.showModal(); i.focus();
   }
-  function renomear(id) {
-    const d = $("dlg"), no = nos.get(id);
-    d.innerHTML = `${cabDlg("Renomear")}<form><input value="${esc(no.nome)}" maxlength="90" aria-label="Nome da alteração" required><button class="nl-bt">Salvar</button></form>`;
+  function pedirNome(titulo, valor, ok) {
+    const d = $("dlg");
+    d.innerHTML = `${cabDlg(titulo)}<form><input value="${esc(valor)}" maxlength="90" aria-label="Nome" required><button class="nl-bt">Salvar</button></form>`;
     d.onclick = (ev) => { if (ev.target === d || ev.target.closest("[data-x]")) d.close(); };
-    d.querySelector("form").onsubmit = async (ev) => {
-      ev.preventDefault();
-      const nome = d.querySelector("input").value.trim();
-      d.close();
-      if (!nome || nome === no.nome) return;
-      const volta = await editar("nomes", id, { nome });
-      refazMapa(); pinta();
-      aviso("Nome trocado.", async () => { await volta(); refazMapa(); pinta(); });
-    };
+    d.querySelector("form").onsubmit = (ev) => { ev.preventDefault(); const nome = d.querySelector("input").value.trim(); d.close(); if (nome) ok(nome); };
     d.showModal(); d.querySelector("input").select();
+  }
+  // ---------- estrutura (modo Editar): tudo passa por mudar(), que grava, refaz o mapa e oferece Desfazer ----------
+  async function mudar(lista, texto) {
+    const voltas = [];
+    for (const [c, k, v] of lista) voltas.push(await editar(c, k, v));
+    const refaz = () => { refazMapa(); indexar(); pinta(); };
+    refaz();
+    ultimoDesfaz = async () => { for (const f of voltas.slice().reverse()) await f(); refaz(); };
+    aviso(texto, ultimoDesfaz);
+  }
+  const abreAte = (id) => { for (let n = nos.get(id); n; n = nos.get(n.pai)) { abertos.add(`t:${n.id}`); abertos.add(`n:${n.id}`); } salvaAbertos(); };
+  const sobre = (id, alvo) => { for (let n = nos.get(alvo); n; n = nos.get(n.pai)) if (n.id === id) return true; return false; };
+  // põe o nó sob novoPai, antes de "antes" (ou no fim)
+  function mover(id, novoPai, antes, texto = "Movido.") {
+    const n = nos.get(id), f = nos.get(novoPai).filhos.filter((x) => x !== id), i = antes ? f.indexOf(antes) : -1;
+    f.splice(i < 0 ? f.length : i, 0, id);
+    abreAte(novoPai); foco = id;
+    return mudar([...(novoPai !== n.pai ? [["estrutura", id, { pai: novoPai }]] : []), ["ordem", novoPai, { ids: f }]], texto);
+  }
+  function andar(id, d) {
+    const n = nos.get(id), f = nos.get(n.pai).filhos.slice(), i = f.indexOf(id), j = i + d;
+    if (j < 0 || j >= f.length) return;
+    [f[i], f[j]] = [f[j], f[i]]; foco = id;
+    mudar([["ordem", n.pai, { ids: f }]], d < 0 ? "Subiu." : "Desceu.");
+  }
+  function recuar(id) {
+    const n = nos.get(id), f = nos.get(n.pai).filhos, i = f.indexOf(id);
+    if (i > 0) mover(id, f[i - 1], null, "Recuado.");
+  }
+  function desrecuar(id) {
+    const n = nos.get(id), pai = nos.get(n.pai);
+    if (!pai?.pai) return;
+    const g = nos.get(pai.pai).filhos, k = g[g.indexOf(pai.id) + 1];
+    mover(id, pai.pai, k, "Avançado um nível.");
+  }
+  function esconder(id) { foco = null; edita = null; mudar([["escondidos", id, {}]], `"${nos.get(id).nome}" escondido.`); }
+  function novoSubtema(pai) {
+    pedirNome("Novo subtema", "", (nome) => {
+      const id = `u-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+      abreAte(pai);
+      mudar([["criados", id, { pai, nome }]], "Subtema criado.");
+    });
+  }
+  function editarModelo(id) {
+    const d = $("dlg"), m = modeloDe(id) || {};
+    d.innerHTML = `${cabDlg(`Modelo: ${esc(nos.get(id).nome)}`)}<form class="nl-fmodelo"><label>Achado<textarea rows="4" name="a">${esc(m.achado || "")}</textarea></label><label>Conclusão<textarea rows="3" name="c">${esc(m.conclusao || "")}</textarea></label><button class="nl-bt">Salvar</button></form>`;
+    d.onclick = (ev) => { if (ev.target === d || ev.target.closest("[data-x]")) d.close(); };
+    d.querySelector("form").onsubmit = (ev) => {
+      ev.preventDefault();
+      const f = d.querySelector("form"), achado = f.a.value.trim(), conclusao = f.c.value.trim();
+      d.close(); mudar([["modelos", id, { achado, conclusao }]], "Modelo salvo.");
+    };
+    d.showModal(); d.querySelector("textarea").focus();
+  }
+  // clicar e segurar numa fileira (mesmo gesto das páginas das Notas: 280 ms, 6 px) edita o nome ali mesmo
+  function abrirEdicao(id) { edita = id; seg = id; pinta(); }
+  function montaInput() {
+    const id = edita, no = nos.get(id), cab = $("lista").querySelector(`.nl-cab[data-no="${id}"]`), tit = cab?.querySelector(":scope>.nl-tit");
+    if (!no || !tit) { edita = null; return; }
+    const antes = no.nome;
+    tit.innerHTML = `<input class="nl-ed-in" value="${esc(antes)}" maxlength="90" aria-label="Nome (Enter confirma, Esc cancela)">`;
+    const i = tit.firstChild;
+    const fim = (ok) => { edita = null; const v = i.value.trim(); if (ok && v && v !== antes) mudar([["nomes", id, { nome: v }]], "Nome trocado."); else pinta(); };
+    i.onkeydown = (ev) => {
+      const k = ev.key;
+      if (k === "Enter") { ev.preventDefault(); fim(true); }
+      else if (k === "Escape") { ev.preventDefault(); ev.stopPropagation(); fim(false); }
+      else if (k === "Tab") { ev.preventDefault(); if (ev.shiftKey) desrecuar(id); else recuar(id); }
+      else if (ev.altKey && k === "ArrowUp") { ev.preventDefault(); andar(id, -1); }
+      else if (ev.altKey && k === "ArrowDown") { ev.preventDefault(); andar(id, 1); }
+      else if ((k === "Delete" || k === "Backspace") && !i.value) { ev.preventDefault(); esconder(id); }
+      else if ((ev.ctrlKey || ev.metaKey) && k === "z" && i.value === antes && ultimoDesfaz) { ev.preventDefault(); const f = ultimoDesfaz; ultimoDesfaz = null; edita = null; f(); }
+    };
+    i.onblur = () => setTimeout(() => { if (edita === id && i.isConnected && document.activeElement !== i) fim(true); }, 0);
+    i.focus(); i.select();
+  }
+  const fora = (id) => (n) => n.id !== id && !sobre(id, n.id);
+  function menuEdicao(id, b) {
+    const n = nos.get(id), eleito = n.pai;
+    if (!eleito) return;
+    abreMenu(b, [["Renomear", () => abrirEdicao(id)], ["Novo subtema aqui", () => novoSubtema(id)], ["Editar modelo", () => editarModelo(id)],
+      ["Mover para…", () => escolherLugar(n.nome, (para) => mover(id, para), fora(id))],
+      ["Subir", () => andar(id, -1)], ["Descer", () => andar(id, 1)], ["Recuar (entra no de cima)", () => recuar(id)], ["Avançar (sai um nível)", () => desrecuar(id)],
+      ["Esconder", () => esconder(id)]]);
   }
   async function marca(campo, e, texto) {
     const h = hDe(e), liga = !tem(campo, h), volta = await editar(campo, h, liga ? {} : { apagado: true });
@@ -346,12 +444,9 @@ export async function montarNotasLaudos(raiz, host = {}) {
     fechaLaudo: () => { $("laudo").hidden = true; },
     banco: () => host.abrirBanco?.(),
     lote: prepararLote,
-    modo: (d) => { modo = d.modo === "colunas" ? "colunas" : "lista"; gravarLocal("app.nlModo", modo); pinta(); },
-    colTema: (d) => { colT = d.id; colN = null; pinta(); scrollTo(0, 0); },
-    colNo: (d) => { colN = d.id; pinta(); scrollTo(0, 0); },
-    colVolta: () => { if (colN) colN = null; else colT = null; pinta(); },
     jeitos: (d) => { const k = `j:${d.no}`; if (abertos.has(k)) abertos.delete(k); else { abertos.add(k); abertos.add(`n:${d.no}`); } pinta(); },
-    menuNo: (d, b) => abreMenu(b, [["Renomear", () => renomear(d.no)]]),
+    menuNo: (d, b) => menuEdicao(d.no, b),
+    reexibir: (d) => mudar([["escondidos", d.no, { apagado: true }]], "Reexibido."),
     mover: (d) => { const x = fila.find((f) => f.sig === d.sig); if (x) escolherLugar(x.t, (id) => decidir(x.sig, x.pal, id, `Movido para ${nos.get(id).nome}.`)); },
     ignorar: (d) => { const x = fila.find((f) => f.sig === d.sig); if (x) decidir(x.sig, x.pal, "", "Não entra mais no glossário."); },
     menu: (d, b) => {
@@ -378,11 +473,11 @@ export async function montarNotasLaudos(raiz, host = {}) {
   }, { capture: true });
   ouvir(raiz, "click", (ev) => {
     if (!$("menu").hidden && !ev.target.closest("#nl_menu")) fechaMenu();
-    if (ev.target.closest("#nl_menu,#nl_dlg,#bl_visor,#nl_toast")) return;
+    if (ev.target.closest("#nl_menu,#nl_dlg,#bl_visor,#nl_toast,.nl-ed-in")) return;
     const img = ev.target.closest(".nl-fig img");
     if (img) { const l = [...img.closest(".nl-imgs").querySelectorAll("img")]; return abrirVisor(l.map((x) => x.src), l.indexOf(img)); }
     const ab = ev.target.closest("[data-aba]");
-    if (ab) { aba = ab.dataset.aba; colT = colN = null; gravarLocal("app.nlAba", aba); pinta(); return scrollTo(0, 0); }
+    if (ab) { aba = ab.dataset.aba; gravarLocal("app.nlAba", aba); pinta(); return scrollTo(0, 0); }
     const b = ev.target.closest("[data-a]");
     if (b) return void ACOES[b.dataset.a]?.(b.dataset, b);
     const t = ev.target.closest(".nl-cab")?.parentElement;
@@ -402,6 +497,48 @@ export async function montarNotasLaudos(raiz, host = {}) {
   ouvir(document, "keydown", (ev) => {
     if (ev.key !== "Escape" || visorAberto() || $("dlg")?.open) return;
     if (!$("menu").hidden) fechaMenu(); else if (!$("laudo").hidden) $("laudo").hidden = true;
+  });
+  // clique e segure (mouse e toque): fileira de tema/alteração edita o nome; o modelo abre para edição
+  const HOLD_MS = 280, MOVE_PX = 6;
+  const paraHold = (ev) => ev.target.closest?.(".nl-tema>.nl-cab,.nl-no>.nl-cab,.nl-modelo[data-no]");
+  const paraTimer = () => { if (hold?.t) { clearTimeout(hold.t); hold.t = 0; } };
+  ouvir(raiz, "pointerdown", (ev) => {
+    paraTimer(); hold = null;
+    const el = paraHold(ev);
+    if (!el || (ev.button || 0) > 0 || ev.target.closest("button,input,textarea,a") || (edita && el.querySelector?.(".nl-ed-in"))) return;
+    const id = el.dataset.no || el.closest("[data-k]")?.dataset.k.slice(2);
+    if (!id || !nos.get(id)?.pai) return;
+    const h = hold = { x: ev.clientX, y: ev.clientY, seg: false, t: 0 };
+    h.t = setTimeout(() => { h.t = 0; h.seg = true; if (el.classList.contains("nl-modelo")) editarModelo(id); else abrirEdicao(id); }, HOLD_MS);
+  });
+  ouvir(raiz, "pointermove", (ev) => { if (hold?.t && Math.hypot(ev.clientX - hold.x, ev.clientY - hold.y) > MOVE_PX) paraTimer(); });
+  ouvir(raiz, "pointerup", paraTimer);
+  ouvir(document, "pointerdown", () => { paraTimer(); hold = null; }, { capture: true });   // todo clique de verdade começa por um pointerdown: o "segurou" velho não engole o próximo clique
+  ouvir(raiz, "pointercancel", () => { paraTimer(); hold = null; });
+  ouvir(raiz, "contextmenu", (ev) => { if (hold && (hold.t || hold.seg)) ev.preventDefault(); });
+  // depois de segurar, o clique que vem junto não abre nem fecha o toggle
+  ouvir(raiz, "click", (ev) => { const h = hold; hold = null; if (h?.seg) { ev.stopPropagation(); ev.preventDefault(); } }, { capture: true });
+  ouvir(document, "keydown", (ev) => { if (ultimoDesfaz && (ev.ctrlKey || ev.metaKey) && ev.key === "z" && !ev.target.closest?.("input,textarea,[contenteditable]")) { ev.preventDefault(); const f = ultimoDesfaz; ultimoDesfaz = null; f(); } });
+  let arrasta = null;
+  const alvoDe = (ev) => ev.target.closest?.(".nl-cab[data-no]");
+  const zona = (ev, c) => { const r = c.getBoundingClientRect(), y = (ev.clientY - r.top) / (r.height || 1); return y < 0.28 ? "antes" : y > 0.72 ? "depois" : "dentro"; };
+  const limpaAlvo = () => raiz.querySelectorAll(".nl-alvo").forEach((x) => x.classList.remove("nl-alvo", "nl-antes", "nl-depois", "nl-dentro"));
+  ouvir(raiz, "dragstart", (ev) => { const c = ev.target.closest?.(".nl-mais[data-a=menuNo]"); if (!c || !nos.get(c.dataset.no)?.pai) return ev.preventDefault(); arrasta = c.dataset.no; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", ""); });
+  ouvir(raiz, "dragover", (ev) => {
+    const c = alvoDe(ev);
+    if (!arrasta || !c || c.dataset.no === arrasta || sobre(arrasta, c.dataset.no)) return;
+    ev.preventDefault(); limpaAlvo(); c.classList.add("nl-alvo", `nl-${zona(ev, c)}`);
+  });
+  ouvir(raiz, "dragend", () => { arrasta = null; limpaAlvo(); });
+  ouvir(raiz, "drop", (ev) => {
+    const c = alvoDe(ev), id = arrasta;
+    arrasta = null; limpaAlvo();
+    if (!id || !c || c.dataset.no === id || sobre(id, c.dataset.no)) return;
+    ev.preventDefault();
+    const alvo = nos.get(c.dataset.no), z = zona(ev, c);
+    if (z === "dentro" || !alvo.pai) return mover(id, alvo.id);
+    const irm = nos.get(alvo.pai).filhos, prox = irm[irm.indexOf(alvo.id) + 1];
+    mover(id, alvo.pai, z === "antes" ? alvo.id : prox === id ? irm[irm.indexOf(id) + 1] : prox);
   });
   ouvir(window, "scroll", () => { if (!$("menu").hidden) fechaMenu(); }, { passive: true });
 
@@ -426,7 +563,7 @@ export async function montarNotasLaudos(raiz, host = {}) {
       if (!vivo()) return;
       const antes = versao() + JSON.stringify(ed);
       if (a && a.em !== ia.em) { ia = a; await db.gravarMeta("nl.ia", ia); }
-      ed = juntarEdicoes(ed, b);
+      ed = junta(ed, b);
       await db.gravarMeta("nl.edicoes", ed);
       if (versao() + JSON.stringify(ed) !== antes) { refazMapa(); await carregar(); pinta(); }
       if (await db.lerMeta("nl.sujo", false)) salvar();

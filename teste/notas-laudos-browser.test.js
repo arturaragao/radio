@@ -68,14 +68,6 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
     assert.equal(await b.ev(`document.querySelector('#nl_laudo').hidden`),true);assert.equal(await b.ev(`document.querySelectorAll('#nl_lista [aria-expanded=true]').length`),antes);
     // jeitos de descrever, por médico
     await clica('[data-a=jeitos][data-no=microangio]');await ate(`document.querySelectorAll('.nl-jeitos section').length===2`,'jeitos');await foto('nl-jeitos');await clica('[data-a=jeitos][data-no=microangio]');
-    // modo Colunas: tema › alteração › exemplos, lembrado
-    await clica('[data-a=modo][data-modo=colunas]');await ate(`!!document.querySelector('.nl-cols')&&document.querySelector('.nl-col3 .nl-ex')===null`,'colunas');
-    assert.equal(await b.ev(`localStorage.getItem('app.nlModo')`),'"colunas"');
-    await clica('.nl-col1 [data-id=cr-isq]');await ate(`!!document.querySelector('.nl-col2 [data-id=microangio]')`,'col 2');
-    await clica('.nl-col2 [data-id=microangio]');await ate(`!!document.querySelector('.nl-col3 .nl-ex .nl-conc')`,'col 3 com conclusão');
-    assert.ok(await b.ev(`(()=>{const l=[...document.querySelectorAll('.nl-col')].map(e=>e.getBoundingClientRect());return l.length===3&&l[0].right<=l[1].left+1&&l[1].right<=l[2].left+1&&Math.abs(l[0].top-l[2].top)<2})()`),'colunas lado a lado no PC');
-    await foto('nl-colunas-pc');
-    await clica('[data-a=modo][data-modo=lista]');await ate(`!document.querySelector('.nl-cols')&&!!document.querySelector('[data-k="n:microangio"]')`,'volta à lista');
     // outra página e busca
     await clica('[data-aba=cp]');await ate(`!!document.querySelector('[data-k="t:cp-sei"]')`,'cabeça e pescoço');
     await b.ev(`(()=>{const i=document.querySelector('#nl_q');i.value='necrotico';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
@@ -99,12 +91,97 @@ test('Notas Laudos: temas, exemplo, conclusão, imagens, laudo, jeitos, mover e 
     await b.ev(semear(3000));const t=Date.now();await b.ev(`ntLaudosAbre(true)`);await ate(`/\\b2[67]\\d\\d exames/.test(document.querySelector('#nl_info').innerText)`,'3000 laudos');console.log('3000 laudos (ms):',Date.now()-t);
     await b.ev(`document.documentElement.dataset.theme='light'`);await b.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await espera(300);await b.ev(`ntLaudosAbre(true)`);await ate(`!!document.querySelector('[data-k="n:microangio"] .nl-ex')`,'celular');await espera(200);await foto('nl-celular');
     assert.ok(await b.ev(`document.documentElement.scrollWidth<=innerWidth+1`),'vaza na largura do celular');
-    // Colunas no celular: uma coluna por vez, com voltar
-    await clica('[data-a=modo][data-modo=colunas]');await ate(`!!document.querySelector('.nl-cols')`,'colunas no celular');
-    await clica('.nl-col1 [data-id=cr-isq]');await ate(`document.querySelector('.nl-cols').dataset.etapa==='2'`,'etapa 2');await foto('nl-colunas-celular');
-    await clica('.nl-col2 [data-id=microangio]');await ate(`document.querySelector('.nl-cols').dataset.etapa==='3'&&!!document.querySelector('.nl-col3 .nl-ex')`,'etapa 3');
-    await clica('.nl-col3 [data-a=colVolta]');await ate(`document.querySelector('.nl-cols').dataset.etapa==='2'`,'voltar');
-    assert.ok(await b.ev(`document.documentElement.scrollWidth<=innerWidth+1`),'colunas vazam no celular');
+    assert.deepEqual(b.erros||[],[]);
+  }finally{await b.fim()}
+});
+
+// Edição como as páginas das Notas: clicar e segurar na fileira edita; menu "⋯", arrastar pela alça, escondidos e modelos
+test('Notas Laudos editável: segurar para editar (mouse e toque), Tab, Ctrl+Z, mover, criar, modelo, esconder e persistência',{timeout:150000},async()=>{
+  const b=await iniciar({porta:8801,largura:1280,altura:900});
+  const D=process.env.PRINTS,foto=async n=>{if(!D)return;const r=await b.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(D,n+'.png'),Buffer.from(r.data,'base64'))};
+  const J=JSON.stringify;
+  const ate=async(e,o)=>{for(let i=0;i<100;i++){if(await b.ev(e).catch(()=>false))return;await espera(60)}assert.fail(o+' '+JSON.stringify(b.erros||[])+' '+await b.ev(`document.querySelector('#nt_raiz')?.innerText.slice(0,300)`))};
+  const clica=s=>b.ev(`(()=>{const e=document.querySelector(${J(s)});if(!e)throw Error('sem '+${J(s)});e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));e.click()})()`);
+  const item=t=>b.ev(`(()=>{const e=[...document.querySelectorAll('#nl_menu button')].find(x=>x.innerText.startsWith(${J(t)}));if(!e)throw Error('sem item '+${J(t)});e.click()})()`);
+  const envia=(sel,v)=>b.ev(`(()=>{const i=document.querySelector(${J(sel)});i.value=${J(v)};i.dispatchEvent(new Event('input',{bubbles:true}));i.form.requestSubmit()})()`);
+  const tit=id=>`.nl-cab[data-no=${id}]>.nl-tit`;
+  const abertoDe=id=>b.ev(`document.querySelector('.nl-cab[data-no=${id}]>.nl-seta').getAttribute('aria-expanded')`);
+  // clicar e segurar com o mouse de verdade (CDP) e com toque (pointer events de toque)
+  const segura=async sel=>{const p=await b.ev(`(()=>{const e=document.querySelector(${J(sel)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+6,y:r.top+r.height/2}})()`);
+    await b.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:p.x,y:p.y});await b.call('Input.dispatchMouseEvent',{type:'mousePressed',x:p.x,y:p.y,button:'left',buttons:1,clickCount:1});await espera(420);await b.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:p.x,y:p.y,button:'left',clickCount:1});await espera(450)};
+  const toque=sel=>b.ev(`(async()=>{const e=document.querySelector(${J(sel)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect(),o={bubbles:true,cancelable:true,pointerType:'touch',isPrimary:true,button:0,clientX:r.left+6,clientY:r.top+r.height/2};
+    e.dispatchEvent(new PointerEvent('pointerdown',o));await new Promise(k=>setTimeout(k,420));e.dispatchEvent(new PointerEvent('pointerup',o));e.dispatchEvent(new MouseEvent('click',o));await new Promise(k=>setTimeout(k,450))})()`);
+  const tecla=(k,o={})=>b.ev(`document.querySelector('.nl-ed-in').dispatchEvent(new KeyboardEvent('keydown',{key:${J(k)},bubbles:true,cancelable:true,...${J(o)}}))`);
+  const digita=v=>b.ev(`document.querySelector('.nl-ed-in').value=${J(v)}`);
+  const nome=id=>b.ev(`document.querySelector('.nl-cab[data-no=${id}]>.nl-tit').innerText`);
+  try{
+    await b.abre('notas');
+    await b.ev(`(()=>{const e=document.createElement('style');e.textContent=${J(fs.readFileSync(path.join(__dirname,'..','build','laudos.css'),'utf8'))};document.head.appendChild(e)})()`);
+    await b.ev(semear(80));
+    await b.ev(`(()=>{window.GL={};BCBR.glossario={ler:async n=>GL[n]?JSON.parse(GL[n]):null,gravar:async(n,d,j)=>{const x=j&&GL[n]?j(d,JSON.parse(GL[n])):d;GL[n]=JSON.stringify(x);return x}}})()`);
+    await b.ev(`ntLaudosAbre(true)`);
+    await ate(`!!document.querySelector('[data-k="t:cr-isq"]')`,'temas');
+    assert.equal(await b.ev(`!!document.querySelector('[data-a=modo],[data-a=editar],.nl-cols')`),false,'sem modo Colunas nem botão Editar');
+    await clica('[data-k="t:cr-isq"]>.nl-cab>.nl-seta');await clica('[data-k="n:microangio"]>.nl-cab>.nl-seta');
+    await ate(`!!document.querySelector('[data-k="n:microangio"] .nl-ex .nl-conc')`,'exemplo');
+    assert.equal(await b.ev(`document.querySelectorAll('#nl_lista [contenteditable],#nl_lista textarea,#nl_lista input,.nl-ex [draggable=true]').length`),0,'laudo não editável');
+    // clique simples só abre/fecha o toggle
+    const a0=await abertoDe('microangio');await b.ev(`document.querySelector('.nl-cab[data-no=microangio]>.nl-seta').click()`);assert.notEqual(await abertoDe('microangio'),a0);await b.ev(`document.querySelector('.nl-cab[data-no=microangio]>.nl-seta').click()`);
+    // segurar com o mouse: edição inline; soltar não muda o toggle; Enter confirma
+    const antes=await abertoDe('microangio');
+    await segura(tit('microangio'));await ate(`!!document.querySelector('.nl-ed-in')`,'edição inline (mouse)');
+    assert.equal(await abertoDe('microangio'),antes,'segurar não abre nem fecha');
+    await digita('Microangiopatia crônica');await tecla('Enter');
+    await ate(`/Microangiopatia crônica/.test(document.querySelector('.nl-cab[data-no=microangio]>.nl-tit').innerText)&&!document.querySelector('.nl-ed-in')`,'renomeado');
+    await ate(`!!window.GL.edicoes&&JSON.parse(GL.edicoes).nomes.microangio?.nome==='Microangiopatia crônica'`,'nome gravado');
+    // Esc cancela
+    await segura(tit('microangio'));await ate(`!!document.querySelector('.nl-ed-in')`,'edição de novo');await digita('Outra coisa');await tecla('Escape');
+    await ate(`!document.querySelector('.nl-ed-in')`,'Esc fecha');assert.match(await nome('microangio'),/Microangiopatia crônica/);
+    // Ctrl+Z (sem texto mexido) desfaz a última edição: volta ao nome do mapa
+    await segura(tit('microangio'));await ate(`!!document.querySelector('.nl-ed-in')`,'edição para desfazer');await tecla('z',{ctrlKey:true});
+    await ate(`!/crônica/.test(document.querySelector('.nl-cab[data-no=microangio]>.nl-tit').innerText)`,'Ctrl+Z desfez o nome');
+    // toque: segurar mostra a alça "⋯" e abre a edição
+    await toque(tit('microangio'));await ate(`!!document.querySelector('.nl-ed-in')&&document.querySelector('.nl-cab[data-no=microangio]').classList.contains('nl-seg')`,'edição por toque');
+    await tecla('Escape');await ate(`!document.querySelector('.nl-ed-in')`,'Esc');
+    // criar subtema e mover a alteração para ele
+    await clica('[data-a=menuNo][data-no=cr-isq]');await item('Novo subtema');await envia('#nl_dlg input','Meu subtema');
+    await ate(`[...document.querySelectorAll('.nl-t')].some(e=>/Meu subtema/.test(e.querySelector('.nl-cab').innerText))`,'subtema criado');
+    await clica('[data-a=menuNo][data-no=microangio]');await item('Mover para');await b.ev(`(()=>{const i=document.querySelector('#nl_dlg input');i.value='meu subtema';i.dispatchEvent(new Event('input'))})()`);
+    await clica('#nl_dlg [data-id^="u-"]');
+    await ate(`!!document.querySelector('[data-k*=":u-"] [data-k="n:microangio"]')`,'alteração dentro do subtema');
+    // Shift+Tab sai um nível, Tab entra no irmão de cima, Ctrl+Z desfaz
+    const fora_=`!!document.querySelector('[data-k="t:cr-isq"]>.nl-c>[data-k="n:microangio"]')`;
+    await segura(tit('microangio'));await ate(`!!document.querySelector('.nl-ed-in')`,'edição para Tab');
+    await tecla('Tab',{shiftKey:true});await ate(fora_+`&&!!document.querySelector('.nl-ed-in')`,'Shift+Tab saiu e segue editando');
+    await tecla('Tab');await ate(`!!document.querySelector('[data-k*=":u-"] [data-k="n:microangio"]')&&!!document.querySelector('.nl-ed-in')`,'Tab entrou no de cima');
+    await tecla('Tab',{shiftKey:true});await ate(fora_,'saiu de novo');
+    await tecla('z',{ctrlKey:true});await ate(`!!document.querySelector('[data-k*=":u-"] [data-k="n:microangio"]')`,'Ctrl+Z voltou para dentro');
+    // modelo: criado pelo menu; segurar no modelo reabre para editar
+    await clica('[data-a=menuNo][data-no=microangio]');await item('Editar modelo');
+    await b.ev(`(()=>{const f=document.querySelector('#nl_dlg form');f.a.value='Hipersinal em T2/FLAIR da substância branca.';f.c.value='Microangiopatia.';f.requestSubmit()})()`);
+    await ate(`/Hipersinal em T2/.test(document.querySelector('[data-k="n:microangio"] .nl-modelo')?.innerText||'')`,'modelo criado');
+    await segura('[data-k="n:microangio"] .nl-modelo>b');await ate(`document.querySelector('#nl_dlg').open&&document.querySelector('#nl_dlg textarea').value.startsWith('Hipersinal')`,'segurar no modelo abre a edição');
+    await b.ev(`(()=>{const f=document.querySelector('#nl_dlg form');f.a.value='Hipersinal em T2/FLAIR, sem restrição à difusão.';f.requestSubmit()})()`);
+    await ate(`/sem restrição/.test(document.querySelector('[data-k="n:microangio"] .nl-modelo')?.innerText||'')`,'modelo editado');
+    await foto('r2-editar-pc');
+    await ate(`(()=>{const e=window.GL.edicoes&&JSON.parse(GL.edicoes);return !!e&&Object.keys(e.criados||{}).length===1&&e.estrutura?.microangio?.pai?.startsWith('u-')&&/sem restrição/.test(e.modelos?.microangio?.achado)})()`,'estrutura e modelo gravados');
+    assert.ok(!/91000\d\d/.test(await b.ev(`GL.edicoes`)),'acesso no repositório');
+    // recarregar: tudo continua; laudo novo entra e a edição segue valendo
+    await b.ev(`ntLaudosAbre()`);await ate(`!document.querySelector('.nl')`,'saiu');
+    await b.ev(`(async()=>{const db=await import('./laudos/lib/db.js');const pars=['TC DE CRÂNIO','Achados:','Áreas de hipodensidade na substância branca periventricular, inespecíficas.','Conclusão:','Microangiopatia.'].map(t=>[{t}]);await db.salvar([{acc:'9199999',pid:'x',origem:'ecomax',data:'2026-02-01',titulo:'TC DE CRÂNIO',mod:'CT',medico:'Ana Teste',pars,texto:pars.map(p=>p[0].t).join('\\n'),conclusao:'Microangiopatia.',etiquetas:[],mudadoEm:5,nImagens:0,imgsLocais:0}])})()`);
+    await b.ev(`ntLaudosAbre(true)`);
+    await ate(`!!document.querySelector('[data-k*=":u-"] [data-k="n:microangio"] .nl-modelo')`,'movido e modelo persistem');
+    await ate(`/71 exames/.test(document.querySelector('#nl_info').innerText)`,'laudo novo contado');
+    // esconder e reexibir pela seção "Escondidos"
+    await clica('[data-a=menuNo][data-no=microangio]');await item('Esconder');await ate(`!document.querySelector('[data-k="n:microangio"]')&&/Escondidos \\(1\\)/.test(document.querySelector('#nl_lista').innerText)`,'escondido');
+    await clica('[data-k="esc"]>.nl-cab>.nl-seta');await ate(`!!document.querySelector('[data-a=reexibir][data-no=microangio]')`,'seção aberta');
+    await clica('[data-a=reexibir][data-no=microangio]');await ate(`!!document.querySelector('[data-k="n:microangio"]')&&!/Escondidos/.test(document.querySelector('#nl_lista').innerText)`,'reexibido');
+    // celular: alça só depois de segurar, sem vazar na largura
+    await b.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await espera(300);await b.ev(`ntLaudosAbre(true)`);
+    await ate(`!!document.querySelector('.nl-cab[data-no=cr-isq]')`,'celular');
+    await toque('.nl-cab[data-no=cr-isq]>.nl-tit');await ate(`!!document.querySelector('.nl-ed-in')`,'toque no celular');await espera(200);await foto('r2-editar-celular');
+    await tecla('Escape');
+    assert.ok(await b.ev(`document.documentElement.scrollWidth<=innerWidth+1`),'vaza na largura do celular');
     assert.deepEqual(b.erros||[],[]);
   }finally{await b.fim()}
 });

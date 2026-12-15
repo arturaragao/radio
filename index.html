@@ -1799,29 +1799,18 @@ main:has(.nt.laudos){max-width:none}
 @media(max-width:600px){.nl{padding:0 10px 110px}.nl .nl-c,.nl .nl-par{padding-left:16px}.nl .nl-fig{width:calc(50% - 5px)}.nl .nl-fig img,.nl .nl-esp{height:150px}.nl .nl-no>.nl-cab{flex-wrap:wrap}.nl .nl-no>.nl-cab>.nl-tit{flex:1 1 calc(100% - 40px)}.nl .nl-cab:has(>.nl-seta[aria-expanded=false])>:is(.nl-bj,.nl-bj+.nl-mais){display:none}.nl .nl-no>.nl-cab>.nl-bj{margin-left:24px;opacity:1}.nl .nl-cab>.nl-mais,.nl .nl-solta>.nl-mais{opacity:1}.nl .nl-fi{flex-wrap:wrap}.nl .nl-fi>div{flex:1 1 100%}.nl .nl-toast{bottom:84px}}
 .nl .nl-cab:has(>.nl-seta[aria-expanded=false]) .nl-ach{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .nl .nl-imgs-laudo{padding:0 20px 60px;border-top:1px solid var(--borda);padding-top:16px}
-.nl .nl-modo{display:flex;gap:4px;background:var(--campo);border-radius:12px;padding:4px}
-.nl .nl-modo button{border:none;background:none;border-radius:9px;padding:6px 13px;font-size:.88rem;font-weight:600;color:var(--suave)}
-.nl .nl-modo button[aria-pressed=true]{background:var(--cartao);color:var(--texto);box-shadow:var(--sombra)}
-.nl .nl-cols{display:grid;grid-template-columns:minmax(150px,.9fr) minmax(190px,1.1fr) minmax(0,3fr);align-items:stretch;height:calc(100vh - 230px);min-height:320px;border:1px solid var(--borda);border-radius:14px;background:var(--cartao);overflow:hidden}
-.nl .nl-col{min-width:0;overflow-x:hidden;overflow-y:auto;padding:6px;border-right:1px solid var(--borda)}
-.nl .nl-col3{border-right:none;padding:8px 14px}
-.nl .nl-ci{white-space:normal;display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:none!important;background:none!important;border-radius:9px;padding:7px 10px!important;color:var(--texto);font-size:.92rem}
-.nl .nl-ci>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
-.nl .nl-ci:hover{background:var(--campo)!important}
-.nl .nl-ci[aria-pressed=true]{background:var(--classe)!important;color:var(--classe-texto)}
-.nl .nl-chev{color:var(--suave);font-size:1rem;line-height:1}
-.nl .nl-col-cab{display:flex;align-items:center;gap:6px;padding:4px 6px 8px;font-size:.95rem}
-.nl .nl-col-cab b{flex:1;min-width:0;overflow-wrap:anywhere}
-.nl .nl-col2 .nl-col-cab{display:none}
-.nl .nl-dica{padding:18px 10px;text-align:center}
-.nl .nl-volta{display:none}
-@media(max-width:600px){
-  .nl .nl-cols{display:block;height:auto;min-height:0;overflow:visible;border:none;background:none}
-  .nl .nl-col{display:none;border:none;overflow:visible;padding:0}
-  .nl .nl-cols[data-etapa="1"] .nl-col1,.nl .nl-cols[data-etapa="2"] .nl-col2,.nl .nl-cols[data-etapa="3"] .nl-col3{display:block}
-  .nl .nl-col2 .nl-col-cab{display:flex}
-  .nl .nl-volta{display:inline-block}
-}
+.nl .nl-alvo.nl-antes{box-shadow:0 -2px 0 var(--acento-t,#7a9)}
+.nl .nl-alvo.nl-depois{box-shadow:0 2px 0 var(--acento-t,#7a9)}
+.nl .nl-alvo.nl-dentro{background:var(--classe,var(--campo))}
+.nl .nl-modelo .nl-lk{margin-left:4px}
+.nl .nl-tema>.nl-cab,.nl .nl-no>.nl-cab,.nl .nl-modelo{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.nl .nl-cab.nl-seg{background:color-mix(in srgb,var(--campo) 70%,transparent)}
+.nl .nl-ed-in{width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--borda);border-radius:8px;padding:2px 8px;background:var(--cartao);color:var(--texto);-webkit-user-select:text;user-select:text}
+.nl .nl-cab>.nl-mais[draggable=true]{cursor:grab}
+@media(hover:none){.nl .nl-tema>.nl-cab>.nl-mais,.nl .nl-no>.nl-cab>.nl-mais{display:none}.nl .nl-tema>.nl-cab.nl-seg>.nl-mais,.nl .nl-no>.nl-cab.nl-seg>.nl-mais{display:inline-block;opacity:1}}
+.nl .nl-fmodelo{display:flex;flex-direction:column;gap:10px}
+.nl .nl-fmodelo label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--suave)}
+.nl .nl-fmodelo textarea{width:100%;box-sizing:border-box;border-radius:10px;padding:8px 10px;font:inherit}
 }
 .nl .nl-folhao:has(+.nl-imgs-laudo){padding-bottom:16px}
 /* 1.89.0: seletor em cascata "Selecionar temas" (Estudar e Flashcards) */
@@ -2084,7 +2073,7 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:0 6px;font:600 .72
 .marcos{display:flex;flex-wrap:wrap;gap:8px}.marco{font:600 .82rem var(--fb);border:1px dashed var(--bd);border-radius:99px;padding:5px 12px;color:var(--mut)}.marco.on{border:1px solid color-mix(in srgb,var(--warn) 60%,var(--bd));color:var(--tx);background:color-mix(in srgb,var(--warn) 14%,var(--card))}.marco.on{}
 .pnw{border:1px dashed color-mix(in srgb,var(--pri) 45%,var(--bd));border-radius:16px;padding:8px;margin-bottom:14px}.pnw .card{margin-bottom:0}.pnbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 6px 8px}.pnbar span{display:flex;gap:6px}.pnbar button{padding:5px 12px;font-size:.82rem}.pnc{pointer-events:none;opacity:.85;max-height:150px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 </style>
-<header><div class="hb"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 13l3-4 3 5 2-3 2 2"/></svg>Radio<small class="versao">v2.7.0</small></div>
+<header><div class="hb"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 13l3-4 3 5 2-3 2 2"/></svg>Radio<small class="versao">v2.8.0</small></div>
 <div class="hr"><button type="button" id="rd_sync" onclick="rdSyncAbre()" aria-live="polite">Aguardando</button><span id="sync" class="local" onclick="rdSyncAbre()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();rdSyncAbre()}" role="button" tabindex="0"><i></i><span>Local</span></span><button type="button" id="of_btn" class="tg of-btn" onclick="ofAlterna()" title="Baixar offline · calculando…" aria-label="Baixar offline" aria-pressed="false" data-estado="off"></button><button class="tg" id="tg" onclick="ciclaTema()"></button><button type="button" class="tg cfg-ic" id="cfg_btn" onclick="cfgPainelAlterna()" title="Configurações" aria-label="Configurações" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></div>
 <div class="rd-topo"><button type="button" id="rd_aviso" class="rd-erro" onclick="rdPerdasAbre()" hidden></button></div><nav id="nav"></nav><div id="rd_faixa" class="rd-faixa" role="alert" hidden></div></header>
 <main id="app"></main>
@@ -2092,5 +2081,5 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:0 6px;font:600 .72
 <script src="vendor/tiptap.js"></script>
 <div id="zoom" hidden><div id="zbar"><button onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><span id="zinfo"></span><button onclick="zStep(1)" aria-label="Próxima imagem">›</button><button onclick="zScale(1/1.4)" aria-label="Diminuir">−</button><button onclick="zScale(1.4)" aria-label="Aumentar">+</button><button onclick="zFit()">Ajustar</button><button onclick="zClose()">Fechar</button></div><div id="zst"><button type="button" class="znav zprev" onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><img id="zimg" alt="" draggable="false"><button type="button" class="znav znext" onclick="zStep(1)" aria-label="Próxima imagem">›</button><div id="zcap" hidden></div></div></div>
 
-<script>window.BCBR_VERSAO="2.7.0"</script><script src="shim.js?v=2.7.0"></script>
+<script>window.BCBR_VERSAO="2.8.0"</script><script src="shim.js?v=2.8.0"></script>
 </body></html>

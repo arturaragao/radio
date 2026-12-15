@@ -116,7 +116,7 @@ cr | Crânio
     calota-les | Lesão da calota sem diagnóstico definido | ~(?:lesao|lesoes|formac\w+|nodulo)\w*[^,]{0,40}(?:calota|diploe|diploic|abobada|osso frontal|osso parietal|osso occipital)
     hiperostose | Hiperostose frontal e espessamento da calota | hiperostos|espessamento[^,]{0,25}(?:calota|diploe|tabua)
     calota-sist | Paget, displasia fibrosa e doença metabólica | paget|displasia fibrosa|osteodistrof|trabeculad
-    calota-meta | Lesões líticas e metástases da calota | (?:litic|blastic|metast|secundari)\w*[^,]{0,40}(?:calota|crani\w*|osse)|mieloma
+    calota-meta | Lesões líticas e metástases da calota | (?:litic|blastic|metast|secundari)\w*[^,]{0,40}(?:calota|crani\w*|osse)|mieloma[^,]{0,40}(?:calota|crani)|(?:calota|crani)\w*[^,]{0,40}mieloma
     cisto-cut | Cisto epidérmico e lipoma do couro cabeludo | (?:epidermic|sebace|triquilem|inclusao)\w*|lipoma[^,]{0,40}(?:subgalea|couro|front|occipit|epicran|partes moles)
   cr-pos | Pós-operatório e dispositivos
     craniotomia | Craniotomia, craniectomia e cranioplastia | craniotom|craniectom|cranioplast|trepanac|(?:manipulac|abordagem|pos ?operat|pos ?cirurg)\w*(?![^,]{0,60}(?:nasossinus|paranas|mastoid|tireoid|cervic|seio|orbit|maxil|mandib))[^,]{0,60}(?:crani|calota|encefal|front|pariet|tempor|occipit|suboccip|transesfen)|soluc\w+ de continuidade[^,]{0,40}calota
@@ -234,7 +234,7 @@ cp | Cabeça e Pescoço
     tir-ectop | Tireoide ectópica | tireoid\w*[^,]{0,20}(?:ectopic|lingual)|ectopi\w*[^,]{0,20}tireoid
   cp-vas | Vasos cervicais
     aterom-car | Ateromatose e placas carotídeas | (?:aterom\w*|placa\w*|ateroscler\w*|calcificac\w+)[^,]{0,60}(?:carotid|bulbo|bifurcac|cervic|arco|supra ?aortic|troncos)|carotid\w*[^,]{0,40}(?:aterom|placa)|placas? de ateroma|ateromatos
-    estenose-car | Estenose carotídea e vertebral | estenos\w*[^,]{0,60}(?:carotid|\baci\b|bulbo|vertebra(?:l|is)\b|subclav|ostio)|(?:carotid|vertebral)\w*[^,]{0,40}(?:estenos|suboclus)|nascet|(?:reduc|aumento)\w*[^,]{0,40}(?:calibre|velocidade)[^,]{0,60}(?:carotid|vertebra)|(?:carotid|vertebral)[^,]{0,60}(?:reduc|aumento)\w*[^,]{0,20}(?:calibre|velocidade)|estenotic\w*[^.]{0,60}carotid
+    estenose-car | Estenose carotídea e vertebral | estenos\w*(?![^,]{0,60}canal (?:vertebral|raquian))[^,]{0,60}(?:carotid|\baci\b|bulbo|vertebra(?:l|is)\b|subclav|ostio)|(?:carotid|vertebral)\w*[^,]{0,40}(?:estenos|suboclus)|nascet|(?:reduc|aumento)\w*[^,]{0,40}(?:calibre|velocidade)[^,]{0,60}(?:carotid|vertebra)|(?:carotid|vertebral)[^,]{0,60}(?:reduc|aumento)\w*[^,]{0,20}(?:calibre|velocidade)|estenotic\w*[^.]{0,60}carotid
     oclusao-car | Oclusão carotídea e vertebral | (?:oclus|ausencia de opacific|nao opacific)\w*[^,]{0,50}(?:carotid|vertebra(?:l|is)\b|\baci\b)|(?:carotid|vertebral)\w*[^,]{0,40}(?:oclu[si])|ausencia de fluxo[^,]{0,50}(?:carotid|vertebra)
     disseccao | Dissecção, pseudoaneurisma e web | dissec|pseudo ?aneurism|\bflap\b|carotid web|web carot|displasia fibromusc
     tortuos | Tortuosidade e trajeto retrofaríngeo | (?:tortuos|alongament|kink|coil|loop|acotovel|retrofaring)\w*[^,]{0,40}(?:carotid|vertebra(?:l|is)\b|vasos)|carotid\w*[^,]{0,50}(?:retrofaring|tortuos|medializ)
@@ -261,4 +261,63 @@ cp | Cabeça e Pescoço
     calc-tons | Calcificações das tonsilas (tonsilólitos) | (?:tonsil|amigdal)\w*[^,]{0,60}calcific|calcific\w*[^,]{0,50}(?:tonsil|amigdal)|tonsilolit|(?:tonsil|amigdal)\w*[^.]{0,80}calcificac\w+ residua
     estiloide | Processo estiloide alongado e ligamento estilo-hióideo | estiloid\w*[^,]{0,40}(?:along|calcific|ossific)|(?:along|calcific|ossific)\w*[^,]{0,40}estil\w*|estilo ?hioid
     faceta-cerv | Coluna cervical incluída no estudo (facetas e discos) | interfacet|facetari|uncovertebra
+co | Coluna
+  co-deg | Discos e degeneração
+    disc-desid | Desidratação discal, redução da altura do disco e discopatia degenerativa | desidrata\w*[^,]{0,25}disc|disc\w*[^,]{0,25}(?:desidrat|degenerad|hipossinal)|reducao\w*[^,]{0,25}(?:altura|espaco)\w*[^,]{0,10}disc|discopatia|degeneracao\w* disc|espondilodisc\w*(?:artros|patia)|espondilo ?artros|espondilartros|espondilos
+    abaul | Abaulamento discal difuso | abaulament\w*[^,]{0,30}(?:disc|anel|difus|circunferenc|posterior)|(?:disc|anel)\w*[^,]{0,25}abaulament|abaulamentos? discais?
+    protr | Protrusão discal (central, paracentral e subarticular) | protrus\w*[^,]{0,40}(?:disc|central|paracentral|subarticular|posterior|posterolateral|anel|disco)|disc\w*[^,]{0,25}protrus
+    disc-foram | Protrusão ou hérnia foraminal e extraforaminal | (?:protrus|hernia|extrus|abaulament)\w*[^,]{0,40}(?:foramin|extraforamin)|(?:foramin|extraforamin)\w*[^,]{0,30}(?:protrus|hernia|extrus)
+    hernia | Hérnia discal | hernia\w*(?: disc\w*| de disco| nuclear)|\bhnp\b|disc\w*[^,]{0,20}hernia
+    disc-extr | Extrusão, migração e sequestro discal | hernia\w* (?:disc\w* )?extrus|extrus\w*[^,]{0,30}(?:disc|hernia|fragment|cranial|caudal)|disc\w*[^,]{0,30}extrus|sequestr\w*[^,]{0,30}(?:disc|fragment|hernia)|fragmento\w* (?:disc\w* )?(?:sequestr|livre|migrad)|migrac\w+[^,]{0,20}(?:cranial|caudal)
+    schmorl | Hérnia intravertebral (nódulo de Schmorl) | schmorl|hernia\w* intravertebr
+    anel-fiss | Fissura do anel fibroso (zona de alta intensidade) | fissur\w*[^,]{0,25}anel|anel fibroso[^,]{0,30}(?:fissur|rotur|rup)|\bhiz\b|zona de alta intensidade
+    disc-gas | Vácuo e calcificação discal | fenomeno do vacuo|vacuo (?:disc|intradisc)|gas intradisc|calcificac\w+ disc|disc\w*[^,]{0,20}calcific
+    osteofito | Osteofitose marginal | osteofit(?![^,]{0,20}uncovertebra)\w*|bico\w* de papagaio
+    uncoartrose | Uncoartrose (hipertrofia uncovertebral) | unco ?artros|uncartros|artrose uncovertebra|(?:hipertrof|osteofit)\w*[^,]{0,20}uncovertebra
+    modic | Alterações de Modic (tipos 1, 2 e 3) e das placas terminais | modic|placas? terminais?[^,]{0,40}(?:alterac|sinal|edema|hipersinal|esclerose)|(?:alterac|edema|esclerose)\w*[^,]{0,40}placas? terminais?|platos? vertebra
+    opll | Ossificação ligamentar e hiperostose esquelética difusa | ossificac\w+[^,]{0,30}ligament|\bopll\b|hiperostose esqueletica|forestier|\bdish\b
+    sacroiliaca-deg | Artrose sacroilíaca | (?:artros|osteoartros|osteofit|degenera|esclerose)\w*[^,]{0,30}sacroiliac|sacroiliac\w*[^,]{0,30}(?:artros|degenerat)
+  co-fac | Facetas, ligamentos e processos posteriores
+    artrose-fac | Artrose e hipertrofia das facetas articulares | (?:artros|artropatia|hipertrof|osteoartros|degenera|espessament|esclerose)\w*[^,]{0,30}(?:facet|interapofis|zigapofis)|facet\w*[^,]{0,25}(?:artros|hipertrof|degenerat|derrame|esclerose)
+    cisto-sinov | Cisto sinovial ou gangliônico | cisto\w* (?:sinovia|ganglion)|cisto\w*[^,]{0,30}(?:facet|interapofis|zigapofis|ligamento amarelo)|sinovia\w*[^,]{0,20}cist
+    lig-amarelo | Ligamento amarelo espessado ou hipertrofiado | ligamento\w* amarel\w*|(?:hipertrof|espessament)\w*[^,]{0,20}amarel
+    baastrup | Contato interespinhoso (Baastrup) | baastrup|interespinh\w*[^,]{0,30}(?:contato|artros|osteoartros)
+  co-est | Estenose e listese
+    est-canal | Estenose do canal vertebral (graus) | estenos\w*[^,]{0,40}(?:canal|vertebral|raquian|central)|(?:reduc|estreitament)\w*[^,]{0,30}canal (?:vertebral|raquid|medular)|canal (?:vertebral )?estreit|canal estreito|(?:redu|compromet)\w*[^,]{0,30}calibre\w*[^,]{0,20}canal
+    est-recesso | Estenose dos recessos laterais | recesso\w* laterais?[^,]{0,40}(?:estreit|reduc|estenos|obliter)|estenos\w*[^,]{0,30}recess|estreitament\w*[^,]{0,20}recess
+    est-foram | Estenose foraminal | estenos\w*[^,]{0,30}foramin|(?:estreitament|reduc|obliterac)\w*[^,]{0,30}(?:foramin|forames)|forames? (?:de conjugacao|neurais?|intervertebrais?)[^,]{0,40}(?:estreit|reduz|obliter|estenos)|foramin\w*[^,]{0,25}(?:estreit|reduz|estenos)
+    listese | Espondilolistese, anterolistese e retrolistese (Meyerding) | \w*listese|meyerding|escorregament\w*[^,]{0,20}vertebr|deslizament\w*[^,]{0,20}(?:vertebr|corpo)
+    lise | Espondilólise (defeito da pars interarticularis) | espondilolise|pars interarticular|defeito\w* (?:da )?pars|lise istmica|\blise\b
+  co-ali | Alinhamento e anomalias congênitas
+    escoliose | Escoliose | escolios|cifoescolios|curvatura\w*[^,]{0,20}(?:lateral|escolio)|desvio\w* (?:lateral )?(?:da )?coluna|\bcobb\b
+    lordose | Retificação, hiperlordose e cifose | retificac\w*[^,]{0,30}(?:lordose|cifose|coluna|curvatura)|(?:hiper|hipo)?(?:lordose|cifose)|inversao\w* da lordose
+    transicao | Anomalias de segmentação e transição lombossacra | lombariz|sacraliz|vertebra\w* de transicao|transicional|segmentac\w+ (?:anomal|incomplet)|\bl6\b|hemivertebra|vertebra em borboleta|bloco vertebral|fusao congenita
+  co-fx | Fraturas e trauma
+    fx-comp | Fratura-compressão, acunhamento e colapso vertebral | fratur\w*[^,]{0,50}(?:compress|osteoporot|insuficiencia|fragilidade|acunhament)|acunhament|(?:colapso|achatament)\w*[^,]{0,40}(?:corpo vertebral|vertebra)|vertebra plana
+    fx-explos | Fratura explosão, fratura de Chance e luxação | fratur\w*[^,]{0,40}(?:explos|chance|luxac|retropuls)|luxac\w*[^,]{0,30}(?:facet|vertebr)|retropulsao|fratur\w* instavel
+    fx-vertebral | Fratura vertebral (corpo, arco, apófises, sacro) | ~fratur\w*[^,]{0,50}(?:vertebr|\bc[1-7]\b|\bt\d{1,2}\b|\bl[1-5]\b|sacr|coccix|apofis|lamina|pedicul|processo (?:transverso|espinhoso)|corpo vertebral)
+    trauma-lig | Hematoma epidural espinhal e lesão ligamentar | hematoma\w*[^,]{0,20}(?:epidura|extradura)\w*[^,]{0,20}(?:espinh|raquian|canal)|lesao ligament\w*[^,]{0,30}(?:coluna|vertebr|longitudinal|interespinh)|edema\w*[^,]{0,20}(?:ligament|interespinh)
+  co-osso | Lesões ósseas e medula óssea
+    hemang-vert | Hemangioma vertebral | hemangioma\w*[^,]{0,40}(?:vertebr|coluna|\b[ctl]\d{1,2}\b)|(?:vertebr\w*|corpo vertebral)[^,]{0,30}hemangioma
+    meta-vert | Lesões líticas, blásticas e metástases vertebrais | (?:metast|secundari|litic|blastic|osteolitic|osteoblastic)\w*[^,]{0,60}(?:vertebr|coluna|sacro|pedicul|\b[ctl]\d{1,2}\b)|(?:vertebr|coluna|pedicul)\w*[^,]{0,60}(?:metast|secundari|litic|blastic)|infiltrac\w+ ossea\w*[^,]{0,30}(?:difus|medula)|substituicao\w* (?:da )?medula ossea
+    mieloma | Mieloma e plasmocitoma | mieloma|plasmocitoma
+    osso-ind | Lesão óssea vertebral sem diagnóstico definido | ~(?:lesao|lesoes|formac\w+|nodul\w+|foco\w*)\w*[^,]{0,40}(?:vertebr|sacro|pedicul|lamina|arco posterior)|(?:lesao|lesoes|nodulo|foco)\w* (?:osse|litic|blastic|esclerotic)\w*
+    osteopor | Osteopenia e osteoporose | osteopeni|osteopor|desmineraliz|rarefacao ossea
+  co-inf | Infecção e inflamação
+    espondilodisc | Espondilodiscite e osteomielite vertebral | espondilodiscit|discit|osteomielit\w*[^,]{0,30}(?:vertebr|coluna|corpo)|(?:vertebr|coluna)\w*[^,]{0,30}osteomielit|espondilit\w* (?:infecc|piogen|septic|tubercul)|mal de pott
+    abscesso-epid | Abscesso epidural, empiema e coleção paravertebral | abscess\w*[^,]{0,40}(?:epidura|paravertebr|psoas|extradura)|(?:colec|flegmao|empiema)\w*[^,]{0,40}(?:epidura|paravertebr|psoas)
+    espondiloartrite | Sacroiliíte e espondiloartrite | sacroiliit|sacroili\w*[^,]{0,40}(?:erosa|erosoes|edema|inflamat|anquilos|fusao)|espondilit\w* anquilos|espondiloartrit|espondiloartropatia|sindesmofit|anquilose|(?:edema|erosoes|erosao)\w*[^,]{0,30}sacroiliac
+  co-med | Medula, cone e canal
+    mielopatia | Compressão e alteração de sinal medular | mielopati|mielomalac|mielite|(?:hipersinal|alteracao de sinal|edema|lesao)\w*[^,]{0,30}(?:medula|medular|cordao medular)|medula\w*[^,]{0,30}(?:hipersinal|edema|alterac\w+ de sinal)|compressao\w*[^,]{0,25}(?:medula|medular)|(?:contato|indentac|deformidade|identa)\w*[^,]{0,30}(?:medula|cordao)
+    siringo | Siringomielia e cavidades medulares | siringo|hidromieli|dilatacao\w* (?:do )?canal central
+    cone-fio | Cone medular, filo terminal e disrafismo | medula presa|cone medular[^,]{0,30}(?:baix|abaixo|posicion)|filo terminal|lipoma\w*[^,]{0,30}(?:filo|intradural|lombossacr)|lipomielo|disrafi|espinha bifida|mielomeningocel
+    tum-intradural | Lesões intradurais, intramedulares e extramedulares | (?:neurofibrom|meningiom|schwannom|neurinom|ependimom|astrocitom|hemangioblastom)\w*[^,]{0,50}(?:espinh|intradura|intramedular|extramedular|canal vertebral|raquian|medula|cone|cauda|raiz|\b[ctl]\d{1,2}\b|coluna)|(?:lesao|massa|tumor|formacao|nodulo|lesoes)\w*[^,]{0,40}(?:intramedular|extramedular|intradural|extradural)
+    cauda-eq | Cauda equina, raízes e aracnoidite | cauda equina|aracnoidite|raizes\w*[^,]{0,30}(?:espess|agrup|realce)|realce\w*[^,]{0,20}(?:radicul|raizes)
+  co-pos | Pós-operatório e dispositivos
+    artrodese | Artrodese, hastes, parafusos e descompressão cirúrgica | artrodes|parafus|\bcages?\b|hastes? (?:de )?(?:fixacao|metalic|pedicul)|hastes? e parafus|fixacao\w*[^,]{0,20}(?:vertebr|pedicul|transpedic)|protese\w* (?:de )?disco|laminectom|laminoplast|discectom|foraminotom|fusao (?:vertebral|intersomatica|posterolateral)|espacador
+    cimento | Cimento ósseo (vertebroplastia e cifoplastia) | vertebroplast|cifoplast|cimento (?:osseo|acrilico)|\bpmma\b
+    pos-fibrose | Fibrose epidural, pseudomeningocele e alterações do saco dural | fibrose\w*[^,]{0,30}(?:epidura|peridura|periradicular)|cicatriz\w*[^,]{0,20}(?:epidura|peridura)|pseudomeningocel
+  co-inc | Achados incidentais e fisiológicos
+    tarlov | Cistos perineurais (Tarlov) | tarlov|cistos? perineurais?|cisto\w* (?:de )?(?:raiz|nervo)
+    musc-paravert | Musculatura paravertebral: atrofia e infiltração gordurosa | muscul\w*[^,]{0,30}paravertebr|paravertebr\w*[^,]{0,30}(?:atrofi|gordur|infiltrac)|(?:atrofi|infiltrac|degeneracao) gordur\w*[^,]{0,30}(?:muscul|multifid|paraespinh)|multifid
 `;

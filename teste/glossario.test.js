@@ -128,3 +128,22 @@ test('edições: vale a mais nova em cada chave',async()=>{
   const g=await G,r=g.juntarEdicoes({fixos:{a:{em:5}},nomes:{x:{nome:'A',em:1}}},{fixos:{a:{em:9,apagado:true}},imgs:{h:{l:[1],em:2}}});
   assert.equal(r.fixos.a.apagado,true);assert.equal(r.nomes.x.nome,'A');assert.deepEqual(r.imgs.h.l,[1]);
 });
+test('página Coluna: laudos fictícios de coluna entram e caem no nó certo',async()=>{
+  const g=await G,nos=g.lerMapa();
+  assert.equal(nos.get('co').pai,'');assert.ok(g.paginas?.length!==0);
+  for(const [t,id] of [['Hérnia discal extrusa com migração caudal em L4-L5','disc-extr'],['Protrusão discal foraminal à direita em L5-S1','disc-foram'],['Alteração de Modic tipo 1 nas placas terminais de L4-L5','modic'],
+    ['Espondilolistese de grau I de Meyerding de L4 sobre L5','listese'],['Hemangioma vertebral típico em L3','hemang-vert'],['Fratura-compressão do corpo vertebral de L1','fx-comp'],
+    ['Estenose moderada do canal vertebral em L4-L5','est-canal'],['Espondilodiscoartrose lombar, sem estenose do canal vertebral','disc-desid'],['Espondilodiscite em L2-L3 com coleção epidural','espondilodisc'],
+    ['Lesão lítica vertebral em T8 suspeita para metástase','meta-vert'],['Sacroiliíte com edema ósseo bilateral','espondiloartrite'],['Siringomielia cervicotorácica','siringo']])assert.ok(ids(g,nos,t).includes(id),t+' -> '+ids(g,nos,t));
+  assert.deepEqual(ids(g,nos,'Espondilodiscoartrose lombar, sem estenose do canal vertebral'),['disc-desid']);
+  assert.deepEqual(ids(g,nos,'Lesão lítica vertebral inespecífica em T8'),['osso-ind']);
+  assert.deepEqual(ids(g,nos,'Mieloma múltiplo com lesões na calota craniana'),['calota-meta']);
+  assert.equal(g.caminho(nos,'disc-extr').join('>'),'Coluna>Discos e degeneração>Extrusão, migração e sequestro discal');
+});
+test('laudoEntra aceita exames de coluna e recusa o que não é do mapa',async()=>{
+  const g=await G;
+  for(const titulo of ['RM DE COLUNA LOMBAR','RM COLUNA CERVICAL','RM DE COLUNA TORÁCICA','RM DE COLUNA TOTAL'])assert.ok(g.laudoEntra(laudo('x1',['Disco L4-L5 com protrusão.'],['Protrusão discal.'],{titulo,mod:'MR'})),titulo);
+  assert.equal(g.laudoEntra(laudo('x2',['a'],['b'],{titulo:'RM DE JOELHO DIREITO',mod:'MR'})),false);
+  const nos=g.lerMapa(),e=g.entradasDoLaudo(nos,laudo('x3',['Extrusão discal L4-L5 com migração caudal, contatando a raiz.','Hemangioma em L3.'],['Hérnia extrusa em L4-L5.','Hemangioma vertebral.'],{titulo:'RM DE COLUNA LOMBAR',mod:'MR'}));
+  assert.ok(e.some(x=>x.nos.includes('disc-extr'))&&e.some(x=>x.nos.includes('hemang-vert')),JSON.stringify(e.map(x=>x.nos)));
+});

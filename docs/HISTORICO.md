@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.7.0 — 15/12/2026
+
+- v2.7.0: Notas Laudos — modo Colunas, achados abertos com a conclusão, mapa sem diagnóstico presumido, conclusão manda na classificação, aviso do Drive revogado
+
 ### 2.6.1 — 14/12/2026
 
 - v2.6.1: Notas Laudos — regras corrigidas pela leitura da IA (rotina das máscaras, conchas, Keros, pineal)

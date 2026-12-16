@@ -1,4 +1,4 @@
-// Banco CBR app 2.11.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.12.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3697,7 +3697,7 @@ let ntImgN=0,ntImgT=0;
 function ntImagem(){
   return TT.ext.Image.extend({
     parseHTML(){return [{tag:'img[src^="./img/"]'},{tag:'img[data-nt-src^="./img/"]'}]},   // imagens de fora (Word, páginas) não entram; a cópia 1.56 traz data URL + data-nt-src
-    addAttributes(){return {...this.parent?.(),src:{default:null,parseHTML:el=>el.getAttribute('data-nt-src')||el.getAttribute('src')},largura:{default:null,parseHTML:el=>{const v=parseInt(el.getAttribute('data-largura'),10);return v>=10&&v<=100?v:null},renderHTML:a=>a.largura?{'data-largura':a.largura}:{}}}},
+    addAttributes(){return {...this.parent?.(),src:{default:null,parseHTML:el=>el.getAttribute('data-nt-src')||el.getAttribute('src')},largura:{default:null,parseHTML:el=>{const v=parseInt(el.getAttribute('data-largura'),10);return v>=10&&v<=100?v:null},renderHTML:a=>a.largura?{'data-largura':a.largura}:{}},orig:{default:null,parseHTML:el=>el.getAttribute('data-orig'),renderHTML:a=>a.orig?{'data-orig':a.orig}:{}}}},
     addNodeView(){return ({node,view,getPos})=>{
       const wrap=document.createElement('div');wrap.className='nt-img-wrap';
       const img=document.createElement('img');img.className='nt-img';img.alt='Imagem da nota';img.draggable=false;img.loading='lazy';img.decoding='async';
@@ -3810,6 +3810,10 @@ function ntCarGrupos(doc){
   });
   return out;
 }
+const NT_ICO=(()=>{const v=d=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  return {esq:v('<path d="M15 6l-6 6 6 6"/>'),dir:v('<path d="M9 6l6 6-6 6"/>'),
+    grade:v('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
+    junta:v('<rect x="5" y="7" width="14" height="10" rx="2"/><path d="M8 4h8M8 20h8"/>')}})();
 function ntCarrosselExt(){
   const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=NT_CAR();
   const muda=(view,ini,i)=>view.dispatch(view.state.tr.setMeta(K,{ini,i}));
@@ -3830,8 +3834,8 @@ function ntCarrosselExt(){
           const fim=run[N-1].pos+run[N-1].size;
           d.push(Decoration.widget(fim,(view)=>{
             const el=document.createElement('div');el.className='nt-car';el.contentEditable='false';
-            el.innerHTML=ab?'<button type="button" data-a="j" title="Juntar numa imagem só">⊟ juntar</button>'
-              :`<button type="button" data-a="-" aria-label="Anterior">‹</button><span>${i+1}/${N}</span><button type="button" data-a="+" aria-label="Próxima">›</button><button type="button" data-a="t" title="Ver todas">⊞</button>`;
+            el.innerHTML=ab?`<button type="button" class="nt-car-j" data-a="j" title="Juntar numa imagem só">${NT_ICO.junta}<span>Juntar</span></button>`
+              :`<div class="nt-car-p"><button type="button" data-a="-" aria-label="Anterior">${NT_ICO.esq}</button><span>${i+1} / ${N}</span><button type="button" data-a="+" aria-label="Próxima">${NT_ICO.dir}</button></div><button type="button" class="nt-car-t" data-a="t" title="Ver todas" aria-label="Ver todas">${NT_ICO.grade}</button>`;
             el.addEventListener('mousedown',e=>e.preventDefault());
             el.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;e.preventDefault();e.stopPropagation();
               if(a==='t'||a==='j')view.dispatch(view.state.tr.setMeta(K,{ini,todas:a==='t'}));
@@ -3871,7 +3875,7 @@ async function ntRecorte(view,pos,imgEl){
   let fonte=document.createElement('canvas');fonte.width=bmp.width;fonte.height=bmp.height;fonte.getContext('2d').drawImage(bmp,0,0);
   const ov=document.createElement('div');ov.className='nt-rec';
   ov.innerHTML='<div class="nt-rec-c"><canvas></canvas><div class="nt-rec-q"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>'
-    +'<div class="nt-rec-b"><button type="button" data-a="aparar">Aparar bordas</button><button type="button" data-a="girar">Girar</button><button type="button" data-a="tudo">Imagem toda</button><button type="button" data-a="cancelar">Cancelar</button><button type="button" data-a="salvar" class="pri">Salvar</button></div>';
+    +'<div class="nt-rec-b">'+(view.state.doc.nodeAt(pos)?.attrs.orig?'<button type="button" data-a="orig" title="Volta para a imagem antes do recorte">Original</button>':'')+'<button type="button" data-a="aparar">Aparar bordas</button><button type="button" data-a="girar">Girar</button><button type="button" data-a="tudo">Imagem toda</button><button type="button" data-a="cancelar">Cancelar</button><button type="button" data-a="salvar" class="pri">Salvar</button></div>';
   document.body.appendChild(ov);
   const cv=ov.querySelector('canvas'),q=ov.querySelector('.nt-rec-q');
   let r,esc=1;
@@ -3908,6 +3912,8 @@ async function ntRecorte(view,pos,imgEl){
     const a=e.target.closest('button')?.dataset.a;if(!a)return;
     if(a==='cancelar')return fecha();
     if(a==='tudo'){tudo();caixa()}
+    if(a==='orig'){const o=ntNomeImg(view.state.doc.nodeAt(pos)?.attrs.orig),u=(o&&window.BCBR?.imgPronta?.(o))||view.state.doc.nodeAt(pos)?.attrs.orig;
+      try{const b=await createImageBitmap(await (await fetch(u)).blob());fonte=document.createElement('canvas');fonte.width=b.width;fonte.height=b.height;fonte.getContext('2d').drawImage(b,0,0);tudo();desenha()}catch(x){toast('Não consegui abrir a imagem original.')}}
     if(a==='aparar'){r=ntBordasUteis(fonte);caixa()}
     if(a==='girar'){const g=document.createElement('canvas');g.width=fonte.height;g.height=fonte.width;const x=g.getContext('2d');x.translate(g.width,0);x.rotate(Math.PI/2);x.drawImage(fonte,0,0);fonte=g;tudo();desenha()}
     if(a==='salvar'){
@@ -3918,23 +3924,37 @@ async function ntRecorte(view,pos,imgEl){
     }
   });
 }
-// retângulo sem as bordas escuras/uniformes (fundo preto do Radiopaedia etc.), com 2% de folga
+// 2.12.0: retângulo rente ao conteúdo (crânio etc.): limiar adaptado ao brilho da imagem, junta buracos pequenos,
+// descarta faixas pequenas só quando coladas à borda (texto, régua) e deixa 1% de folga. Mesmo algoritmo do apara() do tema.py.
+function ntFaixaUtil(v,n){
+  const r=[];let ini=-1;v.forEach((x,i)=>{if(x>0.03&&ini<0)ini=i;if(x<=0.03&&ini>=0){r.push([ini,i]);ini=-1}});if(ini>=0)r.push([ini,n]);
+  if(!r.length)return null;const gap=Math.max(2,Math.round(n*0.03)),m=[r[0]];
+  for(const [a,b] of r.slice(1)){if(a-m[m.length-1][1]<=gap)m[m.length-1][1]=b;else m.push([a,b])}
+  const big=Math.max(...m.map(([a,b])=>b-a)),bd=n*0.12,k=m.filter(([a,b])=>b-a>=0.25*big||(a>bd&&b<n-bd));
+  return [k[0][0],k[k.length-1][1]];
+}
 function ntBordasUteis(cv){
   const W=cv.width,H=cv.height,k=Math.min(1,400/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
   const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d');x.drawImage(cv,0,0,w,h);
-  const d=x.getImageData(0,0,w,h).data,lum=(i)=>(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11);
-  const util=(a,b,c,e)=>{let n=0,tot=0;for(let yy=b;yy<e;yy++)for(let xx=a;xx<c;xx++){tot++;if(lum((yy*w+xx)*4)>28)n++}return n/Math.max(tot,1)>0.02};
-  let x1=0,x2=w,y1=0,y2=h;
-  while(x1<x2-1&&!util(x1,y1,x1+1,y2))x1++;while(x2>x1+1&&!util(x2-1,y1,x2,y2))x2--;
-  while(y1<y2-1&&!util(x1,y1,x2,y1+1))y1++;while(y2>y1+1&&!util(x1,y2-1,x2,y2))y2--;
-  const m=Math.round(Math.max(w,h)*0.02);x1=Math.max(0,x1-m);y1=Math.max(0,y1-m);x2=Math.min(w,x2+m);y2=Math.min(h,y2+m);
+  const d=x.getImageData(0,0,w,h).data,L=new Uint8Array(w*h),hist=new Array(256).fill(0);
+  for(let i=0;i<w*h;i++){const v=Math.round(d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11);L[i]=v;hist[v]++}
+  let p=255;for(let ac=0;p>0;p--){ac+=hist[p];if(ac>=w*h*0.01)break}
+  const lim=Math.max(8,Math.min(24,Math.round(p*0.12)));
+  const lin=(x1,x2)=>{const v=[];for(let y=0;y<h;y++){let n=0;for(let xx=x1;xx<x2;xx++)if(L[y*w+xx]>lim)n++;v.push(n/Math.max(1,x2-x1))}return v};
+  const col=(y1,y2)=>{const v=[];for(let xx=0;xx<w;xx++){let n=0;for(let y=y1;y<y2;y++)if(L[y*w+xx]>lim)n++;v.push(n/Math.max(1,y2-y1))}return v};
+  const tudo={x:0,y:0,w:W,h:H};
+  let fy=ntFaixaUtil(lin(0,w),h);if(!fy)return tudo;
+  let fx=ntFaixaUtil(col(fy[0],fy[1]),w);if(!fx)return tudo;
+  fy=ntFaixaUtil(lin(fx[0],fx[1]),h)||fy;
+  const m=Math.max(1,Math.round(Math.max(w,h)*0.01));
+  const x1=Math.max(0,fx[0]-m),y1=Math.max(0,fy[0]-m),x2=Math.min(w,fx[1]+m),y2=Math.min(h,fy[1]+m);
   return {x:x1/k,y:y1/k,w:(x2-x1)/k,h:(y2-y1)/k};
 }
 async function ntTrocaImagem(view,pos,blob){
   const nome='nota-'+smId()+'.jpg';
   await ntImgSalvaCache(nome,blob);ntImgMarcaEnvio(nome,true);
   const cur=view.state.doc.nodeAt(pos);if(cur?.type.name!=='image'){ntImgMarcaEnvio(nome,false);return}
-  view.dispatch(view.state.tr.setNodeMarkup(pos,undefined,{...cur.attrs,src:'./img/'+nome}));
+  view.dispatch(view.state.tr.setNodeMarkup(pos,undefined,{...cur.attrs,src:'./img/'+nome,orig:cur.attrs.orig||cur.attrs.src}));
   try{
     const nf=await ntImgEnvia(blob,nome);
     if(nf&&nf!==nome){const tr=view.state.tr;let t=false;view.state.doc.descendants((n,np)=>{if(n.type.name==='image'&&n.attrs.src==='./img/'+nome){tr.setNodeMarkup(np,undefined,{...n.attrs,src:'./img/'+nf});t=true}});if(t)view.dispatch(tr)}

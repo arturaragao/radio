@@ -2,7 +2,7 @@
 Uso: python build/montar.py  -> gera index.html e app.js na raiz. Não editar index.html/app.js à mão: editar aqui ou em fonte/."""
 import os, re
 R = os.path.join(os.path.dirname(__file__), "..")
-VERSAO = "2.11.0"
+VERSAO = "2.12.0"
 # 2.6.0: Notas Laudos — várias frases dos achados na mesma conclusão, leitura da IA por laudo inteiro, grupo de achados incidentais, laudo lateral com imagens e fechando ao clicar fora
 # 2.5.0: Notas Laudos — glossário das alterações do Banco de Laudos (Crânio; Cabeça e Pescoço), sem IA no uso; lote opcional para a IA
 # 1.65.0: sincronização durável em IndexedDB (Notas, Progresso, Semana), reenvio automático 30s/online/aba/abertura com backoff 403/429, merge 409 no progresso, aviso claro / faixa fixa >10 min ou erro de chave / detalhes / exportar pendências / beforeunload, e migração de flashcards fundidos (v:2 + resumos/fundidos.json)

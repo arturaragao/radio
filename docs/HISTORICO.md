@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.14.0 — 16/12/2026
+
+- Radio 2.14.0: Banco de Laudos com Chegadas e erros e laudos da extensão chegando em qualquer tela (#9)
+
 ### 2.13.4 — 16/12/2026
 
 - Notas 2.13.4: lateral com Atlas fechado, Atlas reordenável e segurar-arrastar no celular

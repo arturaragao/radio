@@ -209,6 +209,9 @@ main:has(.nt.laudos){max-width:none}
 .bl-root .bl-check input{width:auto}
 .bl-root .bl-linha{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
 .bl-root .bl-estado{font-size:13px;line-height:1.6;background:var(--campo);border-radius:8px;padding:10px}
+.bl-root dialog.bl-dialog h3{font-size:14px;margin:16px 0 6px}
+.bl-root .bl-extrato{margin:0;padding-left:18px;font-size:13px;line-height:1.55;max-height:38vh;overflow:auto}
+.bl-root .bl-extrato ul{margin:2px 0 6px;padding-left:16px;color:var(--suave)}
 .bl-root .bl-item-menu{display:flex;width:100%;text-align:left;border:none;border-bottom:1px solid var(--borda);border-radius:0;padding:11px 4px;background:none;gap:10px;font-size:14.5px}
 .bl-root .bl-item-menu span{color:var(--suave);margin-left:auto;font-size:12px}
 .bl-root .bl-barras{display:grid;grid-template-columns:minmax(0,40%) 1fr auto;gap:4px 8px;align-items:center;font-size:12.5px;margin-bottom:14px}

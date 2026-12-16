@@ -26,6 +26,7 @@ Fonte da verdade do projeto: `CLAUDE.md` do repo PRIVADO de dados (questões e p
 - Notas: nunca perder texto (união de blocos por id, página vazia nunca sobrescreve remoto); toggle aberto/fechado fica só no aparelho.
 - Sem depurar por navegador/site; teste com dados fictícios (`teste/servidor.js --simulado`).
 
+- [stated] Banco de Laudos (2.14.0, 16/12/2026): ele precisa garantir que os laudos da extensão Copiar Laudos cheguem. `laudos/lib/chegadas.js`: extrato (meta "extrato", só no aparelho) de chegadas e erros, menu Mais opções › "📥 Chegadas e erros" com conferência extensão x Banco (`faltandoNoApp`) e "Trazer agora"; sincronização com a extensão em segundo plano com o Radio aberto em qualquer tela (`iniciarFundo`, chamado no fim de `build/busca.js`; `naVez` impede duas ao mesmo tempo); `comExtensao` manda à extensão o op `recebidos` (extensão 1.25.0 mostra no painel o que falta). Prova: `node --test teste/chegadas.test.js`.
 - Banco de Laudos (1.95.0): tela inicial por área (Neuro; Cabeça e Pescoço › TC/RM › região) e "Todos os exames"; regras em `laudos/lib/areas.js` (cópia idêntica na extensão do repo Artur-); prova: `node --test teste/laudos-areas-browser.test.js`.
 
 - Notas Laudos (2.5.0): `laudos/notas-laudos.js` (tela) + `laudos/lib/glossario.js` (motor puro, sem IA) + `laudos/lib/glossario-mapa.js` (temas e termos; o id de cada nó é PERMANENTE). Na tela é `NT.laudos` + `NT.nl`. Mudou regra do motor: subir `MOTOR` em notas-laudos.js (refaz o cache).

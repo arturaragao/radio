@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.10.0 — 16/12/2026
+
+- Radio 2.10.0: Notas — toggles aninhados sem escada (recuo fixo e pequeno, linha colorida por nível; seta estreita no celular)
+
 ### 2.9.1 — 15/12/2026
 
 - Radio 2.9.1: imagens coladas em 45% nas Notas (100% em Atlas/Aulas) e links de subpagina discretos

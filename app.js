@@ -1,4 +1,4 @@
-// Banco CBR app 2.13.4 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.14.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -8903,6 +8903,8 @@ if(typeof window!=='undefined'&&typeof window.addEventListener==='function')wind
   if(ehK&&e.target?.closest?.('.ProseMirror'))return;   // dentro do texto das Notas, Ctrl+K continua sendo link
   e.preventDefault();e.stopImmediatePropagation();bgAbre();
 },true);
+// 2.14.0: laudos da extensão Copiar Laudos chegam ao Banco com o Radio aberto em qualquer tela (não só no Banco de Laudos)
+if(typeof window!=='undefined'&&typeof document!=='undefined'&&!window.__blFundo){window.__blFundo=1;setTimeout(()=>{import('./laudos/lib/chegadas.js').then(m=>m.iniciarFundo()).catch(()=>{})},5000)}
 
 
 // Offline (1.62.0): botão "Baixar offline" por aparelho (desligado por padrão, flag bcbr_offline='1').

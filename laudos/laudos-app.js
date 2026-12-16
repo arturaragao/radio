@@ -6,7 +6,8 @@ import * as db from "./lib/db.js";
 import * as prefs from "./lib/prefs.js";
 import { sincronizar, imagemDe } from "./lib/nuvem.js";
 import * as drive from "./lib/drive.js?v=2.8.0";
-import { comExtensao, procurarExtensao, extensao, aoChegarNovos } from "./lib/ponte.js";
+import { comExtensao, procurarExtensao, extensao, aoChegarNovos, pedirExtensao, faltandoNoApp } from "./lib/ponte.js";
+import { registrar, lerExtrato, eventoDe, eventoErro, naVez } from "./lib/chegadas.js";
 import { camposDaEdicao, recalculo } from "./lib/regras.js";
 import { indexar, padronizar, filtrar, ordenar, termosPositivos, marcar, parecidos, estatisticas } from "./lib/indice.js";
 import { normalizar } from "./lib/filtros.js";
@@ -71,6 +72,7 @@ export function desmontarBancoLaudos() {
   if (observador) { observador.disconnect(); observador = null; }
   if (typeof window !== "undefined") window._blIrPara = null;
   aoChegarNovos(null);
+  if (typeof window !== "undefined") window._blMontado = false;
   for (const u of urlsAtivas.splice(0)) URL.revokeObjectURL(u);
   const barra = document.getElementById("nt_barra");
   if (barra?.querySelector(".bl-topo-bar")) barra.innerHTML = "";
@@ -146,11 +148,19 @@ function htmlEstrutura(comTopoBar = true) {
     <button type="button" class="bl-item-menu" data-menu="frases">💬 Frases-modelo</button>
     <button type="button" class="bl-item-menu" data-menu="csv">⬇ Exportar planilha (CSV)</button>
     <button type="button" class="bl-item-menu" data-menu="pdf">🖨 Exportar PDF / imprimir</button>
+    <button type="button" class="bl-item-menu" data-menu="chegadas">📥 Chegadas e erros <span id="bl_mChegadas"></span></button>
     <button type="button" class="bl-item-menu" data-menu="lixeira">🗑 Lixeira <span id="bl_mLixeira"></span></button>
     <button type="button" class="bl-item-menu" data-menu="filtradosLixeira">Mover os laudos da busca para a lixeira</button>
     <button type="button" class="bl-item-menu" data-menu="refazer">Refazer resumos</button>
     <button type="button" class="bl-item-menu" data-menu="atalhos">⌨ Atalhos do teclado</button>
     <button type="button" class="bl-item-menu" data-menu="config">⚙ Configurações</button>
+  </dialog>
+
+  <dialog id="bl_dChegadas" class="bl-dialog">
+    <h2>Chegadas e erros <button type="button" class="bl-icone" data-fechar>×</button></h2>
+    <div id="bl_chConf" class="bl-estado">…</div>
+    <div class="bl-linha"><button type="button" id="bl_chConferir">Conferir agora</button><button type="button" id="bl_chTrazer" hidden>Trazer agora</button></div>
+    <div id="bl_chLista"></div>
   </dialog>
 
   <dialog id="bl_dEstat" class="bl-dialog"><h2>Estatísticas <button type="button" class="bl-icone" data-fechar>×</button></h2><div id="bl_estat"></div></dialog>
@@ -215,6 +225,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
   desmontarBancoLaudos();
   acAtual = new AbortController();
   const { signal } = acAtual;
+  if (typeof window !== "undefined") window._blMontado = true;      // 2.14.0: a sincronização em segundo plano fica quieta
 
   const barraTopo = document.getElementById("nt_barra");
   const usaBarraTopo = !!barraTopo && getComputedStyle(barraTopo).display !== "none";      // no celular a barra de cima das Notas fica escondida
@@ -956,19 +967,26 @@ export async function montarBancoLaudos(raiz, host = {}) {
     let acordado = null;
     if (drive.configurado() && (!drive.conectado() || !drive.servidorConhecido())) { await drive.renovarServidor(); estadoNuvem(); }
     try { acordado = await navigator.wakeLock?.request("screen"); } catch {}
+    let onde = "extensão";
     try {
-      if (await procurarExtensao()) {
-        const x = await comExtensao(undefined, avisar);
-        if (x.trazidos) partes.push(`${x.trazidos} da extensão`);
-        if (x.levados || x.apagadosLa) partes.push(`${x.levados + x.apagadosLa} para a extensão`);
-      }
-      if (drive.conectado()) {
-        const n = await sincronizar(drive.adaptador, avisar);
-        if (n.recebidos) partes.push(`${n.recebidos} recebido(s)`);
-        if (n.enviados) partes.push(`${n.enviados} enviado(s)`);
-        if (n.imagens) partes.push(`${n.imagens} imagem(ns) enviada(s)`);
-        if (extensao() && n.recebidos) { const x = await comExtensao(undefined, avisar); if (x.levados) partes.push(`${x.levados} para a extensão`); }
-      }
+      await naVez(async () => {
+        let ext = null, nuvem = null;
+        if (await procurarExtensao()) {
+          const x = ext = await comExtensao(undefined, avisar);
+          if (x.trazidos) partes.push(`${x.trazidos} da extensão`);
+          if (x.levados || x.apagadosLa) partes.push(`${x.levados + x.apagadosLa} para a extensão`);
+        }
+        if (drive.conectado()) {
+          onde = "Google Drive";
+          const n = nuvem = await sincronizar(drive.adaptador, avisar);
+          if (n.recebidos) partes.push(`${n.recebidos} recebido(s)`);
+          if (n.enviados) partes.push(`${n.enviados} enviado(s)`);
+          if (n.imagens) partes.push(`${n.imagens} imagem(ns) enviada(s)`);
+          if (extensao() && n.recebidos) { onde = "extensão"; const x = await comExtensao(undefined, avisar); if (x.levados) partes.push(`${x.levados} para a extensão`); }
+        }
+        const ev = eventoDe({ ext, nuvem, onde: manual ? "Banco (botão)" : "Banco" });
+        if (ev) await registrar(ev);
+      });
       msg(partes.length ? `Sincronizado: ${partes.join(", ")}` : manual && drive.conectado() ? "Tudo sincronizado" : "");
       if (partes.length || manual) {
         await refazerResumos(false);
@@ -978,6 +996,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
         else if (manual || partes.some((p) => !/enviad|para a extensão/.test(p))) { const y = scrollY; await carregar(); await buscar(); if (!manual) scrollTo(0, y); }
       }
     } catch (e) {
+      if (!e.login) await registrar(eventoErro(e, onde));
       if (manual || !e.login) msg(e.login ? "Clique em ☁ para ligar o Google Drive" : `Não consegui sincronizar: ${e.message}`);
     } finally {
       acordado?.release().catch(() => {});
@@ -988,6 +1007,59 @@ export async function montarBancoLaudos(raiz, host = {}) {
   }
   const lendo = () => !!$("lista")?.querySelector(".bl-aberto:not(:empty)") || !!document.activeElement?.isContentEditable && rootEl.contains(document.activeElement);
   function agendarSincronia() { clearTimeout(tempoSinc); tempoSinc = setTimeout(() => sincronizarTudo(), 4000); }
+
+  // ---------- 2.14.0: Chegadas e erros ----------
+  const quando = (ms) => new Date(ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const dataLaudo = (d) => (/^\d{4}-\d{2}-\d{2}/.test(d || "") ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : esc(d || ""));
+  async function desenharChegadas() {
+    const l = await lerExtrato();
+    const chegadas = l.filter((x) => x.tipo === "chegada"), erros = l.filter((x) => x.tipo === "erro");
+    const ultimaExt = chegadas.find((x) => x.daExtensao);
+    const linhaCh = (x) => {
+      const p = [];
+      if (x.daExtensao) p.push(`<b>${x.daExtensao}</b> da extensão`);
+      if (x.doDrive) p.push(`${x.doDrive} do Google Drive`);
+      if (x.paraDrive) p.push(`${x.paraDrive} enviado(s) ao Drive`);
+      if (x.paraExtensao) p.push(`${x.paraExtensao} para a extensão`);
+      const lista = (x.laudos || []).map((r) => `<li>${esc(r.titulo || r.acc)}${r.data ? ` · ${dataLaudo(r.data)}` : ""}</li>`).join("");
+      const mais = x.daExtensao > (x.laudos || []).length ? `<li>e mais ${x.daExtensao - x.laudos.length}</li>` : "";
+      return `<li><b>${quando(x.em)}</b> · ${p.join(", ")}${x.onde ? ` <small>(${esc(x.onde)})</small>` : ""}${lista || mais ? `<ul>${lista}${mais}</ul>` : ""}</li>`;
+    };
+    $("chLista").innerHTML = `
+      <h3>Últimas chegadas</h3>
+      <p>${ultimaExt ? `Último laudo vindo da extensão: <b>${quando(ultimaExt.em)}</b>` : "Nenhum laudo veio da extensão neste aparelho desde que o extrato começou (versão 2.14.0)."}</p>
+      ${chegadas.length ? `<ul class="bl-extrato">${chegadas.slice(0, 40).map(linhaCh).join("")}</ul>` : ""}
+      <h3>Erros</h3>
+      ${erros.length ? `<ul class="bl-extrato">${erros.slice(0, 40).map((x) => `<li><b>${quando(x.em)}</b> · ${esc(x.onde || "")}: ${esc(x.msg)}</li>`).join("")}</ul>` : "<p>Nenhum erro registrado.</p>"}
+      <small>O extrato fica só neste aparelho. Os laudos da extensão chegam quando o Radio está aberto no mesmo PC e navegador dela.</small>`;
+  }
+  let faltam = [];
+  async function conferirExtensao() {
+    const el = $("chConf");
+    $("chTrazer").hidden = true;
+    el.textContent = "Procurando a extensão Copiar Laudos neste navegador…";
+    if (!(await procurarExtensao(1200))) { el.innerHTML = "A extensão Copiar Laudos <b>não está neste navegador</b>. Os laudos dela só chegam quando o Radio é aberto no PC onde ela está."; return; }
+    try {
+      const { laudos } = await pedirExtensao({ op: "listar" });
+      const locais = new Map((await db.todos()).map((r) => [r.acc, r]));
+      faltam = faltandoNoApp(laudos, locais);
+      el.innerHTML = faltam.length
+        ? `⚠ <b>${faltam.length}</b> de ${laudos.length} laudo(s) da extensão (versão ${esc(extensao())}) ainda não estão neste Banco.`
+        : `✓ Todos os ${laudos.length} laudo(s) da extensão (versão ${esc(extensao())}) já estão neste Banco.`;
+      $("chTrazer").hidden = !faltam.length;
+    } catch (e) {
+      el.innerHTML = `Não consegui conferir: ${esc(e.message)}`;
+      await registrar(eventoErro(e, "conferência"));
+      desenharChegadas();
+    }
+  }
+  $("chConferir").addEventListener("click", conferirExtensao, { signal });
+  $("chTrazer").addEventListener("click", async () => {
+    $("chTrazer").disabled = true;
+    try { await sincronizarTudo({ manual: true }); } finally { $("chTrazer").disabled = false; }
+    await desenharChegadas();
+    await conferirExtensao();
+  }, { signal });
 
   async function abrirConfig() {
     $("oResumo").checked = MOSTRAR_RESUMO;
@@ -1240,6 +1312,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
     $("mEstudo").textContent = estudo ? "ligado" : "desligado";
     const nl = todos.filter((ix) => ix.r.lixeiraEm).length;
     $("mLixeira").textContent = nl ? `${nl}` : "";
+    lerExtrato().then((l) => { const n = l.filter((x) => x.tipo === "erro" && Date.now() - x.em < 864e5).length; $("mChegadas").textContent = n ? `⚠ ${n} erro(s) hoje` : ""; }).catch(() => {});
     $("menu").showModal();
   }, opt);
   $("menu").addEventListener("click", async (e) => {
@@ -1252,6 +1325,7 @@ export async function montarBancoLaudos(raiz, host = {}) {
     if (m === "csv") exportarCsv();
     if (m === "pdf") exportarPdf();
     if (m === "lixeira") { vista = "lixeira"; nav = null; buscar(); }
+    if (m === "chegadas") { $("dChegadas").showModal(); desenharChegadas(); conferirExtensao(); }
     if (m === "filtradosLixeira") {
       const n = achados.length;
       if (!n || vista === "lixeira") return msg("Nenhum laudo na busca atual");

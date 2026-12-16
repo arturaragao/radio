@@ -11,17 +11,19 @@ export const CAMPOS_EDITAVEIS = ["pars", "texto", "normal", "etiquetas", "indica
 // ---------- conversa com a extensão (window.postMessage) ----------
 let versaoExt = "";
 let onNovos = null;
+const outrosNovos = new Set();       // 2.14.0: quem mais quer saber (sincronização em segundo plano fora do Banco)
 const esperando = new Map();
 let seq = 0;
 if (typeof window !== "undefined") {
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.de !== DE_EXT) return;
     if (e.data.tipo === "pronta") versaoExt = e.data.versao || "?";
-    else if (e.data.tipo === "novosLaudos") onNovos?.(e.data.novos || 0);
+    else if (e.data.tipo === "novosLaudos") { onNovos?.(e.data.novos || 0); for (const f of outrosNovos) { try { f(e.data.novos || 0); } catch {} } }
     else if (e.data.id && esperando.has(e.data.id)) { esperando.get(e.data.id)(e.data.resposta); esperando.delete(e.data.id); }
   });
 }
 export function aoChegarNovos(cb) { onNovos = typeof cb === "function" ? cb : null; }
+export function tambemAoChegarNovos(cb) { outrosNovos.add(cb); return () => outrosNovos.delete(cb); }
 export const extensao = () => versaoExt;
 export async function procurarExtensao(ms = 700) {
   if (versaoExt) return true;
@@ -56,11 +58,8 @@ async function dataUrlParaBlob(u) { return (await fetch(u)).blob(); }
 const blocos = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
 // ---------- sincronização app <-> extensão ----------
-// pedir(pedido) -> resposta (injetável para os testes)
-export async function comExtensao(pedir = pedirExtensao, aviso = () => {}) {
-  aviso("Conferindo o banco da extensão...");
-  const { laudos, apagados = [] } = await pedir({ op: "listar" });
-  const locais = new Map((await db.todos()).map((r) => [r.acc, r]));
+// o que vem da extensão, o que vai para ela e o que ela deve apagar (puro: os testes usam)
+export function planejar(laudos, locais) {
   const trazer = [], levar = [], apagarLa = {};
   for (const x of laudos) {
     const l = locais.get(x.acc);
@@ -69,6 +68,19 @@ export async function comExtensao(pedir = pedirExtensao, aviso = () => {}) {
     else if (l.apagado) apagarLa[x.acc] = m;
     else if (m > x.em) levar.push(l);
   }
+  return { trazer, levar, apagarLa };
+}
+// 2.14.0: conferência — laudos da extensão que ainda não estão (ou estão mais velhos) no Banco deste aparelho
+export function faltandoNoApp(laudos, locais) {
+  return laudos.filter((x) => { const l = locais.get(x.acc); return !l || (!l.apagado && x.em > conteudoDe(l)); }).map((x) => x.acc);
+}
+const resumoChegada = (r) => ({ acc: r.acc, titulo: r.titulo || r.desc || "", data: r.data || "", mod: r.mod || "" });
+// pedir(pedido) -> resposta (injetável para os testes)
+export async function comExtensao(pedir = pedirExtensao, aviso = () => {}) {
+  aviso("Conferindo o banco da extensão...");
+  const { laudos, apagados = [] } = await pedir({ op: "listar" });
+  const locais = new Map((await db.todos()).map((r) => [r.acc, r]));
+  const { trazer, levar, apagarLa } = planejar(laudos, locais);
   // apagados na página Banco da extensão: viram lápide aqui (só os que ainda não foram vistos)
   const vistos = new Set(await db.lerMeta("apagadosExtVistos", []));
   const naExt = new Set(laudos.map((x) => x.acc));
@@ -85,6 +97,7 @@ export async function comExtensao(pedir = pedirExtensao, aviso = () => {}) {
   await db.gravarMeta("apagadosExtVistos", [...vistos]);
 
   let trazidos = 0, imagens = 0;
+  const chegaram = [];
   for (const lote of blocos(trazer, 50)) {
     const { laudos: regs } = await pedir({ op: "laudos", accs: lote });
     for (const r of regs) {
@@ -104,6 +117,7 @@ export async function comExtensao(pedir = pedirExtensao, aviso = () => {}) {
         imagens += k;
       }
       await db.salvar(novo);
+      if (chegaram.length < 100) chegaram.push(resumoChegada(r));
       trazidos++;
       aviso(`Trazendo da extensão: ${trazidos} de ${trazer.length}...`);
     }
@@ -118,5 +132,11 @@ export async function comExtensao(pedir = pedirExtensao, aviso = () => {}) {
   }
   const nApagar = Object.keys(apagarLa).length;
   if (nApagar) await pedir({ op: "apagar", accs: Object.keys(apagarLa), em: apagarLa });
-  return { trazidos, imagens, levados, apagadosLa: nApagar, apagadosAqui };
+  // 2.14.0: avisa a extensão do que já está aqui (ela mostra no painel o que ainda falta vir para o Radio); extensão antiga ignora
+  try {
+    const agora = new Map((await db.todos()).map((r) => [r.acc, r]));
+    const ok = laudos.filter((x) => { const l = agora.get(x.acc); return l && !l.apagado && conteudoDe(l) >= x.em; }).map((x) => x.acc);
+    for (const lote of blocos(ok, 500)) await pedir({ op: "recebidos", accs: lote });
+  } catch {}
+  return { trazidos, imagens, levados, apagadosLa: nApagar, apagadosAqui, chegaram, naExtensao: laudos.length };
 }

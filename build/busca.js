@@ -361,3 +361,5 @@ if(typeof window!=='undefined'&&typeof window.addEventListener==='function')wind
   if(ehK&&e.target?.closest?.('.ProseMirror'))return;   // dentro do texto das Notas, Ctrl+K continua sendo link
   e.preventDefault();e.stopImmediatePropagation();bgAbre();
 },true);
+// 2.14.0: laudos da extensão Copiar Laudos chegam ao Banco com o Radio aberto em qualquer tela (não só no Banco de Laudos)
+if(typeof window!=='undefined'&&typeof document!=='undefined'&&!window.__blFundo){window.__blFundo=1;setTimeout(()=>{import('./laudos/lib/chegadas.js').then(m=>m.iniciarFundo()).catch(()=>{})},5000)}

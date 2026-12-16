@@ -9,3 +9,9 @@ test('2.13.2: arrasto usa etiqueta pequena, nunca o bloco inteiro, e limpa arras
   if (/setDragImage\(dom/.test(s)) throw new Error('ainda usa o bloco como imagem de arrasto');
   if (!/function ntDragEtiqueta/.test(s) || !/function ntFimArrastoPreso/.test(s)) throw new Error('falta etiqueta ou limpeza');
 });
+
+test('2.13.3: editor de recorte não usa a classe nt-rec do recuo (toggle recuado virava tela escura)', () => {
+  const fs = require('fs'), css = fs.readFileSync(__dirname + '/../build/notas.css', 'utf8');
+  for (const m of css.matchAll(/(^|[},\s])\.nt-rec\{([^}]*)\}/g)) if (/position:fixed/.test(m[2])) throw new Error('nt-rec com position:fixed');
+  if (!/\.nt-recorte\{position:fixed/.test(css)) throw new Error('falta .nt-recorte');
+});

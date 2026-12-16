@@ -1105,11 +1105,11 @@ async function ntRecorte(view,pos,imgEl){
   let bmp;
   try{bmp=await createImageBitmap(await (await fetch(imgEl.currentSrc||imgEl.src)).blob())}catch(e){toast('Não consegui abrir esta imagem para recortar.');return}
   let fonte=document.createElement('canvas');fonte.width=bmp.width;fonte.height=bmp.height;fonte.getContext('2d').drawImage(bmp,0,0);
-  const ov=document.createElement('div');ov.className='nt-rec';
-  ov.innerHTML='<div class="nt-rec-c"><canvas></canvas><div class="nt-rec-q"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>'
-    +'<div class="nt-rec-b">'+(view.state.doc.nodeAt(pos)?.attrs.orig?'<button type="button" data-a="orig" title="Volta para a imagem antes do recorte">Original</button>':'')+'<button type="button" data-a="aparar">Aparar bordas</button><button type="button" data-a="girar">Girar</button><button type="button" data-a="tudo">Imagem toda</button><button type="button" data-a="cancelar">Cancelar</button><button type="button" data-a="salvar" class="pri">Salvar</button></div>';
+  const ov=document.createElement('div');ov.className='nt-recorte';
+  ov.innerHTML='<div class="nt-recorte-c"><canvas></canvas><div class="nt-recorte-q"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>'
+    +'<div class="nt-recorte-b">'+(view.state.doc.nodeAt(pos)?.attrs.orig?'<button type="button" data-a="orig" title="Volta para a imagem antes do recorte">Original</button>':'')+'<button type="button" data-a="aparar">Aparar bordas</button><button type="button" data-a="girar">Girar</button><button type="button" data-a="tudo">Imagem toda</button><button type="button" data-a="cancelar">Cancelar</button><button type="button" data-a="salvar" class="pri">Salvar</button></div>';
   document.body.appendChild(ov);
-  const cv=ov.querySelector('canvas'),q=ov.querySelector('.nt-rec-q');
+  const cv=ov.querySelector('canvas'),q=ov.querySelector('.nt-recorte-q');
   let r,esc=1;
   const desenha=()=>{
     esc=Math.min(1,(innerWidth*0.92)/fonte.width,(innerHeight*0.78)/fonte.height);
@@ -1122,7 +1122,7 @@ async function ntRecorte(view,pos,imgEl){
   const fecha=()=>{ov.remove();removeEventListener('keydown',tecla,true)};
   const tecla=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fecha()}};addEventListener('keydown',tecla,true);
   let arr=null;
-  ov.querySelector('.nt-rec-c').addEventListener('pointerdown',e=>{
+  ov.querySelector('.nt-recorte-c').addEventListener('pointerdown',e=>{
     e.preventDefault();const b=cv.getBoundingClientRect(),px=(e.clientX-b.left)/esc,py=(e.clientY-b.top)/esc;
     const c=e.target.dataset?.c;
     arr={modo:c||(e.target===q&&!(r.w>=fonte.width-1&&r.h>=fonte.height-1)?'mover':'novo'),px,py,r0:{...r}};
@@ -1140,7 +1140,7 @@ async function ntRecorte(view,pos,imgEl){
     caixa();
   });
   ov.addEventListener('pointerup',()=>{arr=null});
-  ov.querySelector('.nt-rec-b').addEventListener('click',async e=>{
+  ov.querySelector('.nt-recorte-b').addEventListener('click',async e=>{
     const a=e.target.closest('button')?.dataset.a;if(!a)return;
     if(a==='cancelar')return fecha();
     if(a==='tudo'){tudo();caixa()}

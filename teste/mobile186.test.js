@@ -73,7 +73,7 @@ test('Radio 1.86 a 390x844',{timeout:150000},async t=>{
     const gap=await ev("document.querySelector('.nt-pm').firstElementChild.getBoundingClientRect().top-document.getElementById('nt_titulo').getBoundingClientRect().bottom");
     assert.ok(gap<=16,'espaco titulo-bloco '+gap);
     const g=await ev("(()=>{const d=document.querySelector('.nt-pm [data-type=details]'),sm=d.querySelector('summary'),r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()],u=rs[rs.length-1],s=d.querySelector('.nt-seta').getBoundingClientRect();return {y:u.top+u.height/2,xt:u.left+4,xv:Math.min(u.right+90,innerWidth-24),aberto:d.classList.contains('is-open'),seta:[s.width,s.height],sy:s.top+s.height/2}})()");
-    assert.ok(g.seta[0]>=44&&g.seta[1]>=44,'alvo do triangulo '+g.seta);
+    assert.ok(g.seta[0]>=28&&g.seta[1]>=44,'alvo do triangulo '+g.seta);   // 2.10.0: seta de 28 px + 16 px de toque a esquerda (::before) = 44
     assert.ok(Math.abs(g.sy-g.y)<=4,'1.88.0 (8): seta centrada na 1a linha do texto '+JSON.stringify(g));
     const aberto=()=>ev("document.querySelector('.nt-pm [data-type=details]').classList.contains('is-open')");
     const toque=async x=>{await C.mouse('mouseMoved',x,g.y);await C.mouse('mousePressed',x,g.y);await C.mouse('mouseReleased',x,g.y);await espera(250)};

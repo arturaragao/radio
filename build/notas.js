@@ -949,6 +949,11 @@ function ntImagem(){
         else if(!env&&ph)ph.remove();
       };
       let atual=node,limpaArrasto=null;pinta(node);
+      // 2.11.0: ✂ abre o editor de recorte (aparar bordas, girar, recortar)
+      const rec=document.createElement('span');rec.className='nt-img-rec';rec.contentEditable='false';rec.title='Recortar imagem';rec.textContent='✂';
+      rec.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation()});
+      rec.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const pos=typeof getPos==='function'?getPos():null;if(typeof pos==='number')ntRecorte(view,pos,img)});
+      wrap.appendChild(rec);
       for(const c of ['nw','ne','sw','se']){
         const h=document.createElement('span');h.className='nt-img-h';h.dataset.c=c;h.contentEditable='false';
         h.addEventListener('pointerdown',e=>{
@@ -990,9 +995,154 @@ function ntImagem(){
         });
         wrap.appendChild(h);
       }
-      return {dom:wrap,ignoreMutation:()=>true,stopEvent:e=>!!(e.target instanceof Element&&e.target.closest('.nt-img-h')),update(n){if(n.type!==atual.type)return false;if(n.attrs.src!==atual.attrs.src||n.attrs.largura!==atual.attrs.largura)pinta(n);atual=n;return true},destroy(){limpaArrasto?.();limpaArrasto=null}};
+      return {dom:wrap,ignoreMutation:()=>true,stopEvent:e=>!!(e.target instanceof Element&&e.target.closest('.nt-img-h,.nt-img-rec')),update(n){if(n.type!==atual.type)return false;if(n.attrs.src!==atual.attrs.src||n.attrs.largura!==atual.attrs.largura)pinta(n);atual=n;return true},destroy(){limpaArrasto?.();limpaArrasto=null}};
     }},
   }).configure({inline:false,allowBase64:false});
+}
+
+// 2.11.0: imagens grandes seguidas (2+) viram uma só com ‹ n/N ›; roda do mouse ou deslizar troca como num exame; ⊞ mostra todas
+const NT_CAR=()=>NT.carKey||(NT.carKey=new TT.pm.state.PluginKey('ntCarrossel'));
+function ntCarGrupos(doc){
+  const out=[];
+  doc.descendants((n,pos)=>{
+    if(!n.childCount||n.isTextblock)return;
+    let run=[];const fecha=()=>{if(run.length>1)out.push(run);run=[]};
+    n.forEach((f,off)=>{const p=pos+1+off;
+      if(f.type.name==='image'&&!(f.attrs.largura&&f.attrs.largura<=50))run.push({pos:p,size:f.nodeSize});else fecha()});
+    fecha();
+  });
+  return out;
+}
+function ntCarrosselExt(){
+  const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=NT_CAR();
+  const muda=(view,ini,i)=>view.dispatch(view.state.tr.setMeta(K,{ini,i}));
+  return TT.Extension.create({name:'ntCarrossel',addProseMirrorPlugins(){return [new Plugin({key:K,
+    state:{init:()=>({idx:{},todas:{}}),apply(tr,v){
+      let {idx,todas}=v;
+      if(tr.docChanged){const m=(o)=>{const r={};for(const k in o)r[tr.mapping.map(+k)]=o[k];return r};idx=m(idx);todas=m(todas)}
+      const me=tr.getMeta(K);
+      if(me){if('i' in me)idx={...idx,[me.ini]:me.i};if('todas' in me)todas={...todas,[me.ini]:me.todas}}
+      return {idx,todas};
+    }},
+    props:{
+      decorations(st){
+        const {idx,todas}=K.getState(st),d=[];
+        for(const run of ntCarGrupos(st.doc)){
+          const ini=run[0].pos,N=run.length,ab=!!todas[ini],i=Math.min(Math.max(idx[ini]||0,0),N-1);
+          if(!ab)run.forEach((r,j)=>d.push(Decoration.node(r.pos,r.pos+r.size,j===i?{class:'nt-car-at','data-car':String(ini)}:{class:'nt-car-oc'})));
+          const fim=run[N-1].pos+run[N-1].size;
+          d.push(Decoration.widget(fim,(view)=>{
+            const el=document.createElement('div');el.className='nt-car';el.contentEditable='false';
+            el.innerHTML=ab?'<button type="button" data-a="j" title="Juntar numa imagem só">⊟ juntar</button>'
+              :`<button type="button" data-a="-" aria-label="Anterior">‹</button><span>${i+1}/${N}</span><button type="button" data-a="+" aria-label="Próxima">›</button><button type="button" data-a="t" title="Ver todas">⊞</button>`;
+            el.addEventListener('mousedown',e=>e.preventDefault());
+            el.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;e.preventDefault();e.stopPropagation();
+              if(a==='t'||a==='j')view.dispatch(view.state.tr.setMeta(K,{ini,todas:a==='t'}));
+              else muda(view,ini,(i+(a==='+'?1:-1)+N)%N)});
+            return el;
+          },{side:1,key:`car${ini}-${i}-${N}-${ab}`,ignoreSelection:true,stopEvent:()=>true}));
+        }
+        return DecorationSet.create(st.doc,d);
+      },
+      handleDOMEvents:{
+        wheel(view,e){
+          const w=e.target instanceof Element&&e.target.closest('.nt-car-at');if(!w||e.ctrlKey)return false;
+          const ini=+w.dataset.car,run=ntCarGrupos(view.state.doc).find(r=>r[0].pos===ini);if(!run)return false;
+          e.preventDefault();
+          const ac=(w._acc||0)+(e.deltaMode?e.deltaY*40:e.deltaY);
+          if(Math.abs(ac)<40){w._acc=ac;return true}
+          w._acc=0;const i=K.getState(view.state).idx[ini]||0,ni=Math.min(Math.max(i+Math.sign(ac),0),run.length-1);
+          if(ni!==i)muda(view,ini,ni);
+          return true;
+        },
+        touchstart(view,e){const w=e.target instanceof Element&&e.target.closest('.nt-car-at');if(w&&e.touches.length===1)w._tx=[e.touches[0].clientX,e.touches[0].clientY];return false},
+        touchend(view,e){
+          const w=e.target instanceof Element&&e.target.closest('.nt-car-at');if(!w?._tx)return false;
+          const t=e.changedTouches[0],dx=t.clientX-w._tx[0],dy=t.clientY-w._tx[1];w._tx=null;
+          if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.5)return false;
+          const ini=+w.dataset.car,run=ntCarGrupos(view.state.doc).find(r=>r[0].pos===ini);if(!run)return false;
+          const i=K.getState(view.state).idx[ini]||0;muda(view,ini,(i+(dx<0?1:-1)+run.length)%run.length);return true;
+        },
+      },
+    }})]}});
+}
+
+// 2.11.0: editor de recorte — arrastar para marcar, cantos para ajustar, aparar bordas escuras, girar; salva como imagem nova (Ctrl+Z volta)
+async function ntRecorte(view,pos,imgEl){
+  let bmp;
+  try{bmp=await createImageBitmap(await (await fetch(imgEl.currentSrc||imgEl.src)).blob())}catch(e){toast('Não consegui abrir esta imagem para recortar.');return}
+  let fonte=document.createElement('canvas');fonte.width=bmp.width;fonte.height=bmp.height;fonte.getContext('2d').drawImage(bmp,0,0);
+  const ov=document.createElement('div');ov.className='nt-rec';
+  ov.innerHTML='<div class="nt-rec-c"><canvas></canvas><div class="nt-rec-q"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>'
+    +'<div class="nt-rec-b"><button type="button" data-a="aparar">Aparar bordas</button><button type="button" data-a="girar">Girar</button><button type="button" data-a="tudo">Imagem toda</button><button type="button" data-a="cancelar">Cancelar</button><button type="button" data-a="salvar" class="pri">Salvar</button></div>';
+  document.body.appendChild(ov);
+  const cv=ov.querySelector('canvas'),q=ov.querySelector('.nt-rec-q');
+  let r,esc=1;
+  const desenha=()=>{
+    esc=Math.min(1,(innerWidth*0.92)/fonte.width,(innerHeight*0.78)/fonte.height);
+    cv.width=Math.round(fonte.width*esc);cv.height=Math.round(fonte.height*esc);
+    cv.getContext('2d').drawImage(fonte,0,0,cv.width,cv.height);caixa();
+  };
+  const caixa=()=>Object.assign(q.style,{left:r.x*esc+'px',top:r.y*esc+'px',width:r.w*esc+'px',height:r.h*esc+'px'});
+  const tudo=()=>{r={x:0,y:0,w:fonte.width,h:fonte.height}};
+  tudo();desenha();
+  const fecha=()=>{ov.remove();removeEventListener('keydown',tecla,true)};
+  const tecla=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fecha()}};addEventListener('keydown',tecla,true);
+  let arr=null;
+  ov.querySelector('.nt-rec-c').addEventListener('pointerdown',e=>{
+    e.preventDefault();const b=cv.getBoundingClientRect(),px=(e.clientX-b.left)/esc,py=(e.clientY-b.top)/esc;
+    const c=e.target.dataset?.c;
+    arr={modo:c||(e.target===q&&!(r.w>=fonte.width-1&&r.h>=fonte.height-1)?'mover':'novo'),px,py,r0:{...r}};
+    if(arr.modo==='novo')r={x:px,y:py,w:1,h:1};
+    e.target.setPointerCapture?.(e.pointerId);
+  });
+  ov.addEventListener('pointermove',e=>{
+    if(!arr)return;const b=cv.getBoundingClientRect(),W=fonte.width,H=fonte.height;
+    const px=Math.min(Math.max((e.clientX-b.left)/esc,0),W),py=Math.min(Math.max((e.clientY-b.top)/esc,0),H),o=arr.r0;
+    if(arr.modo==='mover'){r.x=Math.min(Math.max(o.x+px-arr.px,0),W-o.w);r.y=Math.min(Math.max(o.y+py-arr.py,0),H-o.h)}
+    else{let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;
+      if(arr.modo==='novo'){x1=arr.px;y1=arr.py;x2=px;y2=py}
+      else{if(arr.modo.includes('w'))x1=px;if(arr.modo.includes('e'))x2=px;if(arr.modo.includes('n'))y1=py;if(arr.modo.includes('s'))y2=py}
+      r={x:Math.min(x1,x2),y:Math.min(y1,y2),w:Math.max(Math.abs(x2-x1),8),h:Math.max(Math.abs(y2-y1),8)}}
+    caixa();
+  });
+  ov.addEventListener('pointerup',()=>{arr=null});
+  ov.querySelector('.nt-rec-b').addEventListener('click',async e=>{
+    const a=e.target.closest('button')?.dataset.a;if(!a)return;
+    if(a==='cancelar')return fecha();
+    if(a==='tudo'){tudo();caixa()}
+    if(a==='aparar'){r=ntBordasUteis(fonte);caixa()}
+    if(a==='girar'){const g=document.createElement('canvas');g.width=fonte.height;g.height=fonte.width;const x=g.getContext('2d');x.translate(g.width,0);x.rotate(Math.PI/2);x.drawImage(fonte,0,0);fonte=g;tudo();desenha()}
+    if(a==='salvar'){
+      const o=document.createElement('canvas');o.width=Math.round(r.w);o.height=Math.round(r.h);
+      o.getContext('2d').drawImage(fonte,r.x,r.y,r.w,r.h,0,0,o.width,o.height);
+      const blob=await new Promise(res=>o.toBlob(res,'image/jpeg',0.9));fecha();
+      if(blob)ntTrocaImagem(view,pos,blob);
+    }
+  });
+}
+// retângulo sem as bordas escuras/uniformes (fundo preto do Radiopaedia etc.), com 2% de folga
+function ntBordasUteis(cv){
+  const W=cv.width,H=cv.height,k=Math.min(1,400/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d');x.drawImage(cv,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,lum=(i)=>(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11);
+  const util=(a,b,c,e)=>{let n=0,tot=0;for(let yy=b;yy<e;yy++)for(let xx=a;xx<c;xx++){tot++;if(lum((yy*w+xx)*4)>28)n++}return n/Math.max(tot,1)>0.02};
+  let x1=0,x2=w,y1=0,y2=h;
+  while(x1<x2-1&&!util(x1,y1,x1+1,y2))x1++;while(x2>x1+1&&!util(x2-1,y1,x2,y2))x2--;
+  while(y1<y2-1&&!util(x1,y1,x2,y1+1))y1++;while(y2>y1+1&&!util(x1,y2-1,x2,y2))y2--;
+  const m=Math.round(Math.max(w,h)*0.02);x1=Math.max(0,x1-m);y1=Math.max(0,y1-m);x2=Math.min(w,x2+m);y2=Math.min(h,y2+m);
+  return {x:x1/k,y:y1/k,w:(x2-x1)/k,h:(y2-y1)/k};
+}
+async function ntTrocaImagem(view,pos,blob){
+  const nome='nota-'+smId()+'.jpg';
+  await ntImgSalvaCache(nome,blob);ntImgMarcaEnvio(nome,true);
+  const cur=view.state.doc.nodeAt(pos);if(cur?.type.name!=='image'){ntImgMarcaEnvio(nome,false);return}
+  view.dispatch(view.state.tr.setNodeMarkup(pos,undefined,{...cur.attrs,src:'./img/'+nome}));
+  try{
+    const nf=await ntImgEnvia(blob,nome);
+    if(nf&&nf!==nome){const tr=view.state.tr;let t=false;view.state.doc.descendants((n,np)=>{if(n.type.name==='image'&&n.attrs.src==='./img/'+nome){tr.setNodeMarkup(np,undefined,{...n.attrs,src:'./img/'+nf});t=true}});if(t)view.dispatch(tr)}
+    ntImgPendMarca(nome,false);ntImgMarcaEnvio(nome,false);
+  }catch(e){ntImgMarcaEnvio(nome,false);if(e?.chave){toast('A chave do GitHub foi recusada (401).');return}ntImgPendMarca(nome,true);toast('Imagem salva neste aparelho; será enviada assim que conectar.')}
 }
 
 function ntDestaque(){
@@ -2260,7 +2410,7 @@ function ntExtensoes(c){
     E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode.configure({notAfter:['paragraph','image']}),
     E.Placeholder.configure({placeholder:({node})=>node.type.name==='detailsSummary'?'Toggle':node.type.name==='heading'?'Título':"Digite '/' para ver os comandos"}),
     ntIds(),ntRecuoExt(),ntLinkPgCartaoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),
-    TT.Extension.create({name:'envioImagem',addProseMirrorPlugins(){return [ntPluginEnvio()]}}),ntColaCursorExt()];
+    TT.Extension.create({name:'envioImagem',addProseMirrorPlugins(){return [ntPluginEnvio()]}}),ntColaCursorExt(),ntCarrosselExt()];
 }
 // Separa os blocos que o editor aceita dos inválidos (plano corrompido): um bloco ruim não derruba a aba nem apaga as outras notas.
 function ntValidos(blocos){

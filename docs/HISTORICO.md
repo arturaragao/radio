@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.13.1 — 16/12/2026
+
+- Radio 2.13.1: carrossel de imagens não pisca na primeira troca
+
 ### 2.13.0 — 16/12/2026
 
 - Radio 2.13.0: imagens das Notas abrem na hora (pré-carga de todas as imagens da página, toggle passa à frente)

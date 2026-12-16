@@ -15,3 +15,10 @@ test('2.13.3: editor de recorte não usa a classe nt-rec do recuo (toggle recuad
   for (const m of css.matchAll(/(^|[},\s])\.nt-rec\{([^}]*)\}/g)) if (/position:fixed/.test(m[2])) throw new Error('nt-rec com position:fixed');
   if (!/\.nt-recorte\{position:fixed/.test(css)) throw new Error('falta .nt-recorte');
 });
+
+test('2.13.4: lateral com Atlas fechado, Atlas na ordem das pastas e segurar-arrastar no toque', () => {
+  const s = require('fs').readFileSync(__dirname + '/../build/notas.js', 'utf8');
+  if (/new Set\(\['atlas-vivo-pasta'/.test(s)) throw new Error('Atlas ainda abre sozinho');
+  if (!/function ntToqueFim/.test(s) || !/ntAtlasOrdem/.test(s)) throw new Error('falta arrasto no toque ou ordem do Atlas');
+  if (/nt-pt:not\(\.nt-pt-atlas\)/.test(s)) throw new Error('Atlas ainda fora da reordenação');
+});

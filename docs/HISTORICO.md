@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.12.0 — 16/12/2026
+
+- Radio 2.12.0: Notas — recorte rente ao conteúdo, imagem original guardada (botão Original) e carrossel com ícones novos
+
 ### 2.11.0 — 16/12/2026
 
 - Radio 2.11.0: Notas — imagens seguidas viram carrossel (setas, contador, roda do mouse) e editor de recorte

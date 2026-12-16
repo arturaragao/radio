@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.13.0 — 16/12/2026
+
+- Radio 2.13.0: imagens das Notas abrem na hora (pré-carga de todas as imagens da página, toggle passa à frente)
+
 ### 2.12.0 — 16/12/2026
 
 - Radio 2.12.0: Notas — recorte rente ao conteúdo, imagem original guardada (botão Original) e carrossel com ícones novos

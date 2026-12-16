@@ -21,7 +21,8 @@ Fonte da verdade do projeto: `CLAUDE.md` do repo PRIVADO de dados (questões e p
 - Quiz: antes de responder, nenhuma classificação visível; depois, classificação do banco (`tags`/`cl`) e `pr_tags` em blocos separados. Painel/estatísticas/RI usam `ar` e `tags`/`cl`, nunca `pr_tags`.
 - Prova fixa em 12/12/2026; RI fixa em 50 por dia; app abre em Notas.
 - Tema Sépia nítido (claro e escuro) com contraste WCAG >=4,5; nome "Radio" (chaves/repos/caminhos NÃO renomeados).
-- [stated] Notas, toggles aninhados (2.10.0, 16/12/2026): o texto não pode ir afinando para a direita a cada nível. Conteúdo do toggle volta para baixo da seta (18 px por nível no celular, 20 no PC) e o nível aparece numa linha fina à esquerda com cor por nível (marrom, verde, azul, rosa, repete); seta de 28 px no celular com toque de 44 px. CSS no fim de `build/notas.css`.
+- [stated] Notas, toggles aninhados (2.10.0-2.10.1, 16/12/2026): o texto não pode ir afinando para a direita a cada nível. Conteúdo do toggle volta para baixo da seta (12 px por nível no celular, 14 no PC) e o nível aparece numa linha de 1 px bem sutil à esquerda com tom por nível (marrom, verde, azul, rosa, repete); seta de 28 px no celular com toque de 44 px. CSS no fim de `build/notas.css`.
+- [stated] Notas no celular (2.10.1): pastas da barra lateral começam todas fechadas (no PC, Atlas e Laudos abertas).
 - Notas: nunca perder texto (união de blocos por id, página vazia nunca sobrescreve remoto); toggle aberto/fechado fica só no aparelho.
 - Sem depurar por navegador/site; teste com dados fictícios (`teste/servidor.js --simulado`).
 

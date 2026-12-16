@@ -1,4 +1,4 @@
-// Banco CBR app 2.10.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.10.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -5521,7 +5521,8 @@ function ntPastaAlterna(id){if(!(NT.pastasAbertas instanceof Set))ntPastasAberta
 function ntPastasAbertasInit(){
   const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const l=ntPastas().find(p=>norm(p.titulo)==='laudos');
-  NT.pastasAbertas=new Set(['atlas-vivo-pasta',...(l?[l.id]:[])]);
+  // 2.10.1: no celular todas as pastas da lateral começam fechadas (Artur, 16/12/2026); no computador Atlas e Laudos começam abertas
+  NT.pastasAbertas=matchMedia('(max-width:700px)').matches?new Set():new Set(['atlas-vivo-pasta',...(l?[l.id]:[])]);
   return NT.pastasAbertas;
 }
 function ntPastaMove(id,ref,depois){ntPastasMuda(l=>{const a=l.find(p=>p.id===id);if(!a)return;const sec=l.filter(p=>p.id!==id).sort(ntPgOrdem);let i=sec.findIndex(p=>p.id===ref);if(i<0)i=sec.length;else if(depois)i++;sec.splice(i,0,a);sec.forEach((p,n)=>{if(p.ordem!==(n+1)*10){p.ordem=(n+1)*10;p.atualizado=ntAgora()}})})}

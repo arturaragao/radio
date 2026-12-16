@@ -561,10 +561,11 @@ body .nt-barra-l{padding:0}
 /* 2.9.0: imagens com até 50% ficam uma ao lado da outra */
 .nt-img-wrap.lado{display:inline-block;vertical-align:top;margin:6px 6px 6px 0}
 
-/* 2.10.0: toggles aninhados sem "escada" — o conteudo do toggle volta para baixo da seta (recuo pequeno e fixo por nivel)
-   e o nivel aparece numa linha fina a esquerda, com cor por nivel (marrom, verde, azul, rosa, e repete). Vale p/ celular e PC. */
-.nt-pm{--ntg1:color-mix(in srgb,var(--pri) 60%,transparent);--ntg2:color-mix(in srgb,var(--ntc-verde,#1b7a43) 50%,transparent);--ntg3:color-mix(in srgb,var(--ntc-azul,#1463b8) 45%,transparent);--ntg4:color-mix(in srgb,var(--ntc-rosa,#c4236d) 45%,transparent)}
-.nt-pm [data-type="details"]>.nt-tgl-c>[data-type="detailsContent"]{margin-left:-13px;padding:0 0 2px 7px;border-left:2px solid var(--ntg1);border-radius:0 0 0 2px}
+/* 2.10.0/2.10.1: toggles aninhados sem "escada" — o conteudo do toggle volta para baixo da seta (recuo pequeno e fixo por nivel)
+   e o nivel aparece numa linha bem fina e discreta a esquerda, com tom por nivel (marrom, verde, azul, rosa, e repete). Celular e PC.
+   2.10.1 (Artur): linhas mais finas e sutis; recuo ~12 px por nivel no celular e 14 px no PC. */
+.nt-pm{--ntg1:color-mix(in srgb,var(--pri) 32%,transparent);--ntg2:color-mix(in srgb,var(--ntc-verde,#1b7a43) 28%,transparent);--ntg3:color-mix(in srgb,var(--ntc-azul,#1463b8) 26%,transparent);--ntg4:color-mix(in srgb,var(--ntc-rosa,#c4236d) 26%,transparent)}
+.nt-pm [data-type="details"]>.nt-tgl-c>[data-type="detailsContent"]{margin-left:-15px;padding:0 0 2px 4px;border-left:1px solid var(--ntg1)}
 .nt-pm [data-type="detailsContent"] [data-type="detailsContent"]{border-left-color:var(--ntg2)}
 .nt-pm [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"]{border-left-color:var(--ntg3)}
 .nt-pm [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"]{border-left-color:var(--ntg4)}
@@ -578,12 +579,12 @@ body .nt-barra-l{padding:0}
   .nt-pm .nt-seta::after{content:"\25B6";display:block;font-size:.85rem;line-height:1;transition:transform .12s}
   .nt-pm .is-open>.nt-seta{transform:none}
   .nt-pm .is-open>.nt-seta::after{transform:rotate(90deg)}
-  /* cada nivel anda so 18 px (antes 44) */
-  .nt-pm [data-type="details"]>.nt-tgl-c>[data-type="detailsContent"]{margin-left:-16px;padding-left:4px}
+  /* cada nivel anda so 12 px (antes 44): conteudo comeca 8 px apos a borda da seta, linha de 1 px, 3 px de folga */
+  .nt-pm [data-type="details"]>.nt-tgl-c>[data-type="detailsContent"]{margin-left:-20px;padding-left:3px}
   /* listas: recuo menor no celular, menor ainda quando uma lista esta dentro de outra */
-  .nt-pm ul,.nt-pm ol{padding-left:1.35em}
-  .nt-pm li ul,.nt-pm li ol{padding-left:1.15em}
+  .nt-pm ul,.nt-pm ol{padding-left:1.3em}
+  .nt-pm li ul,.nt-pm li ol{padding-left:1.05em}
   .nt-pm ul[data-type="taskList"]{padding-left:2px}
-  .nt-pm .nt-rec{margin-left:calc(var(--rec,0)*18px)!important}
+  .nt-pm .nt-rec{margin-left:calc(var(--rec,0)*14px)!important}
 }
 @media(prefers-reduced-motion:reduce){.nt-pm .nt-seta::after{transition:none}}

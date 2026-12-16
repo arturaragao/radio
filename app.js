@@ -1,4 +1,4 @@
-// Banco CBR app 2.13.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.13.1 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3827,9 +3827,20 @@ const NT_ICO=(()=>{const v=d=>`<svg viewBox="0 0 24 24" width="16" height="16" f
   return {esq:v('<path d="M15 6l-6 6 6 6"/>'),dir:v('<path d="M9 6l6 6-6 6"/>'),
     grade:v('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
     junta:v('<rect x="5" y="7" width="14" height="10" rx="2"/><path d="M8 4h8M8 20h8"/>')}})();
+// 2.13.1: decodifica de antemão as imagens escondidas do mesmo carrossel (display:none adia a decodificação até a 1ª troca)
+function ntCarDecodifica(view,ini){
+  const run=ntCarGrupos(view.state.doc).find(r=>r[0].pos===ini);if(!run)return;
+  for(const r of run){const img=view.nodeDOM(r.pos)?.querySelector?.('img');if(img&&!img.dataset.ntDec&&img.decode){img.dataset.ntDec='0';img.decode().then(()=>{img.dataset.ntDec='1'}).catch(()=>{delete img.dataset.ntDec})}}
+}
 function ntCarrosselExt(){
   const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=NT_CAR();
-  const muda=(view,ini,i)=>view.dispatch(view.state.tr.setMeta(K,{ini,i}));
+  // 2.13.1: troca só depois de a imagem de destino estar decodificada (a 1ª troca piscava); espera no máximo 400 ms
+  const muda=(view,ini,i)=>{
+    const run=ntCarGrupos(view.state.doc).find(r=>r[0].pos===ini),img=run?.[i]&&view.nodeDOM(run[i].pos)?.querySelector?.('img');
+    const vai=()=>{if(view.isDestroyed)return;const r2=ntCarGrupos(view.state.doc).find(r=>r[0].pos===ini);if(r2&&i<r2.length)view.dispatch(view.state.tr.setMeta(K,{ini,i}))};
+    if(!img?.decode||img.dataset.ntDec==='1')return vai();
+    Promise.race([img.decode().then(()=>{img.dataset.ntDec='1'}).catch(()=>{}),new Promise(r=>setTimeout(r,400))]).then(vai);
+  };
   return TT.Extension.create({name:'ntCarrossel',addProseMirrorPlugins(){return [new Plugin({key:K,
     state:{init:()=>({idx:{},todas:{}}),apply(tr,v){
       let {idx,todas}=v;
@@ -3859,6 +3870,11 @@ function ntCarrosselExt(){
         return DecorationSet.create(st.doc,d);
       },
       handleDOMEvents:{
+        mouseover(view,e){
+          let w=e.target instanceof Element&&e.target.closest('.nt-car-at, .nt-car');
+          if(w?.classList.contains('nt-car'))while(w&&!w.dataset?.car)w=w.previousElementSibling;
+          if(w?.dataset?.car&&!w._ntDec){w._ntDec=1;ntCarDecodifica(view,+w.dataset.car)}
+          return false},
         wheel(view,e){
           const w=e.target instanceof Element&&e.target.closest('.nt-car-at');if(!w||e.ctrlKey)return false;
           const ini=+w.dataset.car,run=ntCarGrupos(view.state.doc).find(r=>r[0].pos===ini);if(!run)return false;
@@ -3869,7 +3885,7 @@ function ntCarrosselExt(){
           if(ni!==i)muda(view,ini,ni);
           return true;
         },
-        touchstart(view,e){const w=e.target instanceof Element&&e.target.closest('.nt-car-at');if(w&&e.touches.length===1)w._tx=[e.touches[0].clientX,e.touches[0].clientY];return false},
+        touchstart(view,e){const w=e.target instanceof Element&&e.target.closest('.nt-car-at');if(w?.dataset?.car&&!w._ntDec){w._ntDec=1;ntCarDecodifica(view,+w.dataset.car)}if(w&&e.touches.length===1)w._tx=[e.touches[0].clientX,e.touches[0].clientY];return false},
         touchend(view,e){
           const w=e.target instanceof Element&&e.target.closest('.nt-car-at');if(!w?._tx)return false;
           const t=e.changedTouches[0],dx=t.clientX-w._tx[0],dy=t.clientY-w._tx[1];w._tx=null;

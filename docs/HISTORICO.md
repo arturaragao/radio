@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.13.4 — 16/12/2026
+
+- Notas 2.13.4: lateral com Atlas fechado, Atlas reordenável e segurar-arrastar no celular
+
 ### 2.13.3 — 16/12/2026
 
 - Notas 2.13.3: editor de recorte com classe própria (toggle recuado virava camada escura fixa)

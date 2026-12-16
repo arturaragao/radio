@@ -1,6 +1,6 @@
 // Service worker do Banco CBR: guarda o app para abrir sem internet e serve as imagens (./img/<arquivo>)
 // lendo do repositório privado com a chave do aparelho. Imagem vista uma vez fica no aparelho.
-const VERSAO = "bcbr-2.12.0";
+const VERSAO = "bcbr-2.13.0";
 const APP = ["./", "./index.html", "./shim.js", "./app.js", "./vendor/tiptap.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-mask.png", "./apple-touch-icon.png",
   "./laudos/config.js", "./laudos/laudos-app.js", "./laudos/notas-laudos.js", "./laudos/ui/visor.js",
   "./laudos/lib/aprendizado.js", "./laudos/lib/areas.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
@@ -26,7 +26,7 @@ async function token() { const c = await caches.open("bcbr-cfg"); const r = awai
 async function authProxy() { try { const c = await caches.open("bcbr-cfg"); const r = await c.match("./__auth"); return r ? r.json() : null; } catch (e) { return null; } }
 // 1.79 (cota do GitHub): imagem fora da API REST. Cache-first permanente com UMA chave canônica (NFC, sem query); ausente: (a) servidor local do PC
 // (scripts/servidor_local.py, 127.0.0.1:8765, detectado em 300 ms), (b) raw.githubusercontent.com com a chave, (c) API contents só como último recurso, com orçamento por hora.
-const PORTA_LOCAL = 8765, ORCAMENTO_API_HORA = 300;
+const PORTA_LOCAL = 8765, ORCAMENTO_API_HORA = 1200;   // 2.13.0: páginas com muitas imagens (a pré-carga baixa todas de uma vez, uma única vez)
 let localAte = 0, localOk = false, localProm = null, rawBloqueadoAte = 0, apiUsos = [];
 const imgEmVoo = new Map();
 async function servidorLocal() {

@@ -1,4 +1,4 @@
-// Banco CBR app 2.12.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.13.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3010,7 +3010,7 @@ function ntLazyTr(c,state,tr,{de=0,ate=1e9,id=null,raso=false}={}){
   if(!alvos.length)return false;
   const sch=state.schema;
   for(const [pos,n,i] of alvos.reverse()){
-    let js=c.lazy.get(i);c.lazy.delete(i);
+    let js=c.lazy.get(i);ntPreToggle(c,i);c.lazy.delete(i);
     if(raso){const v=new Set([...c.lazy.keys(),i]);js=js.map(x=>ntLazyPoda(c,x,v))}
     const ini=pos+1+n.firstChild.nodeSize+1;
     tr.replaceWith(ini,ini+n.lastChild.content.size,js.map(j=>sch.nodeFromJSON(j)));
@@ -3629,13 +3629,26 @@ function ntImgSelEnter(v){
 }
 // 1.86.0: pre-carrega (decodifica em segundo plano) as imagens da pagina aberta; os nos da imagem usam o mesmo arquivo ja em cache
 const NT_PRE_IMGS=new Set();
-function ntPreImgs(c){
-  try{
-    let n=0;for(const x of ntImgsPagina(c)){
-      if(!x.src||NT_PRE_IMGS.has(x.src))continue;NT_PRE_IMGS.add(x.src);
-      const i=new Image();i.decoding='async';try{i.fetchPriority=n<4?'high':'low'}catch(e){}i.src=x.src;if(++n>=12)break;
-    }
-  }catch(e){}
+// 2.13.0: fila única de pré-carga: TODAS as imagens da página aberta, 6 por vez; o toggle que o usuário vai abrir passa à frente
+const NT_FILA=[],NT_FILA_VIVAS=new Set();
+function ntPreUrl(s){const nome=ntNomeImg(s);return (nome&&window.BCBR?.imgPronta?.(nome))||s||''}
+function ntPreFila(srcs,frente){
+  const us=[...new Set(srcs.map(ntPreUrl).filter(Boolean))],novos=[];
+  for(const u of us){const k=NT_FILA.indexOf(u);if(k>=0&&frente)NT_FILA.splice(k,1);else if(NT_PRE_IMGS.has(u))continue;NT_PRE_IMGS.add(u);novos.push(u)}
+  frente?NT_FILA.unshift(...novos):NT_FILA.push(...novos);
+  ntPreAnda();
+}
+function ntPreAnda(){
+  while(NT_FILA_VIVAS.size<6&&NT_FILA.length){
+    const u=NT_FILA.shift(),i=new Image();NT_FILA_VIVAS.add(i);
+    const fim=()=>{NT_FILA_VIVAS.delete(i);ntPreAnda()};
+    i.decoding='async';i.onload=()=>{(i.decode?i.decode():Promise.resolve()).catch(()=>{}).then(fim)};i.onerror=fim;i.src=u;
+  }
+}
+function ntPreImgs(c){try{ntPreFila(ntImgsPagina(c).map(x=>x.src),false)}catch(e){}}
+// imagens guardadas (ainda não montadas) de um toggle: pré-carrega antes do clique (passar o mouse ou encostar o dedo)
+function ntPreToggle(c,id){
+  try{const js=c?.lazy?.get(id);if(!js)return;const out=[],anda=o=>{if(!o||typeof o!=='object')return;if(o.type==='image'&&o.attrs?.src)out.push(o.attrs.src);for(const v of Array.isArray(o)?o:Object.values(o))anda(v)};anda(js);if(out.length)ntPreFila(out,true)}catch(e){}
 }// 1.86.0: celular — tocar na area vazia da linha do toggle (a direita do texto) abre/fecha; tocar no texto continua editando
 function ntTglAreaLivre(sm,clientX,clientY){
   const r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()].filter(x=>x.width>0),ult=rs[rs.length-1];
@@ -5272,7 +5285,9 @@ function ntEditor(c,blocos,aoMudar){
         return false},
       handleKeyDown:(v,e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&ntImgSelEnter(v)){e.preventDefault();return true}if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
       handleDOMEvents:{
+        mouseover:(v,e)=>{const d=c.lazy?.size&&e.target.closest?.('summary, .nt-seta')?.closest?.('[data-type="details"]');if(d?.dataset?.id)ntPreToggle(c,d.dataset.id);return false},   // 2.13.0
         pointerdown:(v,e)=>{
+          {const d=c.lazy?.size&&e.target.closest?.('[data-type="details"]');if(d?.dataset?.id)ntPreToggle(c,d.dataset.id)}
           if(c._pgClique?.timer)clearTimeout(c._pgClique.timer);
           c._pgClique=null;
           if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return false;

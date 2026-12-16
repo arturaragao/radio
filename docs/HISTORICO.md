@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.13.2 — 16/12/2026
+
+- Notas 2.13.2: arrasto do bloco com etiqueta pequena e limpeza de arrasto preso (tela escura ao abrir toggle)
+
 ### 2.13.1 — 16/12/2026
 
 - Radio 2.13.1: carrossel de imagens não pisca na primeira troca

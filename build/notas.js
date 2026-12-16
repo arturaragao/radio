@@ -1662,6 +1662,24 @@ function ntLimpaAlvoBloco(){
   if(typeof document==='undefined')return;
   document.querySelectorAll('.alvo-bloco').forEach(x=>x.classList.remove('alvo-bloco'));
 }
+// 2.13.2: imagem de arrasto sempre pequena (nunca o bloco inteiro) e limpeza se o navegador não mandar dragend.
+function ntDragEtiqueta(e,txt){
+  try{
+    const t=String(txt||'').replace(/\s+/g,' ').trim(),b=document.createElement('div');
+    b.textContent='⋮⋮ '+(t.length>40?t.slice(0,40)+'…':t||'bloco');
+    b.style.cssText='position:fixed;top:-9999px;left:-9999px;max-width:320px;white-space:nowrap;overflow:hidden;padding:6px 12px;border-radius:8px;background:var(--card,#fff);color:var(--tx,#222);border:1px solid var(--pri,#3b82f6);font:600 13px sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.22)';
+    document.body.appendChild(b);e.dataTransfer.setDragImage(b,14,14);setTimeout(()=>b.remove(),0);
+  }catch(x){}
+}
+function ntFimArrastoPreso(){
+  if(!NT_DRAG_BLOCO&&!document.querySelector('.nt-arrastando'))return;
+  const c=NT_DRAG_BLOCO?.c;NT_DRAG_BLOCO=null;ntLimpaDropVisual();
+  for(const x of [c,NT,NP]){if(x?.ed?.view){x.ed.view.dragging=null;x.grupoArrasto=null}}
+}
+if(typeof window!=='undefined'){
+  for(const ev of ['drop','dragend','pointerup','mouseup','blur'])window.addEventListener(ev,()=>setTimeout(ntFimArrastoPreso,0),true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)ntFimArrastoPreso()});
+}
 function ntLimpaDropVisual(c){
   ntLimpaAlvoToggle();
   ntLimpaAlvoBloco();
@@ -2376,18 +2394,13 @@ function ntAlca(c){
     if(posicoes.length>1){
       const v=c.ed.view,{Slice,Fragment}=TT.pm.model;
       c.grupoArrasto=posicoes.slice();v.dragging={slice:new Slice(Fragment.from(nodes),0,0),move:true};
-      const badge=document.createElement('div');
-      badge.textContent=`⋮⋮ ${posicoes.length} blocos`;
-      badge.style.cssText='position:fixed;top:-9999px;left:-9999px;padding:6px 12px;border-radius:8px;background:var(--card,#fff);color:var(--tx,#222);border:1px solid var(--pri,#3b82f6);font:600 13px sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.22)';
-      document.body.appendChild(badge);
-      e.dataTransfer.setDragImage(badge,14,14);
-      setTimeout(()=>badge.remove(),0);
+      ntDragEtiqueta(e,`${posicoes.length} blocos`);
       e.dataTransfer.effectAllowed='copyMove';
       return;
     }
     const S=TT.pm.state,v=c.ed.view,sel=S.NodeSelection.create(v.state.doc,b.pos);
     v.dispatch(v.state.tr.setSelection(sel));v.dragging={slice:sel.content(),move:true};
-    const dom=v.nodeDOM(b.pos);if(dom instanceof Element)e.dataTransfer.setDragImage(dom,0,0);
+    ntDragEtiqueta(e,texto);   // 2.13.2: etiqueta pequena; o fantasma do bloco inteiro (toggle com imagem) cobria a tela e às vezes ficava preso
     e.dataTransfer.effectAllowed='copyMove';
   });
   al.addEventListener('dragend',()=>{NT_DRAG_BLOCO=null;ntLimpaDropVisual();c.ed.view.dragging=null;c.grupoArrasto=null});

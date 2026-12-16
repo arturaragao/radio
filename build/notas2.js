@@ -427,7 +427,7 @@ function ntBselArrasta(c,e,bloco){
   const p=ntBselPos(c.ed.state);if(!p.length||!bloco||!(typeof ntPosDentroDeBsel==='function'?ntPosDentroDeBsel(c.ed.state.doc,p,bloco.pos):p.includes(bloco.pos)))return false;
   const {Slice,Fragment}=TT.pm.model,v=c.ed.view,nodes=ntBselNos(v.state.doc,ntBselIntervalos(v.state.doc,p));
   c.grupoArrasto=p.slice();v.dragging={slice:new Slice(Fragment.from(nodes),0,0),move:true};
-  const dom=v.nodeDOM(p[0]);if(dom instanceof Element)e.dataTransfer.setDragImage(dom,0,0);
+  ntDragEtiqueta(e,`${p.length} blocos`);
   e.dataTransfer.effectAllowed='copyMove';e.dataTransfer.setData('text/plain','');return true;
 }
 

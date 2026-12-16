@@ -3,3 +3,9 @@ const s=fs.readFileSync(__dirname+'/../build/notas.js','utf8');
 test('2.13: pré-carga de todas as imagens da página em fila',()=>{assert.match(s,/function ntPreFila\(/);assert.doesNotMatch(s,/if\(\+\+n>=12\)break/);assert.match(s,/NT_FILA_VIVAS\.size<6/)});
 test('2.13: toggle pré-carrega ao passar o mouse e ao montar',()=>{assert.match(s,/mouseover:\(v,e\)=>/);assert.match(s,/ntPreToggle\(c,i\);c\.lazy\.delete\(i\)/)});
 test('2.13.1: carrossel decodifica antes de trocar (sem piscar na 1ª troca)',()=>{assert.match(s,/function ntCarDecodifica\(view,ini\)/);assert.match(s,/img\.dataset\.ntDec==='1'\)return vai\(\)/)});
+
+test('2.13.2: arrasto usa etiqueta pequena, nunca o bloco inteiro, e limpa arrasto preso', () => {
+  const fs = require('fs'), s = fs.readFileSync(__dirname + '/../build/notas.js', 'utf8') + fs.readFileSync(__dirname + '/../build/notas2.js', 'utf8');
+  if (/setDragImage\(dom/.test(s)) throw new Error('ainda usa o bloco como imagem de arrasto');
+  if (!/function ntDragEtiqueta/.test(s) || !/function ntFimArrastoPreso/.test(s)) throw new Error('falta etiqueta ou limpeza');
+});

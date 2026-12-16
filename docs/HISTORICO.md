@@ -3,6 +3,7 @@
 
 ### 2.10.0 — 16/12/2026
 
+- AGENTS: regra dos toggles aninhados (2.10.0)
 - Radio 2.10.0: Notas — toggles aninhados sem escada (recuo fixo e pequeno, linha colorida por nível; seta estreita no celular)
 
 ### 2.9.1 — 15/12/2026

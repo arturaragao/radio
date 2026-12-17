@@ -616,3 +616,5 @@ body .nt-barra-l{padding:0}
 
 /* 2.13.4: segurar e arrastar na lateral sem menu do sistema nem seleção de texto */
 #nt_lat .nt-pg-it,#nt_lat .nt-pt-cab{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* 2.13.5: toggle vazio com a seta mais clara (como no Notion); os que têm conteúdo continuam iguais */
+.nt-pm .nt-tgl-vazio>.nt-seta{opacity:.42}

@@ -134,6 +134,8 @@ function ntEhToggleImgJson(n){
   for(const f of c){if(f.type==='details')return false;if(f.type==='image')temImg=true}
   return temImg;
 }
+// 2.13.5: nas páginas Notas RM, Notas TC e Notas USG o toggle com imagens começa fechado (Artur, 17/12/2026)
+const ntFechaImgPg=c=>/^notas\s+(rm|tc|usg?|ultra)/i.test(String(c?.paginaDados?.titulo||'').trim());
 function ntAberto(id,padraoAberto=false){
   if(!id)return !!padraoAberto;
   const s=ntAbertosLer();
@@ -189,7 +191,7 @@ function ntLazyPoda(c,n,vistos){
   if(!n||!n.content)return n;
   if(n.type==='details'&&n.content.length===2){
     const id=n.attrs?.id,[sum,cont]=n.content;
-    if(id&&!vistos.has(id)&&cont?.type==='detailsContent'&&cont.content?.length&&!(cont.content.length===1&&!cont.content[0].content)&&!ntAberto(id,ntEhToggleImgJson(n))){
+    if(id&&!vistos.has(id)&&cont?.type==='detailsContent'&&cont.content?.length&&!(cont.content.length===1&&!cont.content[0].content)&&!ntAberto(id,ntEhToggleImgJson(n)&&!ntFechaImgPg(c))){
       vistos.add(id);c.lazy.set(id,cont.content);
       return {...n,content:[sum,{...cont,content:[{type:'paragraph'}]}]};
     }
@@ -1202,13 +1204,13 @@ function ntDestaque(){
   });
 }
 // Toggle: aberto/fechado fica no DOM (classe is-open) e no aparelho; nunca no documento.
-function ntToggle(){
+function ntToggle(c){
   return TT.ext.Details.extend({
     addNodeView(){return ({node})=>{
       const dom=document.createElement('div');dom.setAttribute('data-type','details');
       const tg=document.createElement('button');tg.type='button';tg.className='nt-seta';tg.contentEditable='false';tg.tabIndex=-1;tg.setAttribute('aria-label','Abrir ou fechar o toggle');tg.textContent='▶';
       const conteudo=document.createElement('div');conteudo.className='nt-tgl-c';dom.append(tg,conteudo);
-      let id=node.attrs.id,padrao=ntEhToggleImg(node);
+      let id=node.attrs.id,padrao=ntEhToggleImg(node)&&!ntFechaImgPg(c);
       const poe=()=>{if(id)dom.dataset.id=id;if(padrao)dom.dataset.imgTgl='1';else delete dom.dataset.imgTgl;ntPoeAberto(dom,ntAberto(id,padrao),true)};poe();
       let toq=null,ultToq=0;
       const alterna=()=>{const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(id,a,padrao)};
@@ -1223,7 +1225,7 @@ function ntToggle(){
       tg.addEventListener('click',()=>{if(Date.now()-ultToq<450)return;alterna()});
       return {dom,contentDOM:conteudo,
         ignoreMutation:m=>m.type==='selection'?false:tg.contains(m.target)||!dom.contains(m.target)||dom===m.target,
-        update(n){if(n.type!==node.type)return false;padrao=ntEhToggleImg(n);if(padrao)dom.dataset.imgTgl='1';else delete dom.dataset.imgTgl;if(n.attrs.id!==id){id=n.attrs.id;poe()}return true}};
+        update(n){if(n.type!==node.type)return false;padrao=ntEhToggleImg(n)&&!ntFechaImgPg(c);if(padrao)dom.dataset.imgTgl='1';else delete dom.dataset.imgTgl;if(n.attrs.id!==id){id=n.attrs.id;poe()}return true}};
     }},
   });
 }
@@ -1251,6 +1253,16 @@ function ntIds(){
 // 1.57: recuo de bloco (Tab/Shift+Tab). `indent` (1, 2…; ausente = 0) em qualquer bloco de topo/toggle/destaque/citação: o bloco recuado é "filho" do anterior
 // menos recuado (como no Notion), sem mudar o schema nem o formato salvo ({id,atualizado,conteudo}; conteudo.attrs.indent). Máx. 1 nível abaixo do anterior;
 // o plugin normaliza (1º do pai sem recuo; colar/mover/apagar nunca deixam salto). A aparência é uma decoração (classe nt-rec + --rec), válida p/ nodeviews.
+// 2.13.5: toggle vazio (só um parágrafo vazio dentro) ganha a classe nt-tgl-vazio: seta mais clara, como no Notion. Toggle guardado para montar depois (lazy) não conta como vazio.
+function ntTglVazioExt(c){
+  const {Plugin,PluginKey}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=new PluginKey('tglVazio');
+  const calc=doc=>{const d=[];doc.descendants((n,pos)=>{if(n.type.name!=='details')return !n.isTextblock;
+    const cont=n.childCount===2?n.lastChild:null,vazio=!!cont&&cont.childCount===1&&cont.firstChild.type.name==='paragraph'&&!cont.firstChild.content.size&&!c?.lazy?.has(n.attrs.id);
+    if(vazio)d.push(Decoration.node(pos,pos+n.nodeSize,{class:'nt-tgl-vazio'}));return true});return DecorationSet.create(doc,d)};
+  return TT.Extension.create({name:'tglVazio',addProseMirrorPlugins(){return [new Plugin({key:K,
+    state:{init:(_,st)=>calc(st.doc),apply:(tr,old)=>tr.docChanged?calc(tr.doc):old},
+    props:{decorations:st=>K.getState(st)}})]}});
+}
 function ntLinkPgCartaoExt(){
   const {Plugin,PluginKey}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=new PluginKey('linkPgCartao');
   const ehPg=n=>{
@@ -2468,10 +2480,10 @@ function ntExtensoes(c){
     E.Link.configure({openOnClick:false,autolink:true}),
     E.BulletList,E.OrderedList,E.ListItem,E.TaskList,E.TaskItem.configure({nested:true}),
     E.Blockquote.extend({addInputRules(){return []}}),   // "> " é toggle; citação só pelo menu "/"
-    E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(),ntPaginaLink(),
+    E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(c),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(),ntPaginaLink(),
     E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode.configure({notAfter:['paragraph','image']}),
     E.Placeholder.configure({placeholder:({node})=>node.type.name==='detailsSummary'?'Toggle':node.type.name==='heading'?'Título':"Digite '/' para ver os comandos"}),
-    ntIds(),ntRecuoExt(),ntLinkPgCartaoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),
+    ntIds(),ntRecuoExt(),ntLinkPgCartaoExt(),ntRegraToggle(),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),ntTglVazioExt(c),
     TT.Extension.create({name:'envioImagem',addProseMirrorPlugins(){return [ntPluginEnvio()]}}),ntColaCursorExt(),ntCarrosselExt()];
 }
 // Separa os blocos que o editor aceita dos inválidos (plano corrompido): um bloco ruim não derruba a aba nem apaga as outras notas.
@@ -2672,6 +2684,8 @@ function ntAplicaNoEditor(c,alvo,local=false){   // local: restauração do hist
   ntLazyTudo(c);const ed=c.ed,nos=new Map();
   for(const b of alvo)try{const n=ed.state.schema.nodeFromJSON(b.conteudo);n.check();nos.set(b.id,n)}catch(e){}   // documento validado antes de abrir
   if(nos.size!==alvo.length)throw Error('Documento inválido');if(!alvo.length){ed.view.dispatch(ed.state.tr.replaceWith(0,ed.state.doc.content.size,ed.state.schema.nodes.paragraph.create()).setMeta('ntRemoto',!local).setMeta('addToHistory',local));return;}
+  // 2.13.5: guarda o cursor (bloco de topo + distância) para não pular para o toggle de cima quando a sincronização troca o bloco (ex.: logo depois de colar)
+  const sel0=ed.state.selection,fixo=!local&&sel0.empty&&sel0.$head.depth>=1?{id:sel0.$head.node(1).attrs.id,off:sel0.$head.pos-sel0.$head.before(1)}:null;
   const ids=new Set(alvo.map(b=>b.id)),tr=ed.state.tr,topo=()=>{const a=[];tr.doc.forEach((n,pos)=>a.push({id:n.attrs.id,n,pos}));return a};
   let p=0;
   for(const b of alvo){
@@ -2684,6 +2698,8 @@ function ntAplicaNoEditor(c,alvo,local=false){   // local: restauração do hist
     tr.insert(at?at.pos:tr.doc.content.size,no);p++;
   }
   for(const x of topo().reverse())if(!ids.has(x.id))tr.delete(x.pos,x.pos+x.n.nodeSize);
+  if(fixo?.id&&tr.docChanged){let alvoPos=null;tr.doc.forEach((n,pos)=>{if(alvoPos==null&&n.attrs.id===fixo.id)alvoPos=Math.min(pos+fixo.off,pos+n.nodeSize-1)});
+    if(alvoPos!=null&&tr.selection.head!==alvoPos)try{tr.setSelection(TT.pm.state.TextSelection.near(tr.doc.resolve(alvoPos),-1))}catch(e){}}
   if(tr.docChanged)ed.view.dispatch(local?tr:tr.setMeta('addToHistory',false).setMeta('ntRemoto',true));
 }
 async function ntSincroniza(){

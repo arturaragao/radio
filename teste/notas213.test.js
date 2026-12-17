@@ -22,3 +22,10 @@ test('2.13.4: lateral com Atlas fechado, Atlas na ordem das pastas e segurar-arr
   if (!/function ntToqueFim/.test(s) || !/ntAtlasOrdem/.test(s)) throw new Error('falta arrasto no toque ou ordem do Atlas');
   if (/nt-pt:not\(\.nt-pt-atlas\)/.test(s)) throw new Error('Atlas ainda fora da reordenação');
 });
+
+test('2.13.5: cursor fica no bloco ao sincronizar, toggles de imagem fechados nas Notas RM/TC/USG e toggle vazio mais claro', () => {
+  const fs = require('fs'), s = fs.readFileSync(__dirname + '/../build/notas.js', 'utf8'), css = fs.readFileSync(__dirname + '/../build/notas.css', 'utf8');
+  if (!/const ntFechaImgPg=/.test(s) || !/!ntFechaImgPg\(c\)/.test(s)) throw new Error('toggles de imagem não fecham nas notas');
+  if (!/fixo\?\.id&&tr\.docChanged/.test(s)) throw new Error('sincronização não guarda o cursor');
+  if (!/nt-tgl-vazio/.test(s) || !/\.nt-tgl-vazio>\.nt-seta\{opacity/.test(css)) throw new Error('falta toggle vazio mais claro');
+});

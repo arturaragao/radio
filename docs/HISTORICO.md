@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.13.5 — 17/12/2026
+
+- Notas 2.13.5: cursor fica no fim do que foi colado, toggles de imagem fechados nas Notas RM/TC/USG e toggle vazio mais claro
+
 ### 2.14.0 — 16/12/2026
 
 - Radio 2.14.0: Banco de Laudos com Chegadas e erros e laudos da extensão chegando em qualquer tela (#9)

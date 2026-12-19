@@ -706,7 +706,7 @@ body .nt-barra-l{padding:0}
   body .nt-pg-it{min-height:44px}
   body .nt-menu-bloco button{min-height:44px}
   .nt-pm{font-size:1rem}
-  .nt-lat-filtro,.nt-link-in,.nt-busca-in,.bg-in,.nt-fr-q{font-size:max(1rem,16px)}
+  .nt-lat-filtro,.nt-link-in,.nt-busca-in,.bg-in,.nt-fr-q,.nt-pt-titulo,.nt-plink-ed{font-size:max(1rem,16px)}
 }
 
 /* Recursos nativos: renderização sob demanda e popovers */

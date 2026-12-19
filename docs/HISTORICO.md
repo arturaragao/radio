@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.15.3 — 19/12/2026
+
+- Radio 2.15.3: corrige ReferenceError em apagaLazyNo ao remover bloco remoto em pagina grande
+
 ### 2.15.2 — 19/12/2026
 
 - Radio 2.15.2: melhorias iOS PWA (status-bar, mobile-web-app-capable) e anti-zoom em campos restantes

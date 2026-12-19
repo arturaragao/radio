@@ -2,7 +2,8 @@
 Uso: python build/montar.py  -> gera index.html e app.js na raiz. Não editar index.html/app.js à mão: editar aqui ou em fonte/."""
 import os, re
 R = os.path.join(os.path.dirname(__file__), "..")
-VERSAO = "2.15.2"
+VERSAO = "2.15.3"
+# 2.15.3: corrige ReferenceError em apagaLazyNo ao remover bloco remoto em página grande (achado durante porte para o Pato)
 # 2.15.2: PWA iOS (mobile-web-app-capable, status-bar-style) e anti-zoom em campos restantes no celular
 # 2.15.1: Notas — remove Recentes da lateral, corrige centralização do X no celular e ícones SVG em botões, botão limpar filtro, Voltar com rótulo em Atlas/Laudos/Preliminares e Sumário refinado (>=3 itens, chevron, abre toggle)
 # 2.15.0: Notas — proteção contra perda de texto (toggle lazy, imagens offline, conflito de bloco, Desfazer/Recortar), celular (>=44px, filtro/Recentes, Voltar Atlas/Laudos/Prel, barra completa, touchmove passivo, teclado/viewport, pré-carga só no Wi-Fi), performance (carrossel/alvo/plugins incrementais, Ctrl+F seletivo, sync lazy, índice em lote), Kit UI v3 (Sépia/Âmbar, ícones Lucide SVG, View Transitions, popover nativo, Sumário no PC, contraste WCAG >=4,5)

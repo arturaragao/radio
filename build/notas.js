@@ -2970,6 +2970,7 @@ function ntAplicaNoEditor(c,alvo,local=false){   // local: restauração do hist
     if(j>=0){const movido=no||cur[j].n;tr.delete(cur[j].pos,cur[j].pos+cur[j].n.nodeSize);tr.insert(at?at.pos:tr.doc.content.size,movido);p++;continue}   // o bloco veio de mais adiante (mudou de lugar)
     if(no)tr.insert(at?at.pos:tr.doc.content.size,no);p++;
   }
+  const apagaLazyNo=n=>{if(!n||typeof n!=='object')return;if(n.type==='details'&&n.attrs?.id){c.lazy?.delete(n.attrs.id);c._lazyLimbo?.delete(n.attrs.id);c._lazyVistos?.delete(n.attrs.id)}if(Array.isArray(n.content))for(const f of n.content)apagaLazyNo(f)};
   for(const x of topo().reverse())if(!ids.has(x.id)){if(usaLazy&&shownMap.has(x.id))apagaLazyNo(shownMap.get(x.id).conteudo);tr.delete(x.pos,x.pos+x.n.nodeSize)}
   if(fixo?.id&&tr.docChanged){let alvoPos=null;tr.doc.forEach((n,pos)=>{if(alvoPos==null&&n.attrs.id===fixo.id)alvoPos=Math.min(pos+fixo.off,pos+n.nodeSize-1)});
     if(alvoPos!=null&&tr.selection.head!==alvoPos)try{tr.setSelection(TT.pm.state.TextSelection.near(tr.doc.resolve(alvoPos),-1))}catch(e){}}

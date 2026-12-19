@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.15.4 — 19/12/2026
+
+- 2.15.4: Notas — correcoes da revisao cruzada (contraste Desfazer, selecao multipla, recorte lazy, teclado iPhone, lote parcial, credencial offline)
+
 ### 2.15.3 — 19/12/2026
 
 - Radio 2.15.3: corrige ReferenceError em apagaLazyNo ao remover bloco remoto em pagina grande

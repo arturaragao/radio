@@ -9,7 +9,7 @@ try{NTN.seq=Number(history.state?.ntSeq)||0}catch(e){}
 const ntMem=new Map();
 function ntMemGuarda(id,p){if(!id||!p?.doc)return;ntMem.delete(id);ntMem.set(id,p);while(ntMem.size>5)ntMem.delete(ntMem.keys().next().value)}
 function ntMemPega(id){const p=ntMem.get(id);if(!p)return null;const m=pgAcharMeta(id);return m&&String(m.atualizado||'')===String(p.atualizado||'')?p:null}
-const NT_ABERTOS='bcbr_nt_abertos',NT_COR='bcbr_nt_cor',NT_LAT='bcbr_nt_lat',NT_COR_PAD='bcbr_nt_cor_padrao',NT_LATW='bcbr_nt_latw',NT_PT_FECHADAS='bcbr_nt_pastas_fechadas',NT_REC_LS='bcbr_notas_recentes',NT_TOC_LS='bcbr_nt_toc_off';
+const NT_ABERTOS='bcbr_nt_abertos',NT_COR='bcbr_nt_cor',NT_LAT='bcbr_nt_lat',NT_COR_PAD='bcbr_nt_cor_padrao',NT_LATW='bcbr_nt_latw',NT_PT_FECHADAS='bcbr_nt_pastas_fechadas',NT_TOC_LS='bcbr_nt_toc_off';
 
 // Ícones SVG Lucide de traço fino compartilhados entre notas.js e notas2.js
 const NT_SVG=(()=>{const s=d=>`<svg class="nt-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;return {
@@ -3062,7 +3062,8 @@ function ntTrilhaHtml(){
 function ntNavLatHtml(){
   const esp=NT.prel||NT.laudos||NT.atlas;
   if(!NTN.pilha.length&&(esp||!NTN.fut.length))return '';
-  const volta=NTN.pilha.length?`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(pgAcharMeta(NTN.pilha.at(-1).pagina)?.titulo||'a página anterior')} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`:'<span class="nt-volta-sp" aria-hidden="true"></span>';
+  const titAnt=pgAcharMeta(NTN.pilha.at(-1)?.pagina)?.titulo||'a página anterior';
+  const volta=NTN.pilha.length?(esp?`<button type="button" class="nt-volta-ic nt-volta-esp" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(titAnt)} (Alt+←)" aria-label="Voltar para ${esc(titAnt)}">← Voltar</button>`:`<button type="button" class="nt-volta-ic" id="nt_volta" onclick="ntVoltarClique()" title="Voltar para ${esc(titAnt)} (Alt+←)" aria-label="Voltar para a página anterior">←</button>`):'<span class="nt-volta-sp" aria-hidden="true"></span>';
   const avanca=!esp&&NTN.fut.length?'<button type="button" class="nt-volta-ic" id="nt_avanca" onclick="ntAvancarClique()" title="Avançar (Alt+→)" aria-label="Avançar">→</button>':'<span class="nt-volta-sp" aria-hidden="true"></span>';
   return `<div class="nt-nav-lat">${volta}${avanca}</div>`;
 }
@@ -3099,14 +3100,20 @@ function ntTocItens(c=NT){
 function ntTocListaHtml(itens){
   return itens.map(x=>`<button type="button" class="nt-toc-it lv${x.lv}" data-toc-id="${esc(x.id)}" title="${esc(x.t)}">${esc(x.t)}</button>`).join('');
 }
+const NT_TOC_MIN=3;
+const NT_TOC_CHEV='<svg class="nt-toc-ch" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.2L6 7.8L9.5 4.2"/></svg>';
 function ntTocHtml(c=NT){
-  const itens=ntTocItens(c);if(!itens.length)return '';
+  const itens=ntTocItens(c);if(itens.length<NT_TOC_MIN)return '';
   const off=ntTocOff();
-  return `<aside class="nt-toc${off?' off':''}" id="nt_toc" aria-label="Sumário"><button type="button" class="nt-toc-bt" onclick="ntTocAlterna()" aria-expanded="${!off}" title="Mostrar ou esconder sumário">Sumário</button><nav class="nt-toc-l">${ntTocListaHtml(itens)}</nav></aside>`;
+  return `<aside class="nt-toc${off?' off':''}" id="nt_toc" aria-label="Sumário"><button type="button" class="nt-toc-bt" onclick="ntTocAlterna()" aria-expanded="${!off}" title="Mostrar ou esconder sumário">${NT_TOC_CHEV}<span>Sumário</span></button><nav class="nt-toc-l">${ntTocListaHtml(itens)}</nav></aside>`;
 }
 function ntTocIr(id){
+  if(NT.lazy?.has(id))ntLazyExp(NT,{id,raso:true});
   const el=NT.el?[...NT.el.querySelectorAll('[data-id]')].find(x=>x.dataset.id===id):null;
   if(!el)return;
+  if(el.matches?.('[data-type="details"]')&&!el.classList.contains('is-open')){
+    ntPoeAberto(el,true);ntAbertoSalva(id,true);
+  }
   const red=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches;
   el.scrollIntoView({behavior:red?'auto':'smooth',block:'start'});
   document.querySelectorAll('#nt_toc .nt-toc-it').forEach(b=>b.classList.toggle('on',b.dataset.tocId===id));
@@ -3117,7 +3124,7 @@ function ntTocAtualiza(c=NT){
   const wrap=document.querySelector('.nt-conteudo-wrap');if(!wrap)return;
   const itens=ntTocItens(c);
   let toc=document.getElementById('nt_toc');
-  if(!itens.length){toc?.remove();if(ntTocObs){ntTocObs.disconnect();ntTocObs=null}return}
+  if(itens.length<NT_TOC_MIN){toc?.remove();if(ntTocObs){ntTocObs.disconnect();ntTocObs=null}if(ntTocScr){window.removeEventListener('scroll',ntTocScr);ntTocScr=null}return}
   if(!toc){wrap.insertAdjacentHTML('beforeend',ntTocHtml(c));toc=document.getElementById('nt_toc')}
   else{const nav=toc.querySelector('.nt-toc-l');if(nav)nav.innerHTML=ntTocListaHtml(itens)}
   if(toc&&!toc._ligado){
@@ -3890,8 +3897,7 @@ function ntPreCarrega(c){
   if(typeof requestIdleCallback==='function')requestIdleCallback(roda,{timeout:2000});else setTimeout(roda,300);
 }
 // 1.84.0: guarda também a página aberta antes desta ("Continuar estudando" no celular); a última continua em bcbr_ultima_pagina.
-function ntRecentesLer(){try{const l=JSON.parse(localStorage.getItem(NT_REC_LS)||'[]');return Array.isArray(l)?l.filter(x=>typeof x==='string'):[]}catch(e){return []}}
-function ntUltSalva(id){try{const u=localStorage.getItem('bcbr_ultima_pagina');if(u&&u!==id)localStorage.setItem('bcbr_pagina_anterior',u);localStorage.setItem('bcbr_ultima_pagina',id);if(id&&id!=='notas'&&!ntEhEspId(id)){const r=[id,...ntRecentesLer().filter(x=>x!==id)].slice(0,5);localStorage.setItem(NT_REC_LS,JSON.stringify(r))}}catch(e){}}
+function ntUltSalva(id){try{const u=localStorage.getItem('bcbr_ultima_pagina');if(u&&u!==id)localStorage.setItem('bcbr_pagina_anterior',u);localStorage.setItem('bcbr_ultima_pagina',id)}catch(e){}}
 function ntAbaAbre(id){ntAntes();window.open(ntAbaUrl(id),'_blank','noopener')}
 function ntPgClique(e,id){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button){ntAntes();return true}ntLateralFechaMovel();ntLateralFechaHover();ntPainelAbre(id);return false}
 // 1.85.0: no celular, abrir uma pagina pelo painel de paginas fecha o painel (a pagina aparece por cima, sem o painel parado atras).
@@ -4008,13 +4014,6 @@ function ntLateralHtml(){
   const bate=p=>!filtroN||ntSemAcento((p.titulo||'Sem título')+' '+(pastasNome.get(ntPastaDa(p))||'')).includes(filtroN);
   const fix=l.filter(p=>p.fixada&&bate(p)),res=l.filter(p=>!p.fixada&&bate(p));
   const item=p=>`<div class="nt-pg-it${NT.pagina===p.id?' on':''}" data-pg="${esc(p.id)}"><a class="nt-pg-nome" href="${esc(ntAbaUrl(p.id))}" draggable="false" onclick="return ntPgClique(event,'${esc(p.id)}')">${esc(p.titulo||'Sem título')}</a><button type="button" class="nt-pg-mover" title="Mover para…" aria-label="Mover ${esc(p.titulo||'Sem título')} para…" onclick="ntPaginaMoverMenu('${esc(p.id)}')">${NT_SVG_MOVER}</button><button type="button" class="nt-pg-aba" title="Abrir em nova aba" aria-label="Abrir ${esc(p.titulo||'Sem título')} em nova aba" onclick="ntAbaAbre('${esc(p.id)}')">${NT_SVG_ABA}</button><button type="button" class="nt-pg-pin${p.fixada?' on':''}" title="${p.fixada?'Desafixar':'Fixar'}" aria-label="${p.fixada?'Desafixar':'Fixar'} ${esc(p.titulo||'Sem título')}" onclick="ntPaginaFixa('${esc(p.id)}')">${NT_SVG_PIN}</button></div>`;
-  const recHtml=(()=>{
-    if(filtroN)return '';
-    const map=new Map(todas.map(p=>[p.id,p]));
-    const recs=ntRecentesLer().map(id=>map.get(id)).filter(Boolean).slice(0,4);
-    if(!recs.length)return '';
-    return `<div class="nt-lat-rec"><div class="nt-lat-s">Recentes</div><div class="nt-pg-lista" data-sec="rec">${recs.map(item).join('')}</div></div>`;
-  })();
   const f=NT.pastaForm,form=id=>{
     if(!f||f.id!==id)return '';
     if(f.a==='excluir')return `<div class="nt-pt-form">Excluir pasta? As páginas ficam fora dela. <button type="button" onclick="ntPastaExclui('${esc(id)}')">Excluir</button><button type="button" onclick="NT.pastaForm=null;ntLateralPinta()">Cancelar</button></div>`;
@@ -4061,11 +4060,12 @@ function ntLateralHtml(){
     return `<section class="nt-pt" data-pasta="${esc(p.id)}"><div class="nt-pt-cab"><button type="button" class="nt-pt-nome" aria-expanded="${aberta}" onclick="ntPastaAlterna('${esc(p.id)}')"><svg class="nt-pt-ch" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4.2 2.5L7.8 6L4.2 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(p.titulo)}</span><span class="nt-pt-n">${(n=>n===1?'1 página':n+' páginas')(todas.filter(x=>!x.oculta&&ntPastaDa(x)===p.id).length)}</span></button><button type="button" class="nt-pt-ic" title="Renomear pasta" aria-label="Renomear pasta" onclick="ntPastaForm('${esc(p.id)}','renomear')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.4 1.4 0 0 1 2 2L5.6 12l-2.8.8.8-2.8 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="nt-pt-ic nt-pt-del" title="Excluir pasta" aria-label="Excluir pasta" onclick="ntPastaForm('${esc(p.id)}','excluir')"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 4.2h10.4M6 4.2V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.2m-5.8 0 .6 8.3a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.6-8.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${form(p.id)}<div class="nt-pg-lista" data-sec="pg" data-pasta="${esc(p.id)}"${!aberta?' hidden':''}>${corpoHtml||'<p class="mut nt-pg-vazio">Pasta vazia</p>'}</div></section>`;
   }).join('');
   const raizHtml=itensDe(res.filter(p=>!ntPastaDa(p)),!pastaLaudos,'');
-  return `<div class="nt-lat-topo"><b>Páginas</b><button type="button" class="nt-lat-x" onclick="ntLateralAlterna()" aria-label="Fechar lista de páginas" title="Fechar">${NT_SVG.x}</button></div><div class="nt-lat-acoes"><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">+ Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">+ Pasta</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div><div class="nt-lat-filtro-w"><input type="search" id="nt_lat_filtro" class="nt-lat-filtro" placeholder="Filtrar páginas…" aria-label="Filtrar páginas" autocomplete="off" value="${esc(NT.latFiltro||'')}"></div><div class="nt-lat-corpo">${form('')}${recHtml}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}${(!filtroN||raizHtml)?`<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${raizHtml}</div>`:''}<div class="nt-pastas">${pastas}</div>${filtroN&&!fix.length&&!raizHtml&&!pastas?'<p class="mut nt-pg-vazio">Nenhuma página encontrada.</p>':''}</div>`;
+  return `<div class="nt-lat-topo"><b>Páginas</b><button type="button" class="nt-lat-x" onclick="ntLateralAlterna()" aria-label="Fechar lista de páginas" title="Fechar">${NT_SVG.x}</button></div><div class="nt-lat-acoes"><button type="button" class="nt-pg-novo" onclick="ntPaginaNova()" title="Nova página">+ Página</button><button type="button" class="nt-pg-novo" onclick="ntPastaForm('','criar')" title="Nova pasta">+ Pasta</button><button type="button" class="nt-pg-novo" onclick="ntNotionEscolhe()" title="Importar do Notion" aria-label="Importar do Notion">Notion</button></div><div class="nt-lat-filtro-w"><input type="search" id="nt_lat_filtro" class="nt-lat-filtro" placeholder="Filtrar páginas…" aria-label="Filtrar páginas" autocomplete="off" value="${esc(NT.latFiltro||'')}"><button type="button" class="nt-lat-filtro-x" id="nt_lat_filtro_x" aria-label="Limpar filtro" title="Limpar filtro" onclick="const i=document.getElementById('nt_lat_filtro');NT.latFiltro='';if(i){i.value='';i.focus()}this.hidden=true;ntLateralPinta()"${NT.latFiltro?'':' hidden'}>${NT_SVG.x}</button></div><div class="nt-lat-corpo">${form('')}${fix.length?`<div class="nt-lat-s">Fixadas</div><div class="nt-pg-lista" data-sec="fix">${fix.map(item).join('')}</div>`:''}${(!filtroN||raizHtml)?`<div class="nt-lat-s">Páginas</div><div class="nt-pg-lista" data-sec="pg" data-pasta="">${raizHtml}</div>`:''}<div class="nt-pastas">${pastas}</div>${filtroN&&!fix.length&&!raizHtml&&!pastas?'<p class="mut nt-pg-vazio">Nenhuma página encontrada.</p>':''}</div>`;
 }
 function ntLateralPinta(){
   if(NTD)return;const el=document.getElementById('nt_lat');if(!el)return;
   const fEl=el.querySelector('#nt_lat_filtro'),focoFiltro=fEl&&document.activeElement===fEl;
+  const xEl=el.querySelector('#nt_lat_filtro_x');if(xEl)xEl.hidden=!NT.latFiltro;
   const i=el.querySelector('.nt-pt-titulo'),foco=i&&document.activeElement===i,pos=foco?[i.selectionStart,i.selectionEnd]:null;
   if(i&&NT.pastaForm?.id===i.dataset.formPasta)NT.pastaForm.rascunho=i.value;
   const h=ntLateralHtml();
@@ -4079,7 +4079,9 @@ function ntLateralPinta(){
 }
 if(typeof document!=='undefined')document.addEventListener('input',e=>{
   if(e.target?.id!=='nt_lat_filtro')return;
-  NT.latFiltro=e.target.value;ntLateralPinta();
+  NT.latFiltro=e.target.value;
+  const x=document.getElementById('nt_lat_filtro_x');if(x)x.hidden=!NT.latFiltro;
+  ntLateralPinta();
 });
 // Arrastar (mouse: segurando o item e movendo; toque: pela alça ⋮⋮). O alvo é decidido pelo meio das linhas da mesma seção.
 let NTD=null,ntEngole=false;

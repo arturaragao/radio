@@ -2,7 +2,8 @@
 Uso: python build/montar.py  -> gera index.html e app.js na raiz. Não editar index.html/app.js à mão: editar aqui ou em fonte/."""
 import os, re
 R = os.path.join(os.path.dirname(__file__), "..")
-VERSAO = "2.15.0"
+VERSAO = "2.15.1"
+# 2.15.1: Notas — remove Recentes da lateral, corrige centralização do X no celular e ícones SVG em botões, botão limpar filtro, Voltar com rótulo em Atlas/Laudos/Preliminares e Sumário refinado (>=3 itens, chevron, abre toggle)
 # 2.15.0: Notas — proteção contra perda de texto (toggle lazy, imagens offline, conflito de bloco, Desfazer/Recortar), celular (>=44px, filtro/Recentes, Voltar Atlas/Laudos/Prel, barra completa, touchmove passivo, teclado/viewport, pré-carga só no Wi-Fi), performance (carrossel/alvo/plugins incrementais, Ctrl+F seletivo, sync lazy, índice em lote), Kit UI v3 (Sépia/Âmbar, ícones Lucide SVG, View Transitions, popover nativo, Sumário no PC, contraste WCAG >=4,5)
 # 2.14.0: Banco de Laudos — extrato "Chegadas e erros" (Mais opções) e laudos da extensão chegando com o Radio aberto em qualquer tela
 # 2.6.0: Notas Laudos — várias frases dos achados na mesma conclusão, leitura da IA por laudo inteiro, grupo de achados incidentais, laudo lateral com imagens e fechando ao clicar fora

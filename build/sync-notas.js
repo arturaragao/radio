@@ -340,11 +340,20 @@ function criarSyncNotas(o){
     clearTimeout(timer);if(voo)return voo;const g=++gerEnvio;
     const executar=async()=>{await hidratarFila();await filaWrites;carregarFila();if(!pend.size)return true;if(o.podeEnviar&&!o.podeEnviar())return false;
       const itens=[...pend.values()].sort((a,b)=>a.em-b.em||a.rev.localeCompare(b.rev));
-      const emLote=itens.length>1,loteIndice=new Map();
-      let ok=true;
+      const emLote=itens.length>1,loteIndice=new Map(),enviados=[];
+      const limpaEnviados=()=>{
+        for(const {e,confirmado} of enviados){
+          if(pend.get(e.k)?.rev===e.rev){
+            pend.delete(e.k);try{if(JSON.parse(o.storage?.getItem(e.k)||'null')?.rev===e.rev)o.storage.removeItem(e.k)}catch(x){}
+            removeFilaIdb(e.k);
+            if(e.p.excluida)abertas.delete(e.p.id);else if((abertas.has(e.p.id)||e.p.doc)&&confirmado?.d)abertas.set(e.p.id,clone(confirmado.d));
+            if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});
+          }
+        }
+      };
+      let ok=true,tentouIndice=false;
       try{
       // Snapshot: edição durante PUT tem outro rev e nunca é retirada por esta confirmação.
-      const enviados=[];
       for(const e of itens){
         const confirmado=await gravar(clone(e.p),false,{baseSha:e.baseSha,removidos:e.removidos,apagou:e.apagou,adiarIndice:emLote});ultima=Date.now();if(g===gerEnvio)erro='';
         if(emLote){
@@ -357,19 +366,10 @@ function criarSyncNotas(o){
           if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});
         }
       }
-      if(emLote&&loteIndice.size){await atualizarIndiceLote(loteIndice);loteIndice.clear()}
-      if(emLote){
-        for(const {e,confirmado} of enviados){
-          if(pend.get(e.k)?.rev===e.rev){
-            pend.delete(e.k);try{if(JSON.parse(o.storage?.getItem(e.k)||'null')?.rev===e.rev)o.storage.removeItem(e.k)}catch(x){}
-            removeFilaIdb(e.k);
-            if(e.p.excluida)abertas.delete(e.p.id);else if((abertas.has(e.p.id)||e.p.doc)&&confirmado?.d)abertas.set(e.p.id,clone(confirmado.d));
-            if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});
-          }
-        }
-      }
+      if(emLote&&loteIndice.size){tentouIndice=true;await atualizarIndiceLote(loteIndice);loteIndice.clear()}
+      if(emLote)limpaEnviados();
       }catch(e){ok=false;if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}}
-      finally{if(emLote&&loteIndice.size){try{await atualizarIndiceLote(loteIndice)}catch(e){ok=false;if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}}}}
+      finally{if(emLote&&!tentouIndice&&loteIndice.size){try{await atualizarIndiceLote(loteIndice);loteIndice.clear();limpaEnviados()}catch(e){ok=false;if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}}}}
       return ok};
     // 1.88.0: vigia — um PUT/lock pendurado nunca mais prende a fila (antes `voo` ficava preso e nada reenviava por horas).
     const exec=o.trava?o.trava(executar):executar();let tmV=null;

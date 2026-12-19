@@ -75,15 +75,16 @@ const ntBuscaEstado=c=>c.ed?NT_BUSCA_PK().getState(c.ed.state):null;
 // Verifica recursivamente se o JSON guardado de um toggle lazy contém `nq` (concatena nós de texto inline dentro de cada textblock)
 function ntJsonContemTexto(cont,nq){
   if(!nq||!cont)return false;
+  const INL=new Set(['paragraph','heading','codeBlock','detailsSummary']);
   const blocoTxt=n=>{
     if(!n)return '';
     if(Array.isArray(n))return n.map(blocoTxt).join('\n');
     if(typeof n!=='object')return '';
+    if(n.type==='hardBreak')return '\n';
     if(typeof n.text==='string')return n.text;
     const ch=Array.isArray(n.content)?n.content:[];
     if(!ch.length)return '';
-    const sep=ch.some(c=>c&&typeof c==='object'&&c.type&&c.type!=='text')?'\n':'';
-    return ch.map(blocoTxt).join(sep);
+    return ch.map(blocoTxt).join(INL.has(n.type)?'':'\n');
   };
   return ntNorma(blocoTxt(cont)).includes(nq);
 }
@@ -197,7 +198,7 @@ function ntBselExt(c){
     const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=NT_BSEL_PK();
     const limpa=v=>{if(K.getState(v.state).pos.length)v.dispatch(ntBselMeta(v.state.tr,[]))};
     return [new Plugin({key:K,
-      state:{init:()=>({pos:[]}),apply(tr,v){if(NT_BSEL_OBS)NT_BSEL_OBS(tr);const m=tr.getMeta(K);const res=m?{pos:m.pos}:(!tr.docChanged||!v.pos.length)?v:tr.getMeta('appendedTransaction')?{pos:v.pos.map(p=>tr.mapping.map(p))}:{pos:[]};if(res!==v&&typeof ntBselBarAtualiza==='function')setTimeout(()=>ntBselBarAtualiza(c),0);return res}},   // (ids e nó final entram como transações anexadas: só acompanham)
+      state:{init:()=>({pos:[]}),apply(tr,v){if(NT_BSEL_OBS)NT_BSEL_OBS(tr);const m=tr.getMeta(K);const res=m?{pos:m.pos}:(!tr.docChanged||!v.pos.length)?v:(tr.getMeta('appendedTransaction')||tr.getMeta('ntLazy'))?{pos:v.pos.map(p=>tr.mapping.map(p))}:{pos:[]};if(res!==v&&typeof ntBselBarAtualiza==='function')setTimeout(()=>ntBselBarAtualiza(c),0);return res}},   // (ids, nó final e expansão lazy só acompanham)
       props:{
         decorations(s){const p=K.getState(s).pos;return p.length?DecorationSet.create(s.doc,p.map(x=>Decoration.node(x,x+s.doc.nodeAt(x).nodeSize,{class:'nt-bsel'}))):null},
         handleKeyDown(v,e){
@@ -214,6 +215,7 @@ function ntBselExt(c){
           mousedown(v,e){
             if(ntCliqueContexto(e)){e.preventDefault();return true}
             if(e.button!==0)return false;
+            if(c.selMultiMode&&!e.target.closest?.('.nt-alca,.nt-menu-bloco,.nt-bsel-bar,.nt-seta')){e.preventDefault();return true}
             limpa(v);
             // 1.43 (bug): com um bloco que contém texto (toggle, destaque, citação) selecionado como NÓ, o ProseMirror trata qualquer clique dentro dele como
             // "arrastar o nó selecionado": não dava para selecionar nem arrastar o texto de uma linha de dentro (arrastava o toggle inteiro). Clicar dentro

@@ -403,4 +403,4 @@ header nav .nav-mais.aberto{background:rgba(255,255,255,.22);color:#fff}
 /* Kit UI v3.0 — teclado virtual aberto no celular: esconde nav e FAB para liberar area util */
 body.nt-teclado-on header nav{display:none!important}
 body.nt-teclado-on .qa-fab{display:none!important}
-body.nt-teclado-on main{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important}
+body.nt-teclado-on main{padding-bottom:calc(16px + var(--kb,0px) + env(safe-area-inset-bottom,0px))!important}

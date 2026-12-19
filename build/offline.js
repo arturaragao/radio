@@ -165,7 +165,7 @@ async function ofDesligar(){
           return pSet.has(raw)||pSet.has(dec)||pSet.has(nfc)||pSet.has(encodeURIComponent(nfc));
         }catch(e){return true}
       };
-      await Promise.all(ks.filter(k=>k.startsWith('bcbr-')).map(async k=>{
+      await Promise.all(ks.filter(k=>k.startsWith('bcbr-')&&k!=='bcbr-cfg').map(async k=>{
         if(k==='bcbr-img'&&pends.length){
           try{
             const c=await caches.open(k);

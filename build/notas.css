@@ -1,11 +1,15 @@
 /* Notas 1.39.0 — uma página estilo Notion (Tiptap): sem cartões, texto corrido, toggles, listas, imagens */
 /* Kit UI v3.0 — ponte semântica Sépia & Âmbar (escopada; não altera outras abas nem --bg global) */
 /* Kit UI v3.0: neutraliza vazamentos globais do kit-ui.css e mantém cores Sépia/Âmbar do Radio */
-:root{--link:var(--pri-tx)}
+:root{--link:var(--pri-tx);--toast-acao:#8a4f12}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){--toast-acao:#f5b574}}
+:root[data-theme="light"]{--toast-acao:#f5b574}
+:root[data-theme="dark"]{--toast-acao:#8a4f12}
 img,svg{display:inline}
 .nt svg.nt-ic,.nt-menu-bloco svg.nt-ic,.nt-bsel-bar svg.nt-ic{display:inline-block;vertical-align:-.18em;width:16px;height:16px;flex:none}
 .toast{opacity:0;visibility:hidden;pointer-events:none;z-index:9999;font:.875rem/1.36 var(--fb);background:var(--tx);color:var(--bg);transform:translate(-50%,16px)}
 .toast.on{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
+.toast .btn.sm{background:none;color:var(--toast-acao);min-height:36px;padding:0 8px}
 @media (min-width:900px) and (pointer:fine){.toast{left:auto;right:24px;bottom:24px;transform:translateY(16px)}.toast.on{transform:none}}
 .nt,.nt-menu-bloco,.nt-pan,.nt-modal{
   --bg-2:var(--card);
@@ -706,7 +710,7 @@ body .nt-barra-l{padding:0}
   body .nt-pg-it{min-height:44px}
   body .nt-menu-bloco button{min-height:44px}
   .nt-pm{font-size:1rem}
-  .nt-lat-filtro,.nt-link-in,.nt-busca-in,.bg-in,.nt-fr-q,.nt-pt-titulo,.nt-plink-ed{font-size:max(1rem,16px)}
+  .nt-lat-filtro,.nt-link-in,.nt-busca-in,.bg-in,.nt-fr-q,.nt-pt-titulo,.nt-plink-ed,.nt-pan-titulo,.nt-lemb-pop input,.nt-fr-g input{font-size:max(1rem,16px)}
 }
 
 /* Recursos nativos: renderização sob demanda e popovers */

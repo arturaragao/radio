@@ -1,4 +1,4 @@
-// Banco CBR app 2.15.3 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.15.4 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -1064,11 +1064,20 @@ function criarSyncNotas(o){
     clearTimeout(timer);if(voo)return voo;const g=++gerEnvio;
     const executar=async()=>{await hidratarFila();await filaWrites;carregarFila();if(!pend.size)return true;if(o.podeEnviar&&!o.podeEnviar())return false;
       const itens=[...pend.values()].sort((a,b)=>a.em-b.em||a.rev.localeCompare(b.rev));
-      const emLote=itens.length>1,loteIndice=new Map();
-      let ok=true;
+      const emLote=itens.length>1,loteIndice=new Map(),enviados=[];
+      const limpaEnviados=()=>{
+        for(const {e,confirmado} of enviados){
+          if(pend.get(e.k)?.rev===e.rev){
+            pend.delete(e.k);try{if(JSON.parse(o.storage?.getItem(e.k)||'null')?.rev===e.rev)o.storage.removeItem(e.k)}catch(x){}
+            removeFilaIdb(e.k);
+            if(e.p.excluida)abertas.delete(e.p.id);else if((abertas.has(e.p.id)||e.p.doc)&&confirmado?.d)abertas.set(e.p.id,clone(confirmado.d));
+            if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});
+          }
+        }
+      };
+      let ok=true,tentouIndice=false;
       try{
       // Snapshot: edição durante PUT tem outro rev e nunca é retirada por esta confirmação.
-      const enviados=[];
       for(const e of itens){
         const confirmado=await gravar(clone(e.p),false,{baseSha:e.baseSha,removidos:e.removidos,apagou:e.apagou,adiarIndice:emLote});ultima=Date.now();if(g===gerEnvio)erro='';
         if(emLote){
@@ -1081,19 +1090,10 @@ function criarSyncNotas(o){
           if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});
         }
       }
-      if(emLote&&loteIndice.size){await atualizarIndiceLote(loteIndice);loteIndice.clear()}
-      if(emLote){
-        for(const {e,confirmado} of enviados){
-          if(pend.get(e.k)?.rev===e.rev){
-            pend.delete(e.k);try{if(JSON.parse(o.storage?.getItem(e.k)||'null')?.rev===e.rev)o.storage.removeItem(e.k)}catch(x){}
-            removeFilaIdb(e.k);
-            if(e.p.excluida)abertas.delete(e.p.id);else if((abertas.has(e.p.id)||e.p.doc)&&confirmado?.d)abertas.set(e.p.id,clone(confirmado.d));
-            if(confirmado?.d)cache('notas:pagina:'+e.p.id,{sha:confirmado.sha,p:confirmado.d});
-          }
-        }
-      }
+      if(emLote&&loteIndice.size){tentouIndice=true;await atualizarIndiceLote(loteIndice);loteIndice.clear()}
+      if(emLote)limpaEnviados();
       }catch(e){ok=false;if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}}
-      finally{if(emLote&&loteIndice.size){try{await atualizarIndiceLote(loteIndice)}catch(e){ok=false;if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}}}}
+      finally{if(emLote&&!tentouIndice&&loteIndice.size){try{await atualizarIndiceLote(loteIndice);loteIndice.clear();limpaEnviados()}catch(e){ok=false;if(g===gerEnvio){erro=msgErro(e);o.aoFalhar?.(e)}}}}
       return ok};
     // 1.88.0: vigia — um PUT/lock pendurado nunca mais prende a fila (antes `voo` ficava preso e nada reenviava por horas).
     const exec=o.trava?o.trava(executar):executar();let tmV=null;
@@ -3187,7 +3187,7 @@ function ntLazyTr(c,state,tr,{de=0,ate=1e9,id=null,raso=false}={}){
 function ntLazyExp(c,op){
   if(!c.ed||!c.lazy?.size)return false;
   const st=c.ed.state,tr=st.tr;if(!ntLazyTr(c,st,tr,op))return false;
-  c.ed.view.dispatch(tr.setMeta('addToHistory',false).setMeta('ntRemoto',true));return true;
+  c.ed.view.dispatch(tr.setMeta('addToHistory',false).setMeta('ntRemoto',true).setMeta('ntLazy',true));return true;
 }
 // Garante que um toggle lazy seja completamente montado (raso:false) antes de desembrulhar/converter/apagar
 function ntGaranteToggleMontado(c,ed,det){
@@ -4662,7 +4662,7 @@ function ntBselBarAtualiza(c){
       if(a==='fim'){cc.selMultiMode=false;cc.ed.view.dispatch(ntBselMeta(cc.ed.state.tr,[]));ntBarraPinta(cc);bar.remove();return}
       if(!g.length)return;
       if(a==='copiar'){if(!ntCopiaRica(cc,null,false)){const rs=ntBselIntervalos(cc.ed.state.doc,g),t=rs.map(r=>cc.ed.state.doc.textBetween(r.from,r.to,'\n','\n')).join('\n');navigator.clipboard?.writeText(t).then(()=>toast('Copiado.'),()=>toast('Não consegui copiar.'))}return}
-      if(a==='cortar'){ntLazySel(cc);if(!ntCopiaRica(cc,null,true)){const docOrig=cc.ed.state.doc,rs=ntBselIntervalos(docOrig,g),t=rs.map(r=>docOrig.textBetween(r.from,r.to,'\n','\n')).join('\n');navigator.clipboard?.writeText(t).then(()=>{if(!cc.ed||cc.ed.view.isDestroyed||cc.ed.state.doc!==docOrig){toast('Copiado. O texto mudou antes de recortar; nada foi apagado.');return}ntBselApaga(cc.ed.view,g);ntToastDesfazer('Blocos recortados.',()=>cc.ed?.chain().focus().undo().run())},()=>toast('Não consegui copiar.'))}return}
+      if(a==='cortar'){ntLazySel(cc);const g2=ntBselPos(cc.ed.state);if(!g2.length)return;if(!ntCopiaRica(cc,null,true)){const docOrig=cc.ed.state.doc,rs=ntBselIntervalos(docOrig,g2),t=rs.map(r=>docOrig.textBetween(r.from,r.to,'\n','\n')).join('\n');navigator.clipboard?.writeText(t).then(()=>{if(!cc.ed||cc.ed.view.isDestroyed||cc.ed.state.doc!==docOrig){toast('Copiado. O texto mudou antes de recortar; nada foi apagado.');return}ntBselApaga(cc.ed.view,g2);ntToastDesfazer('Blocos recortados.',()=>cc.ed?.chain().focus().undo().run())},()=>toast('Não consegui copiar.'))}return}
       if(a==='mover'){ntMoverParaPaginaModal(cc,[...g]);return}
       if(a==='apagar'){ntBselApaga(cc.ed.view,g);ntToastDesfazer(`${g.length} bloco${g.length>1?'s':''} apagado${g.length>1?'s':''}.`,()=>cc.ed?.chain().focus().undo().run())}
     });
@@ -5711,7 +5711,8 @@ function ntEditor(c,blocos,aoMudar){
             if(b){
               e.preventDefault();e.stopPropagation();
               const cur=ntBselPos(v.state),has=cur.includes(b.pos);
-              const next=has?cur.filter(p=>p!==b.pos):[...cur,b.pos];
+              const bNode=v.state.doc.nodeAt(b.pos),bEnd=bNode?b.pos+bNode.nodeSize:b.pos;
+              const next=has?cur.filter(p=>p!==b.pos):[...cur.filter(p=>{const nd=v.state.doc.nodeAt(p);return nd&&(p>=bEnd||p+nd.nodeSize<=b.pos)}),b.pos];
               v.dispatch(ntBselMeta(v.state.tr,next));
               ntBselBarAtualiza(c);
               return true;
@@ -5814,7 +5815,7 @@ function ntAplicaNoEditor(c,alvo,local=false){   // local: restauração do hist
   if(!usaLazy)ntLazyTudo(c);
   const shownMap=usaLazy?new Map((c.shown||[]).map(b=>[b.id,b])):null;
   const lazyDel=new Set(),lazyAdd=new Map(),vistosStage=usaLazy?new Set(c._lazyVistos||[]):null;
-  const coletaIds=n=>{if(!n||typeof n!=='object')return;if(n.type==='details'&&n.attrs?.id)lazyDel.add(n.attrs.id);if(Array.isArray(n.content))for(const f of n.content)coletaIds(f)};
+  const coletaIds=n=>{if(!n||typeof n!=='object')return;if(n.type==='details'&&n.attrs?.id){lazyDel.add(n.attrs.id);vistosStage.delete(n.attrs.id)}if(Array.isArray(n.content))for(const f of n.content)coletaIds(f)};
   const stageCtx=usaLazy?{...c,lazy:lazyAdd,_lazyVistos:vistosStage}:null;
   const topoDoc=new Map();
   if(usaLazy)ed.state.doc.forEach((n,pos)=>{if(n.attrs?.id)topoDoc.set(n.attrs.id,{n,pos})});
@@ -7225,15 +7226,16 @@ const ntBuscaEstado=c=>c.ed?NT_BUSCA_PK().getState(c.ed.state):null;
 // Verifica recursivamente se o JSON guardado de um toggle lazy contém `nq` (concatena nós de texto inline dentro de cada textblock)
 function ntJsonContemTexto(cont,nq){
   if(!nq||!cont)return false;
+  const INL=new Set(['paragraph','heading','codeBlock','detailsSummary']);
   const blocoTxt=n=>{
     if(!n)return '';
     if(Array.isArray(n))return n.map(blocoTxt).join('\n');
     if(typeof n!=='object')return '';
+    if(n.type==='hardBreak')return '\n';
     if(typeof n.text==='string')return n.text;
     const ch=Array.isArray(n.content)?n.content:[];
     if(!ch.length)return '';
-    const sep=ch.some(c=>c&&typeof c==='object'&&c.type&&c.type!=='text')?'\n':'';
-    return ch.map(blocoTxt).join(sep);
+    return ch.map(blocoTxt).join(INL.has(n.type)?'':'\n');
   };
   return ntNorma(blocoTxt(cont)).includes(nq);
 }
@@ -7347,7 +7349,7 @@ function ntBselExt(c){
     const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=NT_BSEL_PK();
     const limpa=v=>{if(K.getState(v.state).pos.length)v.dispatch(ntBselMeta(v.state.tr,[]))};
     return [new Plugin({key:K,
-      state:{init:()=>({pos:[]}),apply(tr,v){if(NT_BSEL_OBS)NT_BSEL_OBS(tr);const m=tr.getMeta(K);const res=m?{pos:m.pos}:(!tr.docChanged||!v.pos.length)?v:tr.getMeta('appendedTransaction')?{pos:v.pos.map(p=>tr.mapping.map(p))}:{pos:[]};if(res!==v&&typeof ntBselBarAtualiza==='function')setTimeout(()=>ntBselBarAtualiza(c),0);return res}},   // (ids e nó final entram como transações anexadas: só acompanham)
+      state:{init:()=>({pos:[]}),apply(tr,v){if(NT_BSEL_OBS)NT_BSEL_OBS(tr);const m=tr.getMeta(K);const res=m?{pos:m.pos}:(!tr.docChanged||!v.pos.length)?v:(tr.getMeta('appendedTransaction')||tr.getMeta('ntLazy'))?{pos:v.pos.map(p=>tr.mapping.map(p))}:{pos:[]};if(res!==v&&typeof ntBselBarAtualiza==='function')setTimeout(()=>ntBselBarAtualiza(c),0);return res}},   // (ids, nó final e expansão lazy só acompanham)
       props:{
         decorations(s){const p=K.getState(s).pos;return p.length?DecorationSet.create(s.doc,p.map(x=>Decoration.node(x,x+s.doc.nodeAt(x).nodeSize,{class:'nt-bsel'}))):null},
         handleKeyDown(v,e){
@@ -7364,6 +7366,7 @@ function ntBselExt(c){
           mousedown(v,e){
             if(ntCliqueContexto(e)){e.preventDefault();return true}
             if(e.button!==0)return false;
+            if(c.selMultiMode&&!e.target.closest?.('.nt-alca,.nt-menu-bloco,.nt-bsel-bar,.nt-seta')){e.preventDefault();return true}
             limpa(v);
             // 1.43 (bug): com um bloco que contém texto (toggle, destaque, citação) selecionado como NÓ, o ProseMirror trata qualquer clique dentro dele como
             // "arrastar o nó selecionado": não dava para selecionar nem arrastar o texto de uma linha de dentro (arrastava o toggle inteiro). Clicar dentro
@@ -9622,7 +9625,7 @@ async function ofDesligar(){
           return pSet.has(raw)||pSet.has(dec)||pSet.has(nfc)||pSet.has(encodeURIComponent(nfc));
         }catch(e){return true}
       };
-      await Promise.all(ks.filter(k=>k.startsWith('bcbr-')).map(async k=>{
+      await Promise.all(ks.filter(k=>k.startsWith('bcbr-')&&k!=='bcbr-cfg').map(async k=>{
         if(k==='bcbr-img'&&pends.length){
           try{
             const c=await caches.open(k);

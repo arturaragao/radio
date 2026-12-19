@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.15.0 — 19/12/2026
+
+- Radio 2.15.0: Notas protegidas contra perda de texto, praticidade no celular, velocidade, Kit UI v3 (Sépia/Âmbar) e Sumário no PC
+
 ### 2.13.5 — 17/12/2026
 
 - Notas 2.13.5: cursor fica no fim do que foi colado, toggles de imagem fechados nas Notas RM/TC/USG e toggle vazio mais claro

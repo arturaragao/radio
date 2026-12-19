@@ -2,7 +2,8 @@
 Uso: python build/montar.py  -> gera index.html e app.js na raiz. Não editar index.html/app.js à mão: editar aqui ou em fonte/."""
 import os, re
 R = os.path.join(os.path.dirname(__file__), "..")
-VERSAO = "2.14.0"
+VERSAO = "2.15.0"
+# 2.15.0: Notas — proteção contra perda de texto (toggle lazy, imagens offline, conflito de bloco, Desfazer/Recortar), celular (>=44px, filtro/Recentes, Voltar Atlas/Laudos/Prel, barra completa, touchmove passivo, teclado/viewport, pré-carga só no Wi-Fi), performance (carrossel/alvo/plugins incrementais, Ctrl+F seletivo, sync lazy, índice em lote), Kit UI v3 (Sépia/Âmbar, ícones Lucide SVG, View Transitions, popover nativo, Sumário no PC, contraste WCAG >=4,5)
 # 2.14.0: Banco de Laudos — extrato "Chegadas e erros" (Mais opções) e laudos da extensão chegando com o Radio aberto em qualquer tela
 # 2.6.0: Notas Laudos — várias frases dos achados na mesma conclusão, leitura da IA por laudo inteiro, grupo de achados incidentais, laudo lateral com imagens e fechando ao clicar fora
 # 2.5.0: Notas Laudos — glossário das alterações do Banco de Laudos (Crânio; Cabeça e Pescoço), sem IA no uso; lote opcional para a IA
@@ -205,12 +206,13 @@ open(f"{R}/app.js", "w", encoding="utf8").write(f"// Banco CBR app {VERSAO} — 
 
 css = open(f"{R}/build/extra.css", encoding="utf8").read() + open(f"{R}/build/semana.css", encoding="utf8").read() + open(f"{R}/build/questoes.css", encoding="utf8").read() + open(f"{R}/build/layout.css", encoding="utf8").read() + open(f"{R}/build/notas.css", encoding="utf8").read() + open(f"{R}/build/preliminares.css", encoding="utf8").read() + open(f"{R}/build/laudos.css", encoding="utf8").read() + open(f"{R}/build/cascata.css", encoding="utf8").read()
 pwa = ('<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png">'
-       '<meta name="theme-color" content="#2f2923" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#4a3320" media="(prefers-color-scheme: light)"><meta name="apple-mobile-web-app-capable" content="yes">')
+       '<meta name="theme-color" content="#2f2923" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#4a3320" media="(prefers-color-scheme: light)"><meta name="apple-mobile-web-app-capable" content="yes">'
+       f'<link rel="stylesheet" href="vendor/kit-ui/kit-ui.css?v={VERSAO}">')
 head = head.replace("<style>", pwa + "<style>", 1).replace("</style>", css + "</style>", 1)
 # versão pequena ao lado do título
 assert head.count("</svg>Radio</div>") == 1
 head = head.replace("</svg>Radio</div>", f'</svg>Radio<small class="versao">v{VERSAO}</small></div>')
-open(f"{R}/index.html", "w", encoding="utf8").write(head + f'\n<script>window.BCBR_VERSAO="{VERSAO}"</script><script src="shim.js?v={VERSAO}"></script>\n</body></html>\n')
+open(f"{R}/index.html", "w", encoding="utf8").write(head + f'\n<script>window.BCBR_VERSAO="{VERSAO}"</script><script src="vendor/kit-ui/kit-ui.js?v={VERSAO}" defer></script><script src="shim.js?v={VERSAO}"></script>\n</body></html>\n')
 open(f"{R}/versao.txt", "w", encoding="utf8").write(VERSAO)  # o app confere ao abrir (atualização instantânea)
 sw_path = f"{R}/sw.js"
 sw = open(sw_path, encoding="utf8").read()

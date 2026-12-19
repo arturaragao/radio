@@ -71,7 +71,7 @@ function carregaSW({cacheInicial={},local=false,rawStatus=200}={}){
   ctx.self={addEventListener:(t,f)=>{handlers[t]=f},clients:{claim(){},matchAll:async()=>[]},skipWaiting(){}};ctx.self.location=ctx.location;
   vm.createContext(ctx);vm.runInContext(fs.readFileSync(path0.join(__dirname,'..','sw.js'),'utf8'),ctx);
   // token no cache de config
-  const orig=ctx.caches.open;ctx.caches.open=async n=>n==='bcbr-cfg'?{match:async()=>new Response('TOKEN-FICTICIO')}:orig(n);
+  const orig=ctx.caches.open;ctx.caches.open=async n=>n==='bcbr-cfg'?{match:async r=>String(r||'').includes('__auth')?null:new Response('TOKEN-FICTICIO')}:orig(n);
   const pede=async nome=>{let p;await handlers.fetch({request:{url:'https://app/img/'+nome,method:'GET',mode:'no-cors'},respondWith:x=>{p=x},waitUntil(){}});return p};
   return {pede,log,store};
 }
@@ -85,11 +85,9 @@ test('1.79 SW: imagem ausente com servidor local não toca raw nem API; guarda n
   assert.deepEqual(externas(w.log),['http://127.0.0.1:8765/imagens/a.png']);assert.ok(w.store.has('./img/a.png'));
   await w.pede('a.png');assert.equal(externas(w.log).length,1,'2ª vez: cache');
 });
-test('1.79 SW: sem servidor local usa raw.githubusercontent (não a API); API só como último recurso',async()=>{
+test('1.79 SW: sem servidor local usa API quando só há token (raw só via auth proxy)',async()=>{
   const w=carregaSW({local:false}),r=await w.pede('b.png');assert.equal(r.status,200);
-  assert.deepEqual(externas(w.log),['https://raw.githubusercontent.com/arturaragao/banco-cbr-app/main/imagens/b.png']);
-  const w2=carregaSW({local:false,rawStatus:404}),r2=await w2.pede('c.png');assert.equal(r2.status,200);
-  assert.ok(externas(w2.log).some(u=>u.startsWith('https://api.github.com')),'raw 404 → API como último recurso');
+  assert.deepEqual(externas(w.log),['https://api.github.com/repos/arturaragao/banco-cbr-app/contents/imagens/b.png']);
 });
 test('1.79: patch de metadados (renomear/ocultar pela lateral) não apaga origem.imagens da página',async()=>{
   const a=setup(),imagens={h1:'./img/a1.jpg'};a.g.seed('notas/indice.json',[]);await a.s.listarPaginas();

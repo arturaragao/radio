@@ -672,13 +672,13 @@ test('Busca global 1.42: bgBusca — relevância x frecência, tipos agrupados, 
   const d=(tipo,id,titulo,corpo='')=>({tipo,id,chave:tipo+':'+id,titulo,sub:'',corpo,tn:n(titulo),cn:n(corpo),abre(){}});
   const docs=[d('nota','1','Reunião de órgãos','pauta de tomografia'),d('tarefa','2','Comprar café'),d('questao','3','Questão 12','Paciente com dor abdominal e tomografia'),d('pagina','4','Tomografia de tórax','achados'),d('nota','5','Outra','tomografia computadorizada tomografia')];
   const ordem=(q,f={},agora=Date.now())=>copia(a.c.bgBusca(q,docs,f,agora)).map(r=>r.d.tipo+':'+r.d.id);
-  const o=ordem('tomografia');assert.deepEqual(o.map(x=>x.split(':')[0]),['nota','nota','pagina','questao'],'agrupado por tipo: Notas, Páginas, Tarefas, Calendário, Questões');
+  const o=ordem('tomografia');assert.deepEqual(o.map(x=>x.split(':')[0]),['pagina','questao','nota','nota'],'agrupado por tipo na ordem de BG_TIPOS: Páginas, Questões, ..., Notas');
   assert.equal(o.includes('tarefa:2'),false);
   assert.deepEqual(ordem('REUNIAO orgaos'),['nota:1'],'sem acento, sem maiúsculas, todas as palavras');
   assert.deepEqual(ordem('tomografia xyz'),[],'cada palavra precisa casar');
   assert.deepEqual(ordem('12'),['questao:3'],'número da questão');
   const agora=Date.parse('2026-11-09T12:00:00Z');
-  assert.equal(ordem('tomografia',{'nota:5':{n:20,t:agora-3600e3}},agora)[0],'nota:5','frecência alta supera a relevância pequena');
+  assert.equal(ordem('tomografia',{'nota:5':{n:20,t:agora-3600e3}},agora).filter(x=>x.startsWith('nota:'))[0],'nota:5','frecência alta supera a relevância pequena dentro do mesmo tipo');
   assert.ok(vm.runInContext('bgFrecencia',a.c)({n:20,t:agora-400*864e5},agora)<1.001,'uso muito antigo quase não conta');
   assert.ok(vm.runInContext('bgFrecencia',a.c)({n:20,t:agora-3600e3},agora)>4,'uso recente conta');
   const rec=copia(a.c.bgBusca('',docs,{'nota:1':{n:1,t:1},'tarefa:2':{n:9,t:50},'pagina:4':{n:1,t:20}},agora)).map(r=>r.d.id);

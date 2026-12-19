@@ -2,7 +2,8 @@
 (título antigo: # Banco CBR (app))
 
 PWA de estudo/organização do Artur (questões, Tarefas, Calendário, Notas, Preliminares, Flashcards). Uso pessoal. Repo PÚBLICO: só código, nada de questões, dados de paciente, tokens ou nomes de PC/usuário do trabalho.
-Versão vigente: `versao.txt` (1.74.1 em 01/12/2026; o histórico em docs/ vai até 1.67.0). Publicado em https://arturaragao.github.io/banco-cbr-app2/.
+Versão vigente: `versao.txt` (2.15.0 em 19/12/2026; o histórico em docs/ acompanha os commits). Publicado em https://arturaragao.github.io/radio/.
+Kit UI v3.0 (19/12/2026): `vendor/kit-ui/kit-ui.css` e `vendor/kit-ui/kit-ui.js` incluídos e pré-cacheados no `sw.js`, com ponte semântica Sépia e Âmbar escopada em `build/notas.css` (sem sobrescrever o visual das outras abas).
 Fonte da verdade do projeto: `CLAUDE.md` do repo PRIVADO de dados (questões e progresso ficam lá; o app lê com a chave do GitHub de cada aparelho). Leia-o antes de mexer.
 
 ## Estrutura

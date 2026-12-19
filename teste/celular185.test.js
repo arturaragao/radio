@@ -17,7 +17,7 @@ const linha = re => { const m = app.match(re); assert.ok(m, 'linha ausente: ' + 
 test('painel de paginas: abrir uma pagina no celular fecha o painel', () => {
   const chamadas = [];
   const el = { classList: { remove() {}, add() { chamadas.push('fecha') } }, setAttribute() {} };
-  const ctx = { NT: { latMov: true, latHist: true }, document: { querySelector: () => el, getElementById: () => el }, ntMovel: () => ctx.movel, movel: true, ntLateralAlterna: () => { chamadas.push('alterna') }, ntPainelAbre: id => chamadas.push('abre:' + id), ntAntes: () => chamadas.push('antes') };
+  const ctx = { NT: { latMov: true, latHist: true }, document: { querySelector: () => el, getElementById: () => el }, ntMovel: () => ctx.movel, movel: true, ntLateralAlterna: () => { chamadas.push('alterna') }, ntLateralFechaHover: () => {}, ntPainelAbre: id => chamadas.push('abre:' + id), ntAntes: () => chamadas.push('antes') };
   vm.runInNewContext(fn('ntLateralFechaMovel') + fn('ntPgClique') + ';ctx.f=ntPgClique', Object.assign(ctx, { ctx }));
   assert.equal(ctx.f({}, 'r3'), false);
   assert.deepEqual(chamadas, ['fecha', 'abre:r3'], '1.88.0: fecha sem passar por ntLateralAlterna (que fazia history.back)');

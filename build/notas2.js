@@ -72,7 +72,26 @@ function ntBuscaExt(){
   }});
 }
 const ntBuscaEstado=c=>c.ed?NT_BUSCA_PK().getState(c.ed.state):null;
-function ntBuscaSet(c,q,sel){if(q&&c.lazy?.size)ntLazyTudo(c);   // 1.79: a busca precisa do texto de todos os toggles
+// Verifica recursivamente se o JSON guardado de um toggle lazy contém `nq` (concatena nós de texto inline dentro de cada textblock)
+function ntJsonContemTexto(cont,nq){
+  if(!nq||!cont)return false;
+  const blocoTxt=n=>{
+    if(!n)return '';
+    if(Array.isArray(n))return n.map(blocoTxt).join('\n');
+    if(typeof n!=='object')return '';
+    if(typeof n.text==='string')return n.text;
+    const ch=Array.isArray(n.content)?n.content:[];
+    if(!ch.length)return '';
+    const sep=ch.some(c=>c&&typeof c==='object'&&c.type&&c.type!=='text')?'\n':'';
+    return ch.map(blocoTxt).join(sep);
+  };
+  return ntNorma(blocoTxt(cont)).includes(nq);
+}
+function ntBuscaSet(c,q,sel){
+  if(q&&c.lazy?.size){
+    const nq=ntNorma(q);
+    if(nq){for(const [id,cont] of [...c.lazy.entries()]){if(ntJsonContemTexto(cont,nq))ntLazyExp(c,{id,raso:false})}}
+  }
   c.ed.view.dispatch(c.ed.state.tr.setMeta(NT_BUSCA_PK(),{q,sel}))}
 function ntBuscaPinta(c){
   const e=ntBuscaEstado(c),n=c.buscaEl?.querySelector('.nt-busca-n');if(!e||!n)return;
@@ -178,7 +197,7 @@ function ntBselExt(c){
     const {Plugin}=TT.pm.state,{Decoration,DecorationSet}=TT.pm.view,K=NT_BSEL_PK();
     const limpa=v=>{if(K.getState(v.state).pos.length)v.dispatch(ntBselMeta(v.state.tr,[]))};
     return [new Plugin({key:K,
-      state:{init:()=>({pos:[]}),apply(tr,v){if(NT_BSEL_OBS)NT_BSEL_OBS(tr);const m=tr.getMeta(K);if(m)return {pos:m.pos};if(!tr.docChanged||!v.pos.length)return v;return tr.getMeta('appendedTransaction')?{pos:v.pos.map(p=>tr.mapping.map(p))}:{pos:[]}}},   // (ids e nó final entram como transações anexadas: só acompanham)
+      state:{init:()=>({pos:[]}),apply(tr,v){if(NT_BSEL_OBS)NT_BSEL_OBS(tr);const m=tr.getMeta(K);const res=m?{pos:m.pos}:(!tr.docChanged||!v.pos.length)?v:tr.getMeta('appendedTransaction')?{pos:v.pos.map(p=>tr.mapping.map(p))}:{pos:[]};if(res!==v&&typeof ntBselBarAtualiza==='function')setTimeout(()=>ntBselBarAtualiza(c),0);return res}},   // (ids e nó final entram como transações anexadas: só acompanham)
       props:{
         decorations(s){const p=K.getState(s).pos;return p.length?DecorationSet.create(s.doc,p.map(x=>Decoration.node(x,x+s.doc.nodeAt(x).nodeSize,{class:'nt-bsel'}))):null},
         handleKeyDown(v,e){
@@ -506,7 +525,7 @@ function ntLembreteEdita(c,dom,pos){
   const no=c.ed.state.doc.nodeAt(pos);if(no?.type.name!=='dataLembrete')return;
   document.querySelector('.nt-lemb-pop')?.remove();
   const pop=document.createElement('div');pop.className='nt-pop nt-lemb-pop';
-  pop.innerHTML=`<input type="date" aria-label="Data do lembrete" value="${esc(no.attrs.iso||'')}"><input type="time" aria-label="Hora (opcional)" value="${esc(no.attrs.hora||'')}"><button type="button" data-l="ok">OK</button><button type="button" data-l="x" aria-label="Cancelar">✕</button>`;
+  pop.innerHTML=`<input type="date" aria-label="Data do lembrete" value="${esc(no.attrs.iso||'')}"><input type="time" aria-label="Hora (opcional)" value="${esc(no.attrs.hora||'')}"><button type="button" data-l="ok">OK</button><button type="button" data-l="x" aria-label="Cancelar">${typeof NT_SVG!=='undefined'?NT_SVG.x:'×'}</button>`;
   document.body.appendChild(pop);const r=dom.getBoundingClientRect();
   pop.style.top=Math.min(r.bottom+6,innerHeight-pop.offsetHeight-8)+'px';pop.style.left=Math.max(8,Math.min(r.left,innerWidth-pop.offsetWidth-8))+'px';
   const fecha=()=>pop.remove(),[di,hi]=pop.querySelectorAll('input');
@@ -555,7 +574,7 @@ const ntHistDia=d=>{const h=new Date(),o=new Date(h);o.setDate(h.getDate()-1);co
 const ntHistHora=d=>d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 function ntHistAbre(c=NT){
   const id=c.pagina||'notas';
-  const ov=ntModal('nt-hist',`<div class="nt-modal-t"><b>Versões</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><div class="nt-hist-g"><div class="nt-hist-ver"><div class="nt-hist-bar"><b class="nt-hist-tit">Escolha uma versão</b><span class="nt-hist-leg"><span class="adicionado">volta</span> <span class="removido">sai</span></span><button type="button" class="b" data-restaurar disabled>Restaurar esta versão</button></div><p class="nt-hist-msg" role="status"></p><div class="nt-hist-prev"></div></div><div class="nt-hist-l" aria-label="Lista de versões"><div class="nt-hist-lista"></div><button type="button" class="b s" data-mais>Versões mais antigas</button></div></div>`);
+  const ov=ntModal('nt-hist',`<div class="nt-modal-t"><b>Versões</b><button type="button" class="nt-x" aria-label="Fechar">${typeof NT_SVG!=='undefined'?NT_SVG.x:'×'}</button></div><div class="nt-hist-g"><div class="nt-hist-ver"><div class="nt-hist-bar"><b class="nt-hist-tit">Escolha uma versão</b><span class="nt-hist-leg"><span class="adicionado">volta</span> <span class="removido">sai</span></span><button type="button" class="b" data-restaurar disabled>Restaurar esta versão</button></div><p class="nt-hist-msg" role="status"></p><div class="nt-hist-prev"></div></div><div class="nt-hist-l" aria-label="Lista de versões"><div class="nt-hist-lista"></div><button type="button" class="b s" data-mais>Versões mais antigas</button></div></div>`);
   const lista=ov.querySelector('.nt-hist-lista'),msg=ov.querySelector('.nt-hist-msg'),prev=ov.querySelector('.nt-hist-prev'),rest=ov.querySelector('[data-restaurar]'),mais=ov.querySelector('[data-mais]'),tit=ov.querySelector('.nt-hist-tit');
   const schema=ntSchema(),ser=schema&&TT.pm.model.DOMSerializer.fromSchema(schema);
   let fonte='pagina',pag=0,fim=false,ocupado=false,escolhida=null,visita=0;const itens=[];   // {sha,data,plano,p}
@@ -635,7 +654,7 @@ function frInsere(c,f){
   c.ed.chain().focus().insertContent(linhas.length===1?{type:'text',text:linhas[0]}:linhas.map(l=>({type:'paragraph',...(l?{content:[{type:'text',text:l}]}:{})}))).run();
 }
 function ntFrasesEscolhe(c){
-  const ov=ntModal('nt-frases',`<div class="nt-modal-t"><b>Frases-padrão</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><input type="text" class="nt-fr-q" placeholder="Filtrar frases" aria-label="Filtrar frases" autocomplete="off"><div class="nt-fr-l" role="listbox"></div>`);
+  const ov=ntModal('nt-frases',`<div class="nt-modal-t"><b>Frases-padrão</b><button type="button" class="nt-x" aria-label="Fechar">${typeof NT_SVG!=='undefined'?NT_SVG.x:'×'}</button></div><input type="text" class="nt-fr-q" placeholder="Filtrar frases" aria-label="Filtrar frases" autocomplete="off"><div class="nt-fr-l" role="listbox"></div>`);
   const q=ov.querySelector('.nt-fr-q'),l=ov.querySelector('.nt-fr-l');let sel=0,it=[];
   const pinta=()=>{
     const n=ntSemAcento(q.value);it=ntFrases().filter(f=>!n||ntSemAcento(f.titulo+' '+f.texto).includes(n));sel=Math.min(sel,Math.max(0,it.length-1));
@@ -654,15 +673,15 @@ function ntFrasesEscolhe(c){
 function ntFraseSalvaSel(c){
   const s=c.ed.state.selection,texto=s.empty?'':c.ed.state.doc.textBetween(s.from,s.to,'\n','\n').trim();
   if(!texto){toast('Selecione o texto que vai virar frase.');return}
-  const ov=ntModal('nt-frases',`<div class="nt-modal-t"><b>Salvar como frase</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><input type="text" class="nt-fr-q" placeholder="Título da frase" aria-label="Título da frase" maxlength="80" autocomplete="off" value="${esc(texto.slice(0,40))}"><p class="mut nt-fr-prev">${esc(texto.slice(0,300))}</p><div class="row"><button type="button" class="b" data-f="ok">Salvar</button><button type="button" class="b s" data-f="x">Cancelar</button></div>`);
+  const ov=ntModal('nt-frases',`<div class="nt-modal-t"><b>Salvar como frase</b><button type="button" class="nt-x" aria-label="Fechar">${typeof NT_SVG!=='undefined'?NT_SVG.x:'×'}</button></div><input type="text" class="nt-fr-q" placeholder="Título da frase" aria-label="Título da frase" maxlength="80" autocomplete="off" value="${esc(texto.slice(0,40))}"><p class="mut nt-fr-prev">${esc(texto.slice(0,300))}</p><div class="row"><button type="button" class="b" data-f="ok">Salvar</button><button type="button" class="b s" data-f="x">Cancelar</button></div>`);
   const q=ov.querySelector('input'),ok=()=>{if(frSalva(q.value,texto)){ntModalFecha(ov);toast('Frase salva. Insira com /Frase.')}};
   q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}});
   ov.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b)b.dataset.f==='ok'?ok():ntModalFecha(ov)});
   ov.querySelector('.nt-x').onclick=()=>ntModalFecha(ov);q.focus();q.select();
 }
 function ntFrasesGerencia(){
-  const ov=ntModal('nt-frases',`<div class="nt-modal-t"><b>Gerenciar frases</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><div class="nt-fr-l"></div>`),l=ov.querySelector('.nt-fr-l');
-  const pinta=()=>{l.innerHTML=ntFrases().length?ntFrases().map(f=>`<div class="nt-fr-g" data-id="${esc(f.id)}"><input type="text" value="${esc(f.titulo)}" maxlength="80" aria-label="Título"><small>${esc(f.texto.slice(0,100))}</small><button type="button" class="b s" data-f="apaga" aria-label="Apagar frase ${esc(f.titulo)}">🗑</button></div>`).join(''):'<p class="mut">Nenhuma frase salva ainda.</p>'};
+  const ov=ntModal('nt-frases',`<div class="nt-modal-t"><b>Gerenciar frases</b><button type="button" class="nt-x" aria-label="Fechar">${typeof NT_SVG!=='undefined'?NT_SVG.x:'×'}</button></div><div class="nt-fr-l"></div>`),l=ov.querySelector('.nt-fr-l');
+  const pinta=()=>{l.innerHTML=ntFrases().length?ntFrases().map(f=>`<div class="nt-fr-g" data-id="${esc(f.id)}"><input type="text" value="${esc(f.titulo)}" maxlength="80" aria-label="Título"><small>${esc(f.texto.slice(0,100))}</small><button type="button" class="b s" data-f="apaga" aria-label="Apagar frase ${esc(f.titulo)}">${typeof NT_SVG!=='undefined'?NT_SVG.trash:'Apagar'}</button></div>`).join(''):'<p class="mut">Nenhuma frase salva ainda.</p>'};
   l.addEventListener('change',e=>{const g=e.target.closest('.nt-fr-g');if(!g||e.target.tagName!=='INPUT')return;const t=e.target.value.trim();if(!t){pinta();return}frMuda(a=>{const f=a.find(x=>x.id===g.dataset.id);if(f){f.titulo=t;f.atualizado=ntAgora()}})});
   l.addEventListener('click',e=>{const b=e.target.closest('[data-f="apaga"]');if(!b)return;const id=b.closest('.nt-fr-g').dataset.id;frMuda(a=>{const i=a.findIndex(x=>x.id===id);if(i>=0)a.splice(i,1)});pinta()});
   ov.querySelector('.nt-x').onclick=()=>ntModalFecha(ov);pinta();
@@ -982,7 +1001,7 @@ function ntNotionRevisa(id,p,resumo){
   const fim=base.blocos?.at(-1)?.conteudo,vazio=n=>n?.type==='paragraph'&&!n.content?.length;
   if(vazio(fim)&&!vazio(conteudo.at(-1)))conteudo.push(fim);
   const diff=ntNotionDiff(base.blocos||[],conteudo);
-  const ov=ntModal('nt-notion-diff',`<div class="nt-modal-t"><b>Atualizar do Notion: ${esc(atual.titulo)}</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><p>Compare com suas edições atuais. Aplicar cria uma cópia da página para desfazer.</p><p role="status">${resumo.enviadas} imagens enviadas; ${resumo.reutilizadas} reutilizadas; ${resumo.falhas} falhas; ${resumo.simplificados} itens simplificados.</p><div class="nt-diff-lista"></div><div class="nt-diff-acoes"><button type="button" class="b" data-tudo>Aplicar tudo</button><button type="button" class="b" data-selecao>Aplicar selecionados</button><button type="button" class="b s" data-cancelar>Cancelar</button></div>`);
+  const ov=ntModal('nt-notion-diff',`<div class="nt-modal-t"><b>Atualizar do Notion: ${esc(atual.titulo)}</b><button type="button" class="nt-x" aria-label="Fechar">${typeof NT_SVG!=='undefined'?NT_SVG.x:'×'}</button></div><p>Compare com suas edições atuais. Aplicar cria uma cópia da página para desfazer.</p><p role="status">${resumo.enviadas} imagens enviadas; ${resumo.reutilizadas} reutilizadas; ${resumo.falhas} falhas; ${resumo.simplificados} itens simplificados.</p><div class="nt-diff-lista"></div><div class="nt-diff-acoes"><button type="button" class="b" data-tudo>Aplicar tudo</button><button type="button" class="b" data-selecao>Aplicar selecionados</button><button type="button" class="b s" data-cancelar>Cancelar</button></div>`);
   const lista=ov.querySelector('.nt-diff-lista'),schema=ntSchema(),serializer=TT.pm.model.DOMSerializer.fromSchema(schema);
   const mostra=(pai,no,classe,rotulo)=>{
     if(!no)return;const area=document.createElement('div');area.className='nt-diff-versao '+classe;
@@ -1182,7 +1201,7 @@ function ntPadroniza(id){
 // ===== Quick Switcher de páginas (Ctrl+Shift+K): salto rápido estilo Notion =====
 function ntQuickSwitcher(){
   if(document.querySelector('.nt-qs'))return;
-  const ov=ntModal('nt-frases nt-qs',`<div class="nt-modal-t"><b>Ir para página</b><button type="button" class="nt-x" aria-label="Fechar">✕</button></div><input type="text" class="nt-fr-q" placeholder="Buscar página ou pasta… (Alt+K)" aria-label="Buscar página ou pasta" autocomplete="off"><div class="nt-fr-l" role="listbox"></div>`);
+  const ov=ntModal('nt-frases nt-qs',`<div class="nt-modal-t"><b>Ir para página</b><button type="button" class="nt-x" aria-label="Fechar">${typeof NT_SVG!=='undefined'?NT_SVG.x:'×'}</button></div><input type="text" class="nt-fr-q" placeholder="Buscar página ou pasta… (Alt+K)" aria-label="Buscar página ou pasta" autocomplete="off"><div class="nt-fr-l" role="listbox"></div>`);
   const q=ov.querySelector('.nt-fr-q'),l=ov.querySelector('.nt-fr-l');let sel=0,it=[];
   const pastas=new Map(ntPastas().map(f=>[f.id,f.titulo]));
   const todas=()=>{
@@ -1197,8 +1216,8 @@ function ntQuickSwitcher(){
     sel=Math.min(sel,Math.max(0,it.length-1));
     l.innerHTML=it.length?it.map((x,i)=>{
       if(x.tipo==='cria')return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>＋ Criar página "${esc(x.titulo)}"</b><small>Nova página nas Notas</small></button>`;
-      const p=x.p,sub=[p.pastaNome?`📁 ${p.pastaNome}`:'',p.fixada?'📌 Fixada':'',p.oculta?'Atlas':'',NT.pagina===p.id?'● Aberta':''].filter(Boolean).join(' · ');
-      return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>📄 ${esc(p.titulo||'Sem título')}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
+      const p=x.p,icF=typeof NT_SVG!=='undefined'?NT_SVG.folder+' ':'',icP=typeof NT_SVG!=='undefined'?NT_SVG.pin+' ':'',icDoc=typeof NT_SVG!=='undefined'?NT_SVG.file+' ':'',sub=[p.pastaNome?`${icF}${esc(p.pastaNome)}`:'',p.fixada?`${icP}Fixada`:'',p.oculta?'Atlas':'',NT.pagina===p.id?'● Aberta':''].filter(Boolean).join(' · ');
+      return `<button type="button" role="option" class="nt-fr-it${i===sel?' sel':''}" data-i="${i}"><b>${icDoc}${esc(p.titulo||'Sem título')}</b>${sub?`<small>${sub}</small>`:''}</button>`;
     }).join(''):'<p class="mut">Nenhuma página encontrada.</p>';
   };
   const abre=x=>{

@@ -116,7 +116,7 @@ async function ofLigar(){
       try{
         const v='bcbr-'+(window.BCBR_VERSAO||'1'),c=await ofPrazo(caches.open(v),2000);
         if(c){
-          const urls=['./','./index.html','./shim.js','./app.js','./vendor/tiptap.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-mask.png','./apple-touch-icon.png'];
+          const urls=['./','./index.html','./shim.js','./app.js','./vendor/tiptap.js','./vendor/kit-ui/kit-ui.css','./vendor/kit-ui/kit-ui.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-mask.png','./apple-touch-icon.png'];
           await ofPrazo(Promise.all(urls.map(async u=>{if(!(await c.match(u)))try{const r=await fetch(u,{cache:'no-cache',signal:AbortSignal.timeout?.(4000)});if(r.ok)await c.put(u,r)}catch(e){}})),5000);
         }
       }catch(e){}
@@ -129,7 +129,9 @@ async function ofLigar(){
 }
 async function ofDesligar(){
   if(OF.baixando)return;
-  if(!confirm('Remover a cópia offline deste computador?'))return;
+  const pends=typeof window!=='undefined'&&typeof window.ntImgsPendentes==='function'?(window.ntImgsPendentes()||[]):[];
+  const msg=pends.length?`Remover a cópia offline deste computador?\n\nHá ${pends.length} imagem(ns) ainda não enviada(s) que serão mantidas neste aparelho até subirem.`:'Remover a cópia offline deste computador?';
+  if(!confirm(msg))return;
   try{localStorage.removeItem(OF_LS);localStorage.removeItem(OF_FLAG)}catch(e){}
   try{
     if('serviceWorker' in navigator){
@@ -140,7 +142,40 @@ async function ofDesligar(){
   try{
     if(typeof caches!=='undefined'){
       const ks=await caches.keys();
-      await Promise.all(ks.filter(k=>k.startsWith('bcbr-')).map(k=>caches.delete(k)));
+      const pSet=new Set();
+      for(const raw of pends){
+        const s=String(raw||'').replace(/^\.?\/?img\//,'');
+        if(!s)continue;
+        let dec=s;try{dec=decodeURIComponent(s)}catch(e){}
+        const nfc=dec.normalize?dec.normalize('NFC'):dec;
+        const enc=encodeURIComponent(nfc);
+        const encPath=nfc.split('/').map(encodeURIComponent).join('/');
+        for(const v of [s,dec,nfc,enc,encPath,encodeURIComponent(s),encodeURIComponent(dec)]){
+          pSet.add(v);pSet.add('./img/'+v);pSet.add('/img/'+v);
+        }
+      }
+      const ehPend=req=>{
+        try{
+          const sReq=String(req?.url||req||'');
+          const m=sReq.match(/\/img\/([^?#]+)/);
+          if(!m)return false;
+          const raw=m[1];
+          let dec=raw;try{dec=decodeURIComponent(raw)}catch(e){}
+          const nfc=dec.normalize?dec.normalize('NFC'):dec;
+          return pSet.has(raw)||pSet.has(dec)||pSet.has(nfc)||pSet.has(encodeURIComponent(nfc));
+        }catch(e){return true}
+      };
+      await Promise.all(ks.filter(k=>k.startsWith('bcbr-')).map(async k=>{
+        if(k==='bcbr-img'&&pends.length){
+          try{
+            const c=await caches.open(k);
+            const reqs=await c.keys();
+            await Promise.all(reqs.filter(r=>!ehPend(r)).map(r=>c.delete(r)));
+          }catch(e){}
+          return;
+        }
+        await caches.delete(k);
+      }));
     }
   }catch(e){}
   OF.tamUso=null;await ofCalculaTamanho();ofPintaBtn();ofPinta();
@@ -159,11 +194,11 @@ window.addEventListener('online',ofPinta);window.addEventListener('offline',ofPi
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ofAtivo())ofAtualizaFundo()});
 setInterval(ofPinta,2000);
 setTimeout(()=>{
+  navigator.storage?.persist?.().catch(()=>{});
   ofPintaBtn();ofCalculaTamanho();
   const bt=document.getElementById('of_btn');
   if(bt){bt.addEventListener('mouseenter',()=>ofCalculaTamanho());bt.addEventListener('focus',()=>ofCalculaTamanho())}
   if(ofAtivo()){
-    navigator.storage?.persist?.().catch(()=>{});
     if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>{if(!r)navigator.serviceWorker.register('./sw.js').catch(()=>{})}).catch(()=>{});
     ofAtualizaFundo();
   }

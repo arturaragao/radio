@@ -113,7 +113,7 @@ test('1.79.6: shim.js e sw.js servem SVG como image/svg+xml e reparam cache com 
   const fetchMock=async(url)=>{
     const u=String(url);
     if(u.includes('127.0.0.1:8765'))return {ok:false,status:404};
-    if(u.includes('raw.githubusercontent.com'))return {ok:true,status:200,blob:async()=>new FakeBlob(['<svg/>'],{type:'text/plain'})};
+    if(u.includes('raw.githubusercontent.com')||u.includes('api.github.com'))return {ok:true,status:200,headers:new Map(),blob:async()=>new FakeBlob(['<svg/>'],{type:'text/plain'})};
     return {ok:true,status:200,headers:new Map(),json:async()=>[],text:async()=>'[]'};
   };
   const ctx=vm.createContext({

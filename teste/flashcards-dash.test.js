@@ -1,7 +1,8 @@
 // 1.89.1: verso dos flashcards — itens "— X" em "Diferenciais cobrados" viram lista com marcadores.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const src=fs.readFileSync(path.join(__dirname,'..','build','flashcards.js'),'utf8').replace(/\\r\\n/g,'\\n');
-const ctx={};vm.createContext(ctx);vm.runInContext(src.match(/function fcFormataCard\(html\)\{[\s\S]*?\n\}\r?\nfunction fcTxt/)[0].replace(/function fcTxt$/,''),ctx);
+const fcSecTit=src.match(/^const FC_SEC_TIT=.*$/m)[0];
+const ctx={};vm.createContext(ctx);vm.runInContext(fcSecTit+'\n'+src.match(/function fcFormataCard\(html\)\{[\s\S]*?\n\}\r?\nfunction fcTxt/)[0].replace(/function fcTxt$/,''),ctx);
 
 test('1.89.1: "— Item: texto" em Diferenciais cobrados vira <li> separados',()=>{
   const h=ctx.fcFormataCard('<b>Dx</b>.<br>• <b>Na imagem da frente:</b> achado.<br>• <b>Diferenciais cobrados:</b><br>— <b>Sarcoidose</b> <i>(imagem abaixo)</i>: perilinfático — nódulos.<br>— <b>Kaposi</b>: chama.<br>- **Linfoma**: raro.');

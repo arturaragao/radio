@@ -45,7 +45,7 @@ test('Radio 1.86 a 390x844',{timeout:150000},async t=>{
   await t.test('13/12: fileira superior fina, Aa a direita, sem "abrir em aba", formatacao escondida ate tocar em Aa',async()=>{
     const g=await ev(`(()=>{const r=s=>document.querySelector(s),vis=e=>!!e&&e.getBoundingClientRect().width>0&&getComputedStyle(e).display!=='none',rc=e=>e.getBoundingClientRect();
       return {h:rc(r('.nt-topo')).height,aba:vis(r('.nt-aba-bt')),aa:vis(r('.nt-aa-bt')),slot:vis(r('.nt-barra-slot')),busca:rc(r('.nt-busca-bt')).right,opc:rc(r('.nt-pg-opcoes')).right,aaL:rc(r('.nt-aa-bt')).left}})()`);
-    assert.ok(g.h<=40,'fileira fina '+g.h);assert.equal(g.aba,false);assert.equal(g.aa,true);assert.equal(g.slot,false);
+    assert.ok(g.h>=44&&g.h<=56,'barra compacta com alvos >=44px '+g.h);assert.equal(g.aba,false);assert.equal(g.aa,true);assert.equal(g.slot,false);
     assert.ok(g.aaL>150&&g.opc>=340&&g.busca>=300,'botoes a direita '+JSON.stringify(g));
     await click('.nt-aa-bt');
     assert.equal(await ev("(()=>{const e=document.querySelector('.nt-barra-slot');return getComputedStyle(e).display!=='none'&&getComputedStyle(e).position!=='fixed'})()"),true);

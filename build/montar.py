@@ -2,7 +2,8 @@
 Uso: python build/montar.py  -> gera index.html e app.js na raiz. Não editar index.html/app.js à mão: editar aqui ou em fonte/."""
 import os, re
 R = os.path.join(os.path.dirname(__file__), "..")
-VERSAO = "2.16.0"
+VERSAO = "2.17.0"
+# 2.17.0: Notas — barras flutuantes inferiores (selecao de blocos, fotos copiadas, Desfazer) numa pilha unica que nunca se sobrepoe; aviso global sobe acima dela
 # 2.15.4: corrige contraste do botão Desfazer no aviso, seleção múltipla no toque/sobreposição pai-filho, expansão lazy mantendo seleção e recorte seguro, espaço do teclado no iPhone, limpeza da fila após falha parcial no lote, busca lazy com hardBreak/átomos, preserva credencial offline ao desligar, anti-zoom em campos restantes e poda lazy ao atualizar toggle fechado
 # 2.15.3: corrige ReferenceError em apagaLazyNo ao remover bloco remoto em página grande (achado durante porte para o Pato)
 # 2.15.2: PWA iOS (mobile-web-app-capable, status-bar-style) e anti-zoom em campos restantes no celular

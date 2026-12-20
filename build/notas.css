@@ -761,3 +761,11 @@ body .nt-barra-l{padding:0}
 }
 /* 2.16.0: sem moldura de foco no editor e no titulo da pagina (o contorno vinha de .nt :focus-visible) */
 .nt .nt-pm:focus,.nt .nt-pm:focus-visible,.nt .nt-pm.ProseMirror-focused,.nt-pan .nt-pm:focus-visible,.nt .nt-pm [contenteditable]:focus-visible,.nt .nt-pagina-titulo:focus,.nt .nt-pagina-titulo:focus-visible,.nt .nt-pagina-titulo:focus-within{outline:none!important;box-shadow:none!important}
+/* 2.17.0: pilha inferior unica das Notas — selecao de blocos, fotos copiadas e Desfazer empilham com 8 px (coluna no celular, lado a lado no PC) e o aviso global sobe acima delas */
+:root{--nt-pilha-base:calc(var(--kb,0px) + var(--navh,env(safe-area-inset-bottom,0px)) + 12px)}
+.nt-pilha{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--nt-pilha-base);z-index:1010;display:flex;flex-direction:column-reverse;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);pointer-events:none}
+.nt-pilha>*{pointer-events:auto;box-sizing:border-box;max-width:100%}
+.nt-pilha .nt-bsel-bar,.nt-pilha .nt-copia-bar{position:static;transform:none}
+.nt-pilha .nt-bsel-bar{order:1}.nt-pilha .nt-copia-bar{order:2}.nt-pilha .nt-toast-undo{order:3}
+@media(min-width:900px) and (pointer:fine){.nt-pilha{flex-direction:row;flex-wrap:wrap-reverse;justify-content:center;align-items:flex-end}}
+body.nt-pilha-on .toast,body.nt-pilha-on .nl .nl-toast,body.nt-pilha-on .bcbr-off{bottom:calc(var(--nt-pilha-base) + var(--nt-pilha-h,0px) + 8px)}

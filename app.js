@@ -1,4 +1,4 @@
-// Banco CBR app 2.16.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.17.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -2918,17 +2918,36 @@ const NT_SVG=(()=>{const s=d=>`<svg class="nt-ic" viewBox="0 0 24 24" width="16"
   img:s('<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.8" cy="9.6" r="1.6"/><path d="M20.5 15.6l-4.6-4.6-8.6 8.4"/>'),
 }})();
 
+// 2.17.0: pilha inferior unica — barra de selecao, aviso de fotos copiadas e Desfazer ficam no mesmo contentor (nunca se sobrepoem)
+function ntPilha(){
+  if(typeof document==='undefined'||!document.body)return null;
+  let p=document.getElementById('nt_pilha');
+  if(p)return p;
+  p=document.createElement('div');p.id='nt_pilha';p.className='nt-pilha';
+  const aj=()=>{
+    if(typeof document==='undefined'||!document.body)return;
+    const n=p.children.length;
+    document.body.classList.toggle('nt-pilha-on',n>0);
+    document.documentElement.style.setProperty('--nt-pilha-h',n?(p.offsetHeight||0)+'px':'0px');
+  };
+  p._aj=aj;
+  if(typeof MutationObserver==='function')new MutationObserver(aj).observe(p,{childList:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(aj).observe(p);
+  document.body.appendChild(p);
+  return p;
+}
+function ntPilhaPoe(el){const p=ntPilha();(p||document.body).appendChild(el);p?._aj?.();return el}
 // Toast com botão "Desfazer" (usa kitui.toast se existir; senão fallback próprio de 4 s)
 function ntToastDesfazer(msg,fn){
   if(window.kitui?.toast){window.kitui.toast(msg,'Desfazer',fn);return}
   document.getElementById('nt_toast_undo')?.remove();
   const el=document.createElement('div');el.id='nt_toast_undo';el.className='nt-toast-undo';el.setAttribute('role','status');
   el.innerHTML=`<span>${esc(msg)}</span><button type="button" class="nt-toast-undo-bt">Desfazer</button>`;
-  el.style.cssText='position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;background:#1f2937;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.28)';
+  el.style.cssText='display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;background:#1f2937;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.28)';
   const bt=el.querySelector('button');bt.style.cssText='border:0;background:transparent;color:#93c5fd;font-weight:600;cursor:pointer;padding:6px 4px;min-height:32px';
   const tm=setTimeout(()=>el.remove(),4000);
   bt.onclick=()=>{clearTimeout(tm);el.remove();try{fn?.()}catch(e){}};
-  document.body.appendChild(el);
+  ntPilhaPoe(el);
 }
 // View Transitions API (só para trocas internas nas Notas)
 function ntTransicaoPagina(fn){
@@ -3699,7 +3718,7 @@ function ntCopiaBarra(imgs){
   const x=document.createElement('button');x.type='button';x.className='nt-cp-x';x.setAttribute('aria-label','Fechar');x.textContent='×';
   x.addEventListener('click',fecha);
   bar.appendChild(x);
-  document.body.appendChild(bar);
+  ntPilhaPoe(bar);
   arma();
 }
 function ntCopiaRica(c,e,corta){
@@ -4668,7 +4687,7 @@ function ntBselBarAtualiza(c){
       if(a==='mover'){ntMoverParaPaginaModal(cc,[...g]);return}
       if(a==='apagar'){ntBselApaga(cc.ed.view,g);ntToastDesfazer(`${g.length} bloco${g.length>1?'s':''} apagado${g.length>1?'s':''}.`,()=>cc.ed?.chain().focus().undo().run())}
     });
-    document.body.appendChild(bar);
+    ntPilhaPoe(bar);
   }
   bar._c=ctx;
   const nEl=bar.querySelector('.nt-bsel-n');if(nEl)nEl.textContent=`${pos.length} selecionado${pos.length>1?'s':''}`;

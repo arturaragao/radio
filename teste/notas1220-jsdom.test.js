@@ -27,7 +27,7 @@ function monta(){
   w.document.elementFromPoint=()=>null;
   w.eval(fs.readFileSync(path.join(raiz,'vendor/tiptap.js'),'utf8'));
   // notas.js + notas2.js numa avaliacao so (const/let de topo ficam no mesmo escopo)
-  w.eval(['build/notas.js','build/notas2.js'].map(f=>fs.readFileSync(path.join(raiz,f),'utf8')).join('\n')+'\n;window.ntEditor=ntEditor;')
+  w.eval(['build/notas.js','build/notas2.js'].map(f=>fs.readFileSync(path.join(raiz,f),'utf8')).join('\n')+'\n;window.ntEditor=ntEditor;window.ntBselMeta=ntBselMeta;window.ntBselPos=ntBselPos;window.ntBselBarAtualiza=ntBselBarAtualiza;window.ntCopiaBarra=ntCopiaBarra;window.ntToastDesfazer=ntToastDesfazer;')
   return w;
 }
 function abre(w,blocos){
@@ -78,5 +78,63 @@ test('2.16.0: teclado virtual do Android (keyCode 229 + beforeinput insertParagr
   assert.equal(outro,false);
   const lb=w.eval(`(()=>{const v=__c.ed.view;const bi=new InputEvent('beforeinput',{inputType:'insertLineBreak',bubbles:true,cancelable:true});return !!v.someProp('handleDOMEvents',h=>h.beforeinput&&h.beforeinput(v,bi))})()`);
   assert.equal(lb,true);
+  w.close();
+});
+
+// ===== 2.17.0: barras flutuantes inferiores nunca se sobrepoem =====
+test('2.17.0: CSS da pilha inferior — coluna no celular, lado a lado no PC, gap 8px, barras sem posicao propria, aviso global acima',()=>{
+  const css=fs.readFileSync(path.join(raiz,'build/notas.css'),'utf8');
+  const g=(re)=>{const m=css.match(re);assert.ok(m,'regra ausente: '+re);return m[0]};
+  const pilha=g(/\n\.nt-pilha\{[^}]*\}/);
+  assert.match(pilha,/position:fixed/);assert.match(pilha,/flex-direction:column-reverse/);assert.match(pilha,/gap:8px/);
+  assert.match(pilha,/bottom:var\(--nt-pilha-base\)/);
+  assert.match(g(/--nt-pilha-base:[^}]*\}/),/var\(--kb,0px\)[^;]*var\(--navh,env\(safe-area-inset-bottom/);
+  assert.match(g(/\.nt-pilha \.nt-bsel-bar,\.nt-pilha \.nt-copia-bar\{[^}]*\}/),/position:static;transform:none/);
+  assert.match(g(/@media\(min-width:900px\) and \(pointer:fine\)\{\.nt-pilha\{[^}]*\}\}/),/flex-direction:row;flex-wrap:wrap-reverse/);
+  const toast=g(/body\.nt-pilha-on \.toast[^{]*\{[^}]*\}/);
+  assert.match(toast,/\.nl-toast/);assert.match(toast,/var\(--nt-pilha-h,0px\) \+ 8px/);
+});
+
+const FOTO=[{src:'./img/a.png',el:null}];
+function pilhaMonta(){
+  const w=monta();
+  abre(w,[{type:'paragraph',content:[{type:'text',text:'um'}]},{type:'paragraph',content:[{type:'text',text:'dois'}]}]);
+  return w;
+}
+const selBlocos=w=>w.eval(`(()=>{const c=__c;c.selMultiMode=true;c.ed.view.dispatch(ntBselMeta(c.ed.state.tr,[0,c.ed.state.doc.firstChild.nodeSize]));ntBselBarAtualiza(c);return ntBselPos(c.ed.state).length})()`);
+const estado=w=>JSON.parse(w.eval(`JSON.stringify((()=>{const p=document.getElementById('nt_pilha');return {pilhas:document.querySelectorAll('#nt_pilha').length,
+  filhos:p?[...p.children].map(e=>e.id):[],soltas:['nt_bsel_bar','nt_copia_bar','nt_toast_undo'].filter(i=>{const e=document.getElementById(i);return e&&e.parentNode!==p}),
+  fixoInline:[...document.querySelectorAll('#nt_pilha > *')].some(e=>/position:\\s*fixed/.test(e.getAttribute('style')||'')),
+  on:document.body.classList.contains('nt-pilha-on'),h:document.documentElement.style.getPropertyValue('--nt-pilha-h')}})())`));
+
+test('2.17.0: selecao de blocos + aviso de fotos copiadas ficam no mesmo contentor e nao se sobrepoem',{skip:pula,timeout:60000},async()=>{
+  const w=pilhaMonta();
+  assert.ok(selBlocos(w)>=1);
+  w.eval(`ntCopiaBarra(${JSON.stringify(FOTO)})`);
+  const e=estado(w);
+  assert.equal(e.pilhas,1);assert.deepEqual(e.filhos.sort(),['nt_bsel_bar','nt_copia_bar']);assert.deepEqual(e.soltas,[]);
+  assert.equal(e.on,true);
+  w.close();
+});
+
+test('2.17.0: aviso de fotos + Desfazer (fallback) e as tres juntas; contentor se esvazia quando as barras saem',{skip:pula,timeout:60000},async()=>{
+  const w=pilhaMonta();
+  w.eval(`ntCopiaBarra(${JSON.stringify(FOTO)});ntToastDesfazer('Blocos apagados.',()=>{})`);
+  let e=estado(w);
+  assert.deepEqual(e.filhos.sort(),['nt_copia_bar','nt_toast_undo']);assert.deepEqual(e.soltas,[]);assert.equal(e.fixoInline,false);
+  selBlocos(w);
+  e=estado(w);
+  assert.deepEqual(e.filhos.sort(),['nt_bsel_bar','nt_copia_bar','nt_toast_undo']);assert.deepEqual(e.soltas,[]);assert.equal(e.pilhas,1);
+  // altura medida (jsdom nao tem layout: simula) vai para --nt-pilha-h, usada pelo aviso global e pelo Laudos
+  w.eval(`Object.defineProperty(document.getElementById('nt_pilha'),'offsetHeight',{configurable:true,get:()=>132});document.getElementById('nt_pilha')._aj()`);
+  assert.equal(estado(w).h,'132px');
+  await new Promise(r=>setTimeout(r,10));
+  w.eval(`document.getElementById('nt_copia_bar').remove();document.getElementById('nt_toast_undo').remove();document.getElementById('nt_bsel_bar').remove()`);
+  await new Promise(r=>setTimeout(r,10));
+  e=estado(w);
+  assert.equal(e.on,false);assert.equal(e.h,'0px');
+  // reabrir uma barra reaproveita o mesmo contentor
+  w.eval(`ntCopiaBarra(${JSON.stringify(FOTO)})`);
+  assert.equal(estado(w).pilhas,1);
   w.close();
 });

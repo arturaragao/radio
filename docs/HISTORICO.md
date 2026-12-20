@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.17.0 — 20/12/2026
+
+- 2.17.0: Notas — barras flutuantes inferiores numa pilha (empilhadas no celular, lado a lado no PC), sem sobreposição
+
 ### 2.16.0 — 20/12/2026
 
 - 2.16.0: Notas sem moldura de foco no editor/título; Enter com imagem selecionada cria linha abaixo (PC e teclado Android)

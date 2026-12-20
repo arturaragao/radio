@@ -1,4 +1,4 @@
-// Banco CBR app 2.15.4 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.16.0 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -3820,6 +3820,8 @@ function ntImgSelEnter(v){
   try{tr.setSelection(TT.pm.state.TextSelection.create(tr.doc,s.to+1))}catch(x){return false}
   v.dispatch(tr.scrollIntoView());return true;
 }
+// 2.16.0: teclado virtual do Android (keyCode 229): o Enter chega como beforeinput insertParagraph/insertLineBreak; mesmo efeito do Enter do PC, sem duplicar (se o keydown ja tratou, o beforeinput nem dispara)
+function ntImgSelBeforeInput(v,e){if(e.inputType!=='insertParagraph'&&e.inputType!=='insertLineBreak')return false;if(!ntImgSelEnter(v))return false;e.preventDefault();return true}
 // 1.86.0: pre-carrega (decodifica em segundo plano) as imagens da pagina aberta; os nos da imagem usam o mesmo arquivo ja em cache
 const NT_PRE_IMGS=new Set();
 // 2.13.0: fila única de pré-carga: TODAS as imagens da página aberta, 6 por vez; o toggle que o usuário vai abrir passa à frente
@@ -5646,6 +5648,7 @@ function ntEditor(c,blocos,aoMudar){
         return false},
       handleKeyDown:(v,e)=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.isComposing&&ntImgSelEnter(v)){e.preventDefault();return true}if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='c'&&ntCopiaRica(c,e,false)){e.preventDefault();return true}return false},   // (o evento copy cobre o menu e os teclados sem Ctrl+C)
       handleDOMEvents:{
+        beforeinput:(v,e)=>ntImgSelBeforeInput(v,e),
         mouseover:(v,e)=>{const d=c.lazy?.size&&e.target.closest?.('summary, .nt-seta')?.closest?.('[data-type="details"]');if(d?.dataset?.id)ntPreToggle(c,d.dataset.id);return false},   // 2.13.0
         pointerdown:(v,e)=>{
           {const d=c.lazy?.size&&e.target.closest?.('[data-type="details"]');if(d?.dataset?.id)ntPreToggle(c,d.dataset.id)}

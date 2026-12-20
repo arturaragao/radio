@@ -759,3 +759,5 @@ body .nt-barra-l{padding:0}
   .nt-toc-it.lv3,.nt-toc-it.h3{padding-left:28px;font-size:.75rem}
   .nt-toc-it.on,.nt-toc-it.ativo{color:var(--pri-tx);border-left-color:var(--pri);font-weight:600}
 }
+/* 2.16.0: sem moldura de foco no editor e no titulo da pagina (o contorno vinha de .nt :focus-visible) */
+.nt .nt-pm:focus,.nt .nt-pm:focus-visible,.nt .nt-pm.ProseMirror-focused,.nt-pan .nt-pm:focus-visible,.nt .nt-pm [contenteditable]:focus-visible,.nt .nt-pagina-titulo:focus,.nt .nt-pagina-titulo:focus-visible,.nt .nt-pagina-titulo:focus-within{outline:none!important;box-shadow:none!important}

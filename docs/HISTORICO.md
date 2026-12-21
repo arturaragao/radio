@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.18.1 — 21/12/2026
+
+- 2.18.1: atualiza versao e gera build apos integracao com Notas Laudos 2.18.0
+
 ### 2.18.0 — 21/12/2026
 
 - 2.18.0: Notas — toggles SVG, alca sem sobrepor toggle, imagem apos cor, insercao no cursor e arraste facil de imagem

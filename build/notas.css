@@ -86,8 +86,11 @@ html:has(.nt){scrollbar-gutter:stable}
 .nt-callout{display:flex;gap:10px;margin:6px 0;padding:12px 14px;border-radius:6px;background:var(--card2)}
 .nt-callout-i{flex:none;user-select:none;line-height:1.6}
 .nt-callout-c{flex:1;min-width:0}
-.nt-img-wrap{position:relative;display:block;width:fit-content;max-width:100%;margin:6px 0;line-height:0}
-.nt-img{display:block;max-width:100%;height:auto;border-radius:6px;margin:0}
+.nt-img-wrap{position:relative;display:block;width:fit-content;max-width:100%;margin:6px 0;line-height:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.nt-img{display:block;max-width:100%;height:auto;border-radius:6px;margin:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media(pointer:fine){.nt-img-wrap .nt-img{cursor:grab}.nt-img-wrap.nt-img-arrastando .nt-img{cursor:grabbing}}
+.nt-img-wrap.nt-img-arrastando{opacity:.45;transform:scale(.98);transition:opacity .12s,transform .12s;touch-action:none}
+.nt-img-fantasma{position:fixed;z-index:9998;width:56px;height:56px;object-fit:cover;border-radius:10px;border:2px solid var(--pri);box-shadow:0 10px 26px rgba(0,0,0,.35);pointer-events:none;transform:translate(-50%,-80%)}
 .nt-img-wrap.ProseMirror-selectednode .nt-img,.nt-img-wrap.resizing .nt-img{outline:1.5px solid color-mix(in srgb,var(--pri) 42%,transparent);outline-offset:1px}
 .nt-img-wrap.resizing .nt-img{outline-color:color-mix(in srgb,var(--pri) 75%,transparent)}
 .nt-img-h{position:absolute;width:16px;height:16px;background:transparent;border:0;box-shadow:none;opacity:0;transition:opacity .15s;z-index:2;touch-action:none}
@@ -110,6 +113,8 @@ html:has(.nt){scrollbar-gutter:stable}
 /* toggle: ▶ gira para ▼; o conteúdo aparece recuado; o estado vive no DOM (classe is-open), nunca no documento */
 .nt-pm [data-type="details"]{display:flex;align-items:flex-start;gap:0;margin:1px 0}
 .nt-seta{flex:none;width:24px;height:30px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font-family:Arial,"Segoe UI Symbol",sans-serif;font-size:.62rem;line-height:1;text-align:center;cursor:pointer;transition:transform .12s}
+.nt-seta-ic{display:block;width:9px;height:9px;flex:none;transition:transform .12s}
+.atl-seta>.nt-seta-ic{width:9px;height:9px}
 .nt-seta:hover{background:var(--card2)}
 .is-open>.nt-seta{transform:rotate(90deg)}
 .nt-tgl-c{flex:1;min-width:0}
@@ -609,12 +614,13 @@ body .nt-barra-l{padding:0}
 .nt-pm [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"]{border-left-color:var(--ntg2)}
 .nt-pm [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"] [data-type="detailsContent"]{border-left-color:var(--ntg3)}
 @media(max-width:600px){
-  /* seta mais estreita (28 px) com area de toque de 44x44 (o ::before cobre 16 px a esquerda); so o triangulo gira, nao o botao */
+  /* seta mais estreita (28 px) com area de toque de 32x44 (o ::before cobre 4 px a esquerda, respeitando a folga da alca); so o triangulo gira, nao o botao */
   .nt-pm .nt-seta{position:relative;width:28px;height:44px;font-size:0;margin:-7px 0}
-  .nt-pm .nt-seta::before{content:"";position:absolute;top:0;bottom:0;left:-16px;width:16px}
-  .nt-pm .nt-seta::after{content:"\25B6";display:block;font-size:.85rem;line-height:1;transition:transform .12s}
+  .nt-pm .nt-seta::before{content:"";position:absolute;top:0;bottom:0;left:-4px;width:4px}
+  .nt-pm .nt-seta>.nt-seta-ic{width:11px;height:11px}
+  .atl-ed-host .nt-pm{padding-left:26px}
   .nt-pm .is-open>.nt-seta{transform:none}
-  .nt-pm .is-open>.nt-seta::after{transform:rotate(90deg)}
+  .nt-pm .is-open>.nt-seta>.nt-seta-ic{transform:rotate(90deg)}
   /* cada nivel anda so 12 px (antes 44): conteudo comeca 8 px apos a borda da seta, linha de 1 px, 3 px de folga */
   .nt-pm [data-type="details"]>.nt-tgl-c>[data-type="detailsContent"]{margin-left:-20px;padding-left:3px}
   /* listas: recuo menor no celular, menor ainda quando uma lista esta dentro de outra */
@@ -623,7 +629,7 @@ body .nt-barra-l{padding:0}
   .nt-pm ul[data-type="taskList"]{padding-left:2px}
   .nt-pm .nt-rec{margin-left:calc(var(--rec,0)*14px)!important}
 }
-@media(prefers-reduced-motion:reduce){.nt-pm .nt-seta::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.nt-pm .nt-seta>.nt-seta-ic,.nt-seta-ic{transition:none}}
 /* 2.11.0: carrossel de imagens e editor de recorte */
 .nt-img-wrap.nt-car-oc{display:none}
 .nt-car{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 12px;user-select:none;color:var(--mut);font-size:12.5px}
@@ -701,12 +707,12 @@ body .nt-barra-l{padding:0}
   body .nt-pg-pin,
   body .nt-pt-ic,
   body .nt-lat-acoes button,
-  body .nt-alca,
   body .nt-volta-ic,
   body .nt-car button,
   body .nt-car-p button,
   body .nt-car-t,
   body .nt-car-j{min-height:44px;min-width:44px}
+  body .nt-alca{width:22px;min-width:22px;height:32px;min-height:32px}
   body .nt-pg-it{min-height:44px}
   body .nt-menu-bloco button{min-height:44px}
   .nt-pm{font-size:1rem}
@@ -716,6 +722,7 @@ body .nt-barra-l{padding:0}
 /* Recursos nativos: renderização sob demanda e popovers */
 .nt-lat .nt-pg-it{content-visibility:auto;contain-intrinsic-size:auto 44px}
 .nt-pm > [data-type="details"]:not(.is-open){content-visibility:auto;contain-intrinsic-size:auto 44px}
+:root[data-os="apple"] .nt-pm > [data-type="details"]:not(.is-open){content-visibility:visible}
 .nt-menu-bloco[popover],.nt-pop[popover]{inset:auto;margin:0;border:1px solid var(--bd);border-radius:var(--r-md,12px);background:var(--card);color:var(--tx);box-shadow:0 8px 28px rgba(0,0,0,.28)}
 .nt-menu-bloco[popover]:not(:popover-open),.nt-pop[popover]:not(:popover-open){display:none}
 

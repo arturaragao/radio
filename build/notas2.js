@@ -229,8 +229,8 @@ function ntBselExt(c){
           },
         },
         handleDrop(v,e,_s,moved){
-          if(typeof NT_DRAG_BLOCO!=='undefined'&&NT_DRAG_BLOCO){e.preventDefault();e.stopPropagation();return ntExecutaDropEditor(c,e)}
-          if(typeof ntEhDragExternoRadio==='function'&&ntEhDragExternoRadio(e)){e.preventDefault();e.stopPropagation();return ntExecutaDropEditor(c,e)}
+          if(typeof NT_DRAG_BLOCO!=='undefined'&&NT_DRAG_BLOCO){e.preventDefault();e.stopPropagation();ntExecutaDropEditor(c,e);return true}
+          if(typeof ntEhDragExternoRadio==='function'&&ntEhDragExternoRadio(e)){e.preventDefault();e.stopPropagation();ntExecutaDropEditor(c,e);return true}
           if(!c.grupoArrasto||!moved)return false;
           const g=c.grupoArrasto;c.grupoArrasto=null;ntBselSolta(v,e,g);return true;
         },

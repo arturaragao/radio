@@ -498,14 +498,14 @@ function renderPilaresHtml(nomeArea, mapaPilares, cfg, q, abertos) {
       const tMeta = multi ? `data-topico-chave="${esc(grp.chave)}"` : `data-aula-id="${esc(grp.contribuicoes[0].aulaId)}" data-bloco-id="${esc(grp.contribuicoes[0].blocoId)}"`;
       return `
         <details class="atl-tgl atl-tgl-topico" data-atl-key="${esc(tKey)}" data-ord-id="${esc(grp.chave)}"${tOpen ? ' open' : ''}>
-          <summary ${tMeta}><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true">▶</span><span class="atl-sum-txt">${sumHtml}</span></summary>
+          <summary ${tMeta}><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true"><svg class="nt-seta-ic" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3.5 2L9.5 6L3.5 10Z" fill="currentColor"/></svg></span><span class="atl-sum-txt">${sumHtml}</span></summary>
           <div class="atl-tgl-body">${contribsHtml}</div>
         </details>`;
     }).join('');
 
     pilaresHtml += `
       <details class="atl-tgl atl-tgl-pilar" data-atl-key="${esc(pKey)}" data-ord-id="${esc(nomePilar)}"${pOpen ? ' open' : ''}>
-        <summary data-pilar-key="${esc(pKey)}" data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true">▶</span><span class="atl-sum-txt">${esc(pNomeExib)}</span></summary>
+        <summary data-pilar-key="${esc(pKey)}" data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true"><svg class="nt-seta-ic" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3.5 2L9.5 6L3.5 10Z" fill="currentColor"/></svg></span><span class="atl-sum-txt">${esc(pNomeExib)}</span></summary>
         <div class="atl-tgl-body">${topicosHtml}</div>
       </details>`;
   }
@@ -588,7 +588,7 @@ function pinta(semSalvarAbertos = false) {
       const aNomeExib = cfg.nomesAreas?.[nomeArea] || nomeArea;
       arvoreHtml += `
         <details class="atl-tgl atl-tgl-area" data-atl-key="${esc(aKey)}" data-ord-id="${esc(nomeArea)}"${aOpen ? ' open' : ''}>
-          <summary data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true">▶</span><span class="atl-sum-txt"><b>${esc(aNomeExib)}</b></span></summary>
+          <summary data-area-chave="${esc(nomeArea)}"><span class="atl-alca" title="Arraste para reordenar" aria-hidden="true">⋮⋮</span><span class="atl-seta" aria-hidden="true"><svg class="nt-seta-ic" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3.5 2L9.5 6L3.5 10Z" fill="currentColor"/></svg></span><span class="atl-sum-txt"><b>${esc(aNomeExib)}</b></span></summary>
           <div class="atl-tgl-body">${pilaresHtml}</div>
         </details>`;
     }

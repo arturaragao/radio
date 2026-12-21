@@ -2917,6 +2917,7 @@ const NT_SVG=(()=>{const s=d=>`<svg class="nt-ic" viewBox="0 0 24 24" width="16"
   cards:s('<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>'),
   img:s('<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.8" cy="9.6" r="1.6"/><path d="M20.5 15.6l-4.6-4.6-8.6 8.4"/>'),
 }})();
+const NT_SETA_SVG='<svg class="nt-seta-ic" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3.5 2L9.5 6L3.5 10Z" fill="currentColor"/></svg>';
 
 // 2.17.0: pilha inferior unica — barra de selecao, aviso de fotos copiadas e Desfazer ficam no mesmo contentor (nunca se sobrepoem)
 function ntPilha(){
@@ -3580,7 +3581,14 @@ function ntPluginEnvio(){
 const ntPhPos=(state,id)=>NT_PH().getState(state).find(undefined,undefined,s=>s.id===id)[0]?.from??null;
 // Onde entra a imagem: depois do bloco do cursor (ou dentro do toggle aberto, se estiver no título dele).
 function ntPontoImagem(state,pos,view){
-  const $p=state.doc.resolve(Math.max(0,Math.min(pos,state.doc.content.size))),tipo=state.schema.nodes.image;
+  const posClamped=Math.max(0,Math.min(pos,state.doc.content.size));
+  const $p=state.doc.resolve(posClamped),tipo=state.schema.nodes.image;
+  const sel=state.selection;
+  if(sel?.node&&sel.from===posClamped&&sel.to<=state.doc.content.size){
+    const $s=state.doc.resolve(sel.to);
+    if(!$s.parent.isTextblock&&$s.parent.canReplaceWith($s.index(),$s.index(),tipo))return sel.to;
+  }
+  if(!$p.parent.isTextblock&&$p.parent.canReplaceWith($p.index(),$p.index(),tipo))return posClamped;
   if($p.parent.type.name==='detailsSummary'){
     const dDet=$p.depth-1,detPos=$p.before(dDet),det=$p.node(dDet);
     if(view?.nodeDOM(detPos)?.classList?.contains('is-open')){
@@ -3807,7 +3815,8 @@ async function ntInsereImagens(arquivos,pos,c=NT){
 }
 function ntEscolheImagem(c=NT){
   // 1.49: o seletor fica no body (fora do editor, que pode ser redesenhado) e é aberto direto no gesto do usuário (galeria/câmera no celular).
-  c.posImg=c.ed.state.selection.from;
+  const sel=c.ed.state.selection;
+  c.posImg=sel.node?sel.to:sel.from;
   let i=document.getElementById('nt_arquivo');
   if(!i){i=document.createElement('input');i.type='file';i.accept='image/*';i.id='nt_arquivo';i.className='nt-arquivo';i.tabIndex=-1;i.setAttribute('aria-hidden','true');document.body.appendChild(i);
     i.multiple=true;   // 1.90.0: várias imagens de uma vez
@@ -3818,6 +3827,7 @@ function ntEscolheImagem(c=NT){
 // 1.86.0: celular — toque na imagem abre o visualizador (zoom por pinca, arrastar, fechar com X/deslizar); a selecao da imagem continua normal
 function ntImgToque(c,e){
   if(!window.matchMedia?.('(max-width:600px)').matches||e.button||typeof zoom!=='function')return;
+  if(c&&Date.now()-(c._imgDragAt||0)<450)return;
   const img=e.target.closest?.('img.nt-img');if(!img)return;
   const u=img.currentSrc||img.src;let lista=[],idx=0;
   try{lista=ntImgsPagina(c);const nome=img.closest('.nt-img-wrap')?.dataset?.img||'';idx=lista.findIndex(x=>(nome&&x.nome===nome)||x.src===u)}catch(x){lista=[]}
@@ -3866,7 +3876,7 @@ function ntPreToggle(c,id){
 }// 1.86.0: celular — tocar na area vazia da linha do toggle (a direita do texto) abre/fecha; tocar no texto continua editando
 function ntTglAreaLivre(sm,clientX,clientY){
   const r=document.createRange();r.selectNodeContents(sm);const rs=[...r.getClientRects()].filter(x=>x.width>0),ult=rs[rs.length-1];
-  return !ult||(clientX>ult.right+12&&clientY>=ult.top-6&&clientY<=ult.bottom+6);
+  return !!ult&&clientX>ult.right+12&&clientY>=ult.top-6&&clientY<=ult.bottom+6;
 }
 function ntTglToque(e,c){
   if(e.button||!window.matchMedia?.('(max-width:600px)').matches)return false;
@@ -3922,7 +3932,121 @@ function ntImgsPagina(c){
 
 // Imagem: nó próprio (largura em %, arquivo vem do repositório privado via ./img/…, com o plano B do shim se o service worker falhar).
 let ntImgN=0,ntImgT=0;
-function ntImagem(){
+function ntImgLigarArraste(c,wrap,img,view,getPos){
+  const podeDrag=!window.matchMedia?.('(pointer: coarse)').matches;
+  wrap._podeDrag=podeDrag;
+  wrap.draggable=podeDrag;
+  const pegaPos=()=>{if(view.isDestroyed)return null;try{const p=typeof getPos==='function'?getPos():null;return typeof p==='number'?p:null}catch(x){return null}};
+  wrap.addEventListener('dragstart',e=>{
+    if(!podeDrag||!c?.ed||view.isDestroyed||wrap.classList.contains('resizing')||wrap.classList.contains('erro')||(e.target instanceof Element&&e.target.closest('.nt-img-h,.nt-img-rec,.nt-img-erro'))){e.preventDefault();e.stopPropagation();return}
+    e.stopPropagation();
+    const pos=pegaPos();
+    const no=typeof pos==='number'?view.state.doc.nodeAt(pos):null;
+    if(!no||no.type.name!=='image'){e.preventDefault();return}
+    const dragId='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    NT_DRAG_BLOCO={c,pos:[pos],ehItensLista:false,dragId};
+    if(NT_DRAG_PENDENTES.size>8){const old=NT_DRAG_PENDENTES.keys().next().value;clearTimeout(NT_DRAG_PENDENTES.get(old)?.timer);NT_DRAG_PENDENTES.delete(old)}
+    NT_DRAG_PENDENTES.set(dragId,{c,posicoes:[pos],paginaOrigem:c.pagina,docSnap:view.state.doc,timer:setTimeout(()=>NT_DRAG_PENDENTES.delete(dragId),60000)});
+    try{
+      e.dataTransfer.setData(NT_DRAG_MIME,JSON.stringify({v:1,dragId,abaId:NT_ABA_ID,paginaOrigem:c.pagina,ehItensLista:false,nodes:[no.toJSON()]}));
+      e.dataTransfer.setData('text/plain','');
+      e.dataTransfer.effectAllowed='copyMove';
+    }catch(x){}
+    c.el?.classList.add('nt-arrastando');
+    const sel=TT.pm.state.NodeSelection.create(view.state.doc,pos);
+    view.dispatch(view.state.tr.setSelection(sel));
+    view.dragging={slice:sel.content(),move:true};
+    ntDragEtiqueta(e,'Imagem');
+  });
+  wrap.addEventListener('dragend',e=>{e.stopPropagation();NT_DRAG_BLOCO=null;ntLimpaDropVisual();view.dragging=null;if(c)c.grupoArrasto=null});
+  let lpTimer=0,dragAtivo=false,startX=0,startY=0,lastX=0,lastY=0,dragPos=null,ultimoAlvo=null,fantasma=null,scrollRaf=0;
+  wrap.addEventListener('contextmenu',e=>{if(dragAtivo||lpTimer||(c&&Date.now()-(c._imgDragAt||0)<600))e.preventDefault()});
+  const paraScroll=()=>{if(scrollRaf){cancelAnimationFrame(scrollRaf);scrollRaf=0}};
+  const passoScroll=()=>{
+    if(!dragAtivo||view.isDestroyed){scrollRaf=0;return}
+    const h=window.innerHeight||800;
+    if(lastY<80)window.scrollBy(0,-Math.max(4,Math.round((80-lastY)/5)));
+    else if(lastY>h-90)window.scrollBy(0,Math.max(4,Math.round((lastY-(h-90))/5)));
+    else{scrollRaf=0;return}
+    scrollRaf=requestAnimationFrame(passoScroll);
+  };
+  const limpaToque=()=>{
+    clearTimeout(lpTimer);lpTimer=0;paraScroll();
+    dragAtivo=false;dragPos=null;ultimoAlvo=null;
+    if(c)c._imgArrastando=false;
+    wrap.classList.remove('nt-img-arrastando');
+    fantasma?.remove();fantasma=null;
+    ntLimpaDropVisual(c);
+  };
+  wrap.addEventListener('touchstart',e=>{
+    if(!c?.ed||view.isDestroyed||e.touches.length>1||wrap.classList.contains('resizing')||wrap.classList.contains('erro')||(e.target instanceof Element&&e.target.closest('.nt-img-h,.nt-img-rec,.nt-img-erro')))return;
+    const t=e.changedTouches?.[0];if(!t)return;
+    startX=lastX=t.clientX;startY=lastY=t.clientY;ultimoAlvo=null;dragAtivo=false;
+    clearTimeout(lpTimer);
+    lpTimer=setTimeout(()=>{
+      lpTimer=0;
+      const pos=pegaPos();
+      if(typeof pos!=='number'||!view.state.doc.nodeAt(pos))return;
+      dragPos=pos;dragAtivo=true;c._imgArrastando=true;c._imgDragAt=Date.now();
+      try{const sel=TT.pm.state.NodeSelection.create(view.state.doc,pos);view.dispatch(view.state.tr.setSelection(sel))}catch(x){}
+      try{navigator.vibrate?.(15)}catch(x){}
+      wrap.classList.add('nt-img-arrastando');
+      if(c.alcaEl)c.alcaEl.hidden=true;
+      fantasma=document.createElement('img');fantasma.className='nt-img-fantasma';
+      fantasma.src=img.currentSrc||img.src||'';fantasma.alt='';
+      fantasma.style.left=lastX+'px';fantasma.style.top=lastY+'px';
+      document.body.appendChild(fantasma);
+    },320);
+  },{passive:true});
+  wrap.addEventListener('touchmove',e=>{
+    const t=e.changedTouches?.[0];if(!t)return;
+    if(!dragAtivo){
+      if(lpTimer&&(e.touches.length>1||Math.hypot(t.clientX-startX,t.clientY-startY)>10)){clearTimeout(lpTimer);lpTimer=0}
+      return;
+    }
+    if(view.isDestroyed){limpaToque();return}
+    e.preventDefault();e.stopPropagation();
+    lastX=t.clientX;lastY=t.clientY;
+    if(fantasma){fantasma.style.left=lastX+'px';fantasma.style.top=lastY+'px'}
+    const hitEl=document.elementFromPoint(lastX,lastY);
+    ultimoAlvo=ntCalculaAlvoDrop(view,{clientX:lastX,clientY:lastY,target:hitEl},[dragPos],false);
+    ntMostraIndicadorDrop(c,ultimoAlvo);
+    const h=window.innerHeight||800;
+    if((lastY<80||lastY>h-90)&&!scrollRaf)scrollRaf=requestAnimationFrame(passoScroll);
+  },{passive:false});
+  const fimToque=e=>{
+    const foiDrag=dragAtivo,alvo=ultimoAlvo,posSalva=dragPos;
+    limpaToque();
+    if(!foiDrag)return;
+    if(c)c._imgDragAt=Date.now();
+    e.preventDefault();e.stopPropagation();
+    if(e.type!=='touchend'||!alvo||!c?.ed||view.isDestroyed)return;
+    const posAtual=pegaPos()??posSalva;
+    if(typeof posAtual!=='number')return;
+    const noAtual=view.state.doc.nodeAt(posAtual);
+    if(!noAtual||noAtual.type.name!=='image')return;
+    if(alvo.tipo==='pagina'){ntMoverBlocosParaPagina(c,[posAtual],alvo.destId);return}
+    let posMap=posAtual;
+    if(c.lazy?.size&&(alvo.tipo==='toggle'||alvo.tipo==='toggle-inicio')){
+      const detN=c.ed.state.doc.nodeAt(alvo.pos);
+      if(detN?.attrs?.id){
+        const trExp=c.ed.state.tr;
+        ntLazyTr(c,c.ed.state,trExp,{id:detN.attrs.id,raso:true});
+        if(trExp.docChanged){
+          c.ed.view.dispatch(trExp.setMeta('addToHistory',false).setMeta('ntRemoto',true));
+          alvo.pos=trExp.mapping.map(alvo.pos);
+          posMap=trExp.mapping.map(posAtual);
+        }
+      }
+    }
+    const noFinal=c.ed.state.doc.nodeAt(posMap);
+    if(noFinal&&noFinal.type.name==='image')ntAplicarDrop(c,[noFinal],false,alvo,[posMap]);
+  };
+  wrap.addEventListener('touchend',fimToque);
+  wrap.addEventListener('touchcancel',fimToque);
+  return limpaToque;
+}
+function ntImagem(c){
   return TT.ext.Image.extend({
     parseHTML(){return [{tag:'img[src^="./img/"]'},{tag:'img[data-nt-src^="./img/"]'}]},   // imagens de fora (Word, páginas) não entram; a cópia 1.56 traz data URL + data-nt-src
     addAttributes(){return {...this.parent?.(),src:{default:null,parseHTML:el=>el.getAttribute('data-nt-src')||el.getAttribute('src')},largura:{default:null,parseHTML:el=>{const v=parseInt(el.getAttribute('data-largura'),10);return v>=10&&v<=100?v:null},renderHTML:a=>a.largura?{'data-largura':a.largura}:{}},orig:{default:null,parseHTML:el=>el.getAttribute('data-orig'),renderHTML:a=>a.orig?{'data-orig':a.orig}:{}}}},
@@ -3989,7 +4113,7 @@ function ntImagem(){
           const startX=e.clientX,startW=img.getBoundingClientRect().width||wrap.getBoundingClientRect().width;
           const maxW=wrap.parentElement?.clientWidth||708,sign=(c==='ne'||c==='se')?1:-1;
           let lastPct=null;
-          wrap.classList.add('resizing');
+          wrap.classList.add('resizing');wrap.draggable=false;
           const move=ev=>{
             const minPx=Math.min(60,maxW*0.15);
             const newPx=Math.max(minPx,Math.min(maxW,startW+sign*(ev.clientX-startX)));
@@ -3999,7 +4123,7 @@ function ntImagem(){
           };
           const fim=()=>{
             limpaArrasto?.();limpaArrasto=null;
-            wrap.classList.remove('resizing');
+            wrap.classList.remove('resizing');wrap.draggable=!!wrap._podeDrag;
             if(lastPct===null)return;
             const pos=typeof getPos==='function'?getPos():null;
             if(typeof pos!=='number')return;
@@ -4010,7 +4134,7 @@ function ntImagem(){
               view.dispatch(tr);
             }
           };
-          const cancel=()=>{limpaArrasto?.();limpaArrasto=null;wrap.classList.remove('resizing');pinta(atual)};
+          const cancel=()=>{limpaArrasto?.();limpaArrasto=null;wrap.classList.remove('resizing');wrap.draggable=!!wrap._podeDrag;pinta(atual)};
           h.addEventListener('pointermove',move);h.addEventListener('pointerup',fim);h.addEventListener('pointercancel',cancel);
           window.addEventListener('pointermove',move);window.addEventListener('pointerup',fim);window.addEventListener('pointercancel',cancel);
           limpaArrasto=()=>{
@@ -4020,7 +4144,8 @@ function ntImagem(){
         });
         wrap.appendChild(h);
       }
-      return {dom:wrap,ignoreMutation:()=>true,stopEvent:e=>!!(e.target instanceof Element&&e.target.closest('.nt-img-h,.nt-img-rec')),update(n){if(n.type!==atual.type)return false;if(n.attrs.src!==atual.attrs.src||n.attrs.largura!==atual.attrs.largura)pinta(n);atual=n;return true},destroy(){limpaArrasto?.();limpaArrasto=null}};
+      const limpaImgDrag=ntImgLigarArraste(c,wrap,img,view,getPos);
+      return {dom:wrap,ignoreMutation:()=>true,stopEvent:e=>!!(e.type==='dragstart'||e.type==='dragend'||(e.target instanceof Element&&e.target.closest('.nt-img-h,.nt-img-rec'))),update(n){if(n.type!==atual.type)return false;if(n.attrs.src!==atual.attrs.src||n.attrs.largura!==atual.attrs.largura)pinta(n);atual=n;return true},destroy(){limpaArrasto?.();limpaArrasto=null;limpaImgDrag?.()}};
     }},
   }).configure({inline:false,allowBase64:false});
 }
@@ -4220,15 +4345,16 @@ function ntToggle(c){
   return TT.ext.Details.extend({
     addNodeView(){return ({node})=>{
       const dom=document.createElement('div');dom.setAttribute('data-type','details');
-      const tg=document.createElement('button');tg.type='button';tg.className='nt-seta';tg.contentEditable='false';tg.tabIndex=-1;tg.setAttribute('aria-label','Abrir ou fechar o toggle');tg.textContent='▶';
+      const tg=document.createElement('button');tg.type='button';tg.className='nt-seta';tg.contentEditable='false';tg.tabIndex=-1;tg.setAttribute('aria-label','Abrir ou fechar o toggle');tg.innerHTML=NT_SETA_SVG;
       const conteudo=document.createElement('div');conteudo.className='nt-tgl-c';dom.append(tg,conteudo);
       let id=node.attrs.id,padrao=ntEhToggleImg(node)&&!ntFechaImgPg(c);
       const poe=()=>{if(id)dom.dataset.id=id;if(padrao)dom.dataset.imgTgl='1';else delete dom.dataset.imgTgl;ntPoeAberto(dom,ntAberto(id,padrao),true)};poe();
       let toq=null,ultToq=0;
       const alterna=()=>{const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(id,a,padrao)};
       tg.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation()});   // não rouba o foco do editor (teclado do celular não aparece)
-      tg.addEventListener('touchstart',e=>{const t=e.changedTouches?.[0];if(!t)return;toq={x:t.clientX,y:t.clientY,mov:false,focado:!!document.activeElement?.closest?.('.ProseMirror')}},{passive:true});
-      tg.addEventListener('touchmove',e=>{if(!toq)return;const t=e.changedTouches?.[0];if(t&&Math.hypot(t.clientX-toq.x,t.clientY-toq.y)>8)toq.mov=true},{passive:true});
+      tg.addEventListener('touchstart',e=>{if(e.touches.length>1){toq=null;return}const t=e.changedTouches?.[0];if(!t)return;toq={x:t.clientX,y:t.clientY,mov:false,focado:!!document.activeElement?.closest?.('.ProseMirror')}},{passive:true});
+      tg.addEventListener('touchmove',e=>{if(!toq)return;if(e.touches.length>1){toq=null;return}const t=e.changedTouches?.[0];if(t&&Math.hypot(t.clientX-toq.x,t.clientY-toq.y)>8)toq.mov=true},{passive:true});
+      tg.addEventListener('touchcancel',()=>{toq=null});
       tg.addEventListener('touchend',e=>{
         if(!toq)return;const cur=toq;toq=null;if(cur.mov)return;
         e.preventDefault();e.stopPropagation();ultToq=Date.now();alterna();
@@ -4236,6 +4362,7 @@ function ntToggle(c){
       });
       tg.addEventListener('click',()=>{if(Date.now()-ultToq<450)return;alterna()});
       return {dom,contentDOM:conteudo,
+        stopEvent:e=>!!(e.target instanceof Element&&e.target.closest('.nt-seta')),
         ignoreMutation:m=>m.type==='selection'?false:tg.contains(m.target)||!dom.contains(m.target)||dom===m.target,
         update(n){if(n.type!==node.type)return false;padrao=ntEhToggleImg(n)&&!ntFechaImgPg(c);if(padrao)dom.dataset.imgTgl='1';else delete dom.dataset.imgTgl;if(n.attrs.id!==id){id=n.attrs.id;poe()}return true}};
     }},
@@ -4651,11 +4778,10 @@ const ntSlash=c=>ntSugestao(c,{nome:'slashNotas',char:'/',allowSpaces:true,
 const NT_BARRA=[
   ['undo',NT_SVG.undo,'Desfazer (Ctrl+Z)'],['redo',NT_SVG.redo,'Refazer (Ctrl+Y)'],
   ['bold','<b>B</b>','Negrito (Ctrl+B)'],['italic','<i>I</i>','Itálico (Ctrl+I)'],['underline','<u>U</u>','Sublinhado (Ctrl+U)'],['strike','<s>S</s>','Tachado (Ctrl+Shift+S)'],
-  ['cor','A▾','Cor do texto e realce (Ctrl+Shift+H aplica a cor padrão)'],['link',NT_SVG.link,'Inserir link (Ctrl+K)'],
+  ['cor','A▾','Cor do texto e realce (Ctrl+Shift+H aplica a cor padrão)'],['imagem',NT_SVG.img,'Inserir imagens (várias de uma vez)'],['link',NT_SVG.link,'Inserir link (Ctrl+K)'],
   ['toggle','▸','Toggle (> )'],['ul','•≡','Lista com marcadores (- )'],['ol','1≡','Lista numerada (1. )'],
   ['outdent',NT_SVG.outdent,'Recuar menos (Shift+Tab)'],['indent',NT_SVG.indent,'Recuar mais (Tab)'],
-  ['toggles',NT_SVG.toggles,'Abrir ou fechar todos os toggles (Ctrl+Alt+T)'],['sel-multi',NT_SVG.selMulti,'Selecionar vários blocos por toque'],
-  ['imagem',NT_SVG.img,'Inserir imagens (várias de uma vez)'],null,
+  ['toggles',NT_SVG.toggles,'Abrir ou fechar todos os toggles (Ctrl+Alt+T)'],['sel-multi',NT_SVG.selMulti,'Selecionar vários blocos por toque'],null,
   ['frase','✚<span class="nt-bt-t"> Frase</span>','Salvar o texto selecionado como frase-padrão (insira com /Frase)'],['frases',NT_SVG.clip,'Gerenciar frases-padrão'],['hist',`${NT_SVG.hist}<span class="nt-bt-t"> Histórico</span>`,'Histórico de versões das notas'],null,
   ['atalhos',`${NT_SVG.kbd}<span class="nt-bt-t"> Atalhos</span>`,'Atalhos e funções (Ctrl+/)']];
 const NT_BARRA_OCULTA=['frase','frases','hist','atalhos'];   // 1.49/1.50: escondidos da barra (Histórico e Atalhos foram para o menu ⋯)
@@ -5475,7 +5601,7 @@ function ntAlca(c){
     if(!b){al.hidden=true;return}
     c.alvo=b.pos;const dom=c.ed.view.nodeDOM(b.pos);if(!(dom instanceof Element)){al.hidden=true;return}
     const r=dom.getBoundingClientRect(),rc=c.el.getBoundingClientRect(),lh=parseFloat(getComputedStyle(dom).lineHeight)||24,lista=/^(listItem|taskItem)$/.test(b.node.type.name)&&dom.parentElement?dom.parentElement.getBoundingClientRect().left:r.left;   // item de lista: alça fica à esquerda da bolinha
-    al.hidden=false;al.style.top=(r.top-rc.top+Math.max(0,(lh-24)/2)+1)+'px';al.style.left=(lista-rc.left-24)+'px';
+    al.hidden=false;const alW=al.offsetWidth||20,alH=al.offsetHeight||24;al.style.top=(r.top-rc.top+Math.max(0,(lh-alH)/2)+1)+'px';al.style.left=Math.max(0,lista-rc.left-alW-4)+'px';
   };
   c.alcaMostra=mostra;
   c.el.addEventListener('mousemove',e=>{
@@ -5618,7 +5744,7 @@ function ntExtensoes(c){
     E.Link.configure({openOnClick:false,autolink:true}),
     E.BulletList,E.OrderedList,E.ListItem,E.TaskList,E.TaskItem.configure({nested:true}),
     E.Blockquote.extend({addInputRules(){return []}}),   // "> " é toggle; citação só pelo menu "/"
-    E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(c),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(),ntPaginaLink(),
+    E.HorizontalRule,E.Table.configure({resizable:true,renderWrapper:true,cellMinWidth:60}),E.TableRow,E.TableHeader,E.TableCell,ntToggle(c),E.DetailsSummary,E.DetailsContent,ntDestaque(),ntImagem(c),ntPaginaLink(),
     E.TextStyle.extend({addAttributes(){return {...this.parent?.(),codigo:{default:null,parseHTML:el=>el.hasAttribute('data-codigo')?true:null,renderHTML:a=>a.codigo?{'data-codigo':'true',class:'nt-code'}:{}}}}}),E.Color,E.BackgroundColor,E.UndoRedo,E.Dropcursor.configure({color:'#5687be',width:2}),E.Gapcursor,E.TrailingNode.configure({notAfter:['paragraph','image']}),
     E.Placeholder.configure({placeholder:({node})=>node.type.name==='detailsSummary'?'Toggle':node.type.name==='heading'?'Título':"Digite '/' para ver os comandos"}),
     ntIds(),ntRecuoExt(),ntLinkPgCartaoExt(),ntRegraToggle(c),ntAtalhos(c),ntSlash(c),ntLembrete(),ntLembretePlugin(c),ntBuscaExt(),ntBselExt(c),ntAlvoExt(c),ntLazyExt(c),ntTglVazioExt(c),
@@ -5706,7 +5832,7 @@ function ntEditor(c,blocos,aoMudar){
         pointercancel:()=>{if(c._pgClique?.timer)clearTimeout(c._pgClique.timer);c._pgClique=null;return false},
         touchstart:(_v,e)=>{
           c._tglToq=null;
-          if(!window.matchMedia?.('(max-width:600px)').matches)return false;
+          if(c.selMultiMode||e.touches.length>1||!window.matchMedia?.('(max-width:600px)').matches)return false;
           const t=e.changedTouches?.[0],sm=t&&e.target.closest?.('summary');
           if(!sm||!ntTglAreaLivre(sm,t.clientX,t.clientY))return false;
           c._tglToq={sm,x:t.clientX,y:t.clientY,mov:false,focado:!!document.activeElement?.closest?.('.ProseMirror')};
@@ -5714,12 +5840,14 @@ function ntEditor(c,blocos,aoMudar){
         },
         touchmove:(_v,e)=>{
           const info=c._tglToq;if(!info)return false;
+          if(e.touches.length>1){c._tglToq=null;return false}
           const t=e.changedTouches?.[0];
           if(t&&Math.hypot(t.clientX-info.x,t.clientY-info.y)>8)info.mov=true;
           return false;
         },
+        touchcancel:()=>{c._tglToq=null;return false},
         touchend:(_v,e)=>{
-          const info=c._tglToq;c._tglToq=null;if(!info||info.mov)return false;
+          const info=c._tglToq;c._tglToq=null;if(!info||info.mov||c.selMultiMode)return false;
           const dom=info.sm.closest('[data-type="details"]');if(!dom)return false;
           e.preventDefault();e.stopPropagation();c._tglToqAt=Date.now();
           const a=!dom.classList.contains('is-open');ntAbreFixo(dom,a);ntAbertoSalva(dom.dataset.id,a,dom.dataset.imgTgl==='1');
@@ -5766,7 +5894,8 @@ function ntEditor(c,blocos,aoMudar){
       handleDrop:(v,e,slice,moved)=>{
         if(NT_DRAG_BLOCO||ntEhDragExternoRadio(e)){
           e.preventDefault();e.stopPropagation();
-          return ntExecutaDropEditor(c,e);
+          ntExecutaDropEditor(c,e);
+          return true;
         }
         const arq=!moved&&[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(!arq)return false;
         e.preventDefault();ntInsereImagem(arq,v.posAtCoords({left:e.clientX,top:e.clientY})?.pos,c);return true},
@@ -5786,7 +5915,7 @@ function ntEditor(c,blocos,aoMudar){
   c.ed.on('transaction',({transaction:t})=>{if(c.posImg!=null)c.posImg=t.mapping.map(c.posImg);if(c.buscaEl)ntBuscaPinta(c)});
   for(const ev of ['selectionUpdate','update','focus','blur'])c.ed.on(ev,()=>{
     clearTimeout(c._barraT);
-    c._barraT=setTimeout(()=>{if(!c.ed)return;ntBarraPinta(c);if(ev==='selectionUpdate'&&matchMedia('(pointer:coarse)').matches)c.alcaMostra?.(ntBlocoEm(c.ed.state.doc,c.ed.state.selection.from))},ev==='blur'?150:0);
+    c._barraT=setTimeout(()=>{if(!c.ed)return;ntBarraPinta(c);if(ev==='selectionUpdate'&&!c._imgArrastando&&matchMedia('(pointer:coarse)').matches)c.alcaMostra?.(ntBlocoEm(c.ed.state.doc,c.ed.state.selection.from))},ev==='blur'?150:0);
   });
   c.el.addEventListener('keydown',e=>{if(e.key==='Tab')e.stopPropagation()});   // depois do ProseMirror: Tab não troca de aba
   ntAlca(c);ntTabelaBarra(c);
@@ -7402,8 +7531,8 @@ function ntBselExt(c){
           },
         },
         handleDrop(v,e,_s,moved){
-          if(typeof NT_DRAG_BLOCO!=='undefined'&&NT_DRAG_BLOCO){e.preventDefault();e.stopPropagation();return ntExecutaDropEditor(c,e)}
-          if(typeof ntEhDragExternoRadio==='function'&&ntEhDragExternoRadio(e)){e.preventDefault();e.stopPropagation();return ntExecutaDropEditor(c,e)}
+          if(typeof NT_DRAG_BLOCO!=='undefined'&&NT_DRAG_BLOCO){e.preventDefault();e.stopPropagation();ntExecutaDropEditor(c,e);return true}
+          if(typeof ntEhDragExternoRadio==='function'&&ntEhDragExternoRadio(e)){e.preventDefault();e.stopPropagation();ntExecutaDropEditor(c,e);return true}
           if(!c.grupoArrasto||!moved)return false;
           const g=c.grupoArrasto;c.grupoArrasto=null;ntBselSolta(v,e,g);return true;
         },

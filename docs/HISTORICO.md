@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### 2.18.0 — 21/12/2026
+
+- 2.18.0: Notas Laudos ganham 'Ver anatomia no Atlas' (Plano R4, frente 9)
+
 ### 2.17.0 — 20/12/2026
 
 - 2.17.0: Notas — barras flutuantes inferiores numa pilha (empilhadas no celular, lado a lado no PC), sem sobreposição

@@ -7,6 +7,7 @@ import { sincronizar, imagemDe } from "./lib/nuvem.js";
 import * as drive from "./lib/drive.js?v=2.8.0";
 import { comExtensao, procurarExtensao, aoChegarNovos } from "./lib/ponte.js";
 import { MAPA } from "./lib/glossario-mapa.js";
+import { linkAtlas } from "./lib/atlas-mapa.js";
 import { lerMapa, caminho, entradasDoLaudo, laudoEntra, agrupar, jeitos, filaDe, laudoParaIA, unidades, semelhanca, plano, hash, juntarEdicoes } from "./lib/glossario.js";
 import { initVisor, abrirVisor, visorAberto } from "./ui/visor.js";
 
@@ -194,7 +195,9 @@ export async function montarNotasLaudos(raiz, host = {}) {
     if (!l.length && !filhos.length && !no.criado) return "";
     const tema = !l.length && filhos.length > 0, k = (tema ? "t:" : "n:") + id;
     const mais = `<button type="button" class="nl-mais" data-a="menuNo" data-no="${id}" aria-label="Opções da alteração" title="Opções">⋯</button>`;
-    const extra = (l.length ? `<button type="button" class="nl-lk nl-bj" data-a="jeitos" data-no="${id}" aria-pressed="${abertos.has(`j:${id}`)}">Jeitos de descrever</button>` : "") + mais;
+    const atlas = linkAtlas(id);
+    const extra = (l.length ? `<button type="button" class="nl-lk nl-bj" data-a="jeitos" data-no="${id}" aria-pressed="${abertos.has(`j:${id}`)}">Jeitos de descrever</button>` : "")
+      + (atlas ? `<a class="nl-lk nl-atlas" href="${esc(atlas)}" target="_blank" rel="noopener" title="Anatomia normal desta região no Atlas Neuro R4">Ver anatomia no Atlas</a>` : "") + mais;
     return tog(k, `<b>${esc(no.nome)}</b> <span class="nl-n">${conta([id, ...descend(id)])}</span>`, () => (l.length || no.criado ? htmlNo(id) : "") + filhos.join(""),
       { cls: tema ? "nl-tema" : "nl-no", extra, abre: auto ? tema || auto.has(id) : abertos.has(k) });
   }

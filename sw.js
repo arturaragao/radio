@@ -1,10 +1,10 @@
 // Service worker do Banco CBR: guarda o app para abrir sem internet e serve as imagens (./img/<arquivo>)
 // lendo do repositório privado com a chave do aparelho. Imagem vista uma vez fica no aparelho.
-const VERSAO = "bcbr-2.17.0";
+const VERSAO = "bcbr-2.18.0";
 const APP = ["./", "./index.html", "./shim.js", "./app.js", "./vendor/tiptap.js", "./vendor/kit-ui/kit-ui.css", "./vendor/kit-ui/kit-ui.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-mask.png", "./apple-touch-icon.png",
   "./laudos/config.js", "./laudos/laudos-app.js", "./laudos/notas-laudos.js", "./laudos/ui/visor.js",
   "./laudos/lib/aprendizado.js", "./laudos/lib/areas.js", "./laudos/lib/aproximada.js", "./laudos/lib/classificacoes.js", "./laudos/lib/db.js",
-  "./laudos/lib/destaque.js", "./laudos/lib/drive.js", "./laudos/lib/filtros.js", "./laudos/lib/glossario.js", "./laudos/lib/glossario-mapa.js", "./laudos/lib/indice.js",
+  "./laudos/lib/destaque.js", "./laudos/lib/drive.js", "./laudos/lib/filtros.js", "./laudos/lib/glossario.js", "./laudos/lib/glossario-mapa.js", "./laudos/lib/atlas-mapa.js", "./laudos/lib/indice.js",
   "./laudos/lib/laudo2notion.js", "./laudos/lib/nomes.js", "./laudos/lib/nuvem.js", "./laudos/lib/ponte.js", "./laudos/lib/chegadas.js",
   "./laudos/lib/prefs.js", "./laudos/lib/regras.js", "./laudos/lib/secoes.js", "./atlas/atlas-app.js"];
 const REPO = "arturaragao/banco-cbr-app";

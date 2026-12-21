@@ -3,6 +3,7 @@
 
 ### 2.18.0 — 21/12/2026
 
+- 2.18.0: Notas — toggles SVG, alca sem sobrepor toggle, imagem apos cor, insercao no cursor e arraste facil de imagem
 - 2.18.0: Notas Laudos ganham 'Ver anatomia no Atlas' (Plano R4, frente 9)
 
 ### 2.17.0 — 20/12/2026

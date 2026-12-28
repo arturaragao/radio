@@ -231,5 +231,6 @@ kbd{background:rgba(255,255,255,.2);border-radius:5px;padding:0 6px;font:600 .72
 <div class="rd-topo"><button type="button" id="rd_sync" onclick="rdSyncAbre()" aria-live="polite">Aguardando</button><button type="button" id="rd_aviso" class="rd-erro" onclick="rdPerdasAbre()" hidden></button></div><nav id="nav"></nav></header>
 <main id="app"></main>
 <div id="toast"></div>
+<script src="medidor.js?v=2.18.2" data-app="radio" data-pronto="#rd_sync" data-texto="Sincronizado"></script>
 <script src="vendor/tiptap.js"></script>
 <div id="zoom" hidden><div id="zbar"><button onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><span id="zinfo"></span><button onclick="zStep(1)" aria-label="Próxima imagem">›</button><button onclick="zScale(1/1.4)" aria-label="Diminuir">−</button><button onclick="zScale(1.4)" aria-label="Aumentar">+</button><button onclick="zFit()">Ajustar</button><button onclick="zClose()">Fechar</button></div><div id="zst"><button type="button" class="znav zprev" onclick="zStep(-1)" aria-label="Imagem anterior">‹</button><img id="zimg" alt="" draggable="false"><button type="button" class="znav znext" onclick="zStep(1)" aria-label="Próxima imagem">›</button><div id="zcap" hidden></div></div></div>

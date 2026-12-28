@@ -116,7 +116,7 @@ async function ofLigar(){
       try{
         const v='bcbr-'+(window.BCBR_VERSAO||'1'),c=await ofPrazo(caches.open(v),2000);
         if(c){
-          const urls=['./','./index.html','./shim.js','./app.js','./vendor/tiptap.js','./vendor/kit-ui/kit-ui.css','./vendor/kit-ui/kit-ui.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-mask.png','./apple-touch-icon.png'];
+          const urls=['./','./index.html','./shim.js','./app.js','./medidor.js','./vendor/tiptap.js','./vendor/kit-ui/kit-ui.css','./vendor/kit-ui/kit-ui.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./icon-mask.png','./apple-touch-icon.png'];
           await ofPrazo(Promise.all(urls.map(async u=>{if(!(await c.match(u)))try{const r=await fetch(u,{cache:'no-cache',signal:AbortSignal.timeout?.(4000)});if(r.ok)await c.put(u,r)}catch(e){}})),5000);
         }
       }catch(e){}

@@ -1,6 +1,10 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
+### Não lançado
+
+- Medidor de abertura: mede no aparelho o tempo até ficar pronto e o que baixou (ver com ?medir)
+
 ### 2.18.1 — 21/12/2026
 
 - 2.18.1: atualiza versao e gera build apos integracao com Notas Laudos 2.18.0

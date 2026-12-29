@@ -231,15 +231,25 @@ def converte(html, caminho, paginas):
     return {'titulo': titulo, 'notionId': nid, 'doc': {'type': 'doc', 'content': nao_vazio(blocos(raiz))}, 'imagens': imagens, 'simplificados': simplificados[0]}
 
 # ---------- imagens ----------
+ORIG_MAX = 8 * 1024 * 1024   # 29/12/2026 (regra do Artur): imagem guarda a qualidade original; só regrava acima de 8 MB
+LADO_MAX = 4096
+
 def comprime(raw):
+    """Devolve (bytes, extensão). Guarda o arquivo original (JPEG/PNG/GIF/WebP) até 8 MB; acima disso, JPEG 95 até 4096 px."""
+    tipo = ('jpg' if raw[:3] == b'\xff\xd8\xff' else 'png' if raw[:4] == b'\x89PNG' else 'gif' if raw[:3] == b'GIF'
+            else 'webp' if raw[:4] == b'RIFF' and raw[8:12] == b'WEBP' else '')
+    if tipo and len(raw) <= ORIG_MAX: return raw, tipo
     from PIL import Image, ImageOps
     im = Image.open(io.BytesIO(raw)); im.load()
     try: im = ImageOps.exif_transpose(im)   # o navegador respeita a orientação EXIF ao desenhar
     except Exception: pass
-    k = min(1, NT_IMG_MAX / max(im.width, im.height))
+    b = io.BytesIO()
+    if len(raw) <= ORIG_MAX:   # formato que o site não mostra: PNG, sem perda
+        im.save(b, 'PNG'); return b.getvalue(), 'png'
+    k = min(1, LADO_MAX / max(im.width, im.height))
     if k < 1: im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
     im = im.convert('RGBA'); fundo = Image.new('RGB', im.size, (255, 255, 255)); fundo.paste(im, mask=im.getchannel('A'))
-    b = io.BytesIO(); fundo.save(b, 'JPEG', quality=82); return b.getvalue()
+    fundo.save(b, 'JPEG', quality=95); return b.getvalue(), 'jpg'
 
 def hashes_existentes(repo):
     """hash sha256 do original -> './img/nome' de TODAS as páginas (origem.imagens), só se o arquivo existe em imagens/."""
@@ -349,9 +359,9 @@ def monta(args, repo, alvo_info=None, indice=None):
             if raw is None or len(raw) > NT_IMG_LIM: fal += 1; continue
             h = hashlib.sha256(raw).hexdigest(); src = cache.get(h)
             if not src:
-                try: jpg = comprime(raw)
+                try: dados, ext = comprime(raw)
                 except Exception: fal += 1; continue
-                nome = 'nota-' + novo_id('x') + '.jpg'; src = './img/' + nome; novas_imgs[nome] = jpg; cache[h] = src; env += 1
+                nome = 'nota-' + novo_id('x') + '.' + ext; src = './img/' + nome; novas_imgs[nome] = dados; cache[h] = src; env += 1
             else: reu += 1
             p['hashes'][h] = src; img['no'].clear(); img['no'].update({'type': 'image', 'attrs': {'src': src}})
     return pags, novas_imgs, {'imagens_novas': env, 'reutilizadas': reu, 'falhas': fal, 'simplificados': sum(p['simplificados'] for p in pags), 'vazias_ignoradas': vazias_ign}

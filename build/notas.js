@@ -570,7 +570,7 @@ function ntTabelaBarra(c){
 }
 
 // ===== Envio de imagem: reduz (1600 px, JPEG 0,82), guarda no cache local e envia em fila para imagens/nota-<id>.jpg =====
-const NT_IMG_MAX=1600,NT_IMG_PEND_LS='bcbr_img_pend',NT_IMG_ENVIANDO=new Set();
+const NT_IMG_PEND_LS='bcbr_img_pend',NT_IMG_ENVIANDO=new Set();
 let ntImgFila=Promise.resolve(),ntDrenandoImgs=false;
 function ntImgPendLista(){try{const l=JSON.parse(localStorage.getItem(NT_IMG_PEND_LS)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
 if(typeof window!=='undefined')window.ntImgsPendentes=()=>ntImgPendLista();
@@ -599,7 +599,23 @@ async function ntImgSalvaCache(nome,blob){
   window.BCBR?.imgRegistra?.(nome,blob);
   try{await(await caches.open('bcbr-img')).put('./img/'+nome,new Response(blob,{headers:{'Content-Type':blob.type||'image/jpeg'}}))}catch(e){}
 }
+// 29/12/2026 (regra do Artur): imagem nunca perde qualidade visível. Guarda o arquivo original como veio (JPEG, PNG, GIF, WebP, SVG, AVIF);
+// só regrava acima de 8 MB, em JPEG 0,95 e até 4096 px no maior lado (perda de ~1–2%, invisível ao olho). Formato que o site não mostra vira PNG, sem perda.
+const NT_IMG_ORIG_MAX=8*1024*1024,NT_IMG_LADO=4096;
+async function ntImgTipo(blob){
+  try{
+    const b=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+    if(b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF)return 'image/jpeg';
+    if(b[0]===0x89&&b[1]===0x50&&b[2]===0x4E&&b[3]===0x47)return 'image/png';
+    if(b[0]===0x47&&b[1]===0x49&&b[2]===0x46)return 'image/gif';
+    if(b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50)return 'image/webp';
+  }catch(e){}
+  return /^image\/(svg\+xml|avif)$/.test(blob?.type||'')?blob.type:'';
+}
+const ntImgExt=b=>({'image/png':'png','image/gif':'gif','image/webp':'webp','image/svg+xml':'svg','image/avif':'avif'})[b?.type]||'jpg';
 async function ntImgComprime(blob){
+  const tipo=await ntImgTipo(blob);
+  if(tipo&&blob.size<=NT_IMG_ORIG_MAX)return blob.type===tipo?blob:new Blob([blob],{type:tipo});
   let w=0,h=0,src=null,fecha=()=>{};
   try{
     if(typeof createImageBitmap==='function'){
@@ -614,10 +630,12 @@ async function ntImgComprime(blob){
   }
   try{
     if(!w||!h)return blob;
-    const k=Math.min(1,NT_IMG_MAX/Math.max(w,h));
+    const grande=blob.size>NT_IMG_ORIG_MAX,k=grande?Math.min(1,NT_IMG_LADO/Math.max(w,h)):1;
     const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
-    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);
-    const out=await new Promise((ok,no)=>c.toBlob(r=>r?ok(r):no(new Error('imagem')),'image/jpeg',0.82));
+    const x=c.getContext('2d');
+    if(grande){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}
+    x.drawImage(src,0,0,c.width,c.height);
+    const out=await new Promise((ok,no)=>c.toBlob(r=>r?ok(r):no(new Error('imagem')),grande?'image/jpeg':'image/png',grande?0.95:undefined));
     return out||blob;
   }catch(e){return blob}finally{fecha()}
 }
@@ -640,7 +658,7 @@ async function ntCotaEspera(aviso,checa){
 }
 async function ntImgEnvia(blob,nomeOpt,opcoes){
   if(opcoes?.cota)await ntCotaEspera(opcoes.aviso,opcoes.checa);   // só envios em massa esperam; colar uma imagem no editor não trava
-  const nome=nomeOpt||('nota-'+smId()+'.jpg');
+  const nome=nomeOpt||('nota-'+smId()+'.'+ntImgExt(blob));
   await ntImgSalvaCache(nome,blob);
   const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
   const tarefa=async()=>{
@@ -892,7 +910,7 @@ async function ntInsereImagem(arquivo,pos,c=NT){
   const posAlvo=pos??ed.state.selection.from;
   const blob=await ntImgComprime(arquivo);
   if(!c.ed)return;
-  const nome='nota-'+smId()+'.jpg';
+  const nome='nota-'+smId()+'.'+ntImgExt(blob);
   await ntImgSalvaCache(nome,blob);
   if(!c.ed)return;
   ntImgMarcaEnvio(nome,true);
@@ -1411,7 +1429,7 @@ async function ntRecorte(view,pos,imgEl){
     if(a==='salvar'){
       const o=document.createElement('canvas');o.width=Math.round(r.w);o.height=Math.round(r.h);
       o.getContext('2d').drawImage(fonte,r.x,r.y,r.w,r.h,0,0,o.width,o.height);
-      const blob=await new Promise(res=>o.toBlob(res,'image/jpeg',0.9));fecha();
+      const blob=await new Promise(res=>o.toBlob(res,'image/jpeg',0.95));fecha();
       if(blob)ntTrocaImagem(view,pos,blob);
     }
   });

@@ -213,7 +213,7 @@ test('Notas 1.39: página única estilo Notion no Chrome', {timeout:180000},asyn
     assert.equal(await ev("!document.querySelector('.nt-img-ph')"),true,'marcador some');
     const t1=await topo();assert.deepEqual(t1.map(n=>n.type).slice(0,3),['paragraph','image','paragraph'],'imagem no lugar do cursor (parágrafo vazio substituído)');
     assert.equal(resumo(t1[0]),'antes');assert.equal(resumo(t1[2]),'depois');
-    assert.match(t1[1].attrs.src,/^\.\/img\/nota-x\w+\.jpg$/);
+    assert.match(t1[1].attrs.src,/^\.\/img\/nota-x\w+\.png$/,'PNG colado continua PNG, sem perder qualidade');
     assert.equal(await ev("NT.ed.getText().includes('[img:')"),false,'nada de [img:] em texto');
     // largura ajustável pela barra da imagem
     await ev(`(()=>{let p=null;NT.ed.state.doc.forEach((n,o)=>{if(n.type.name==='image')p=o});NT.ed.chain().focus().setNodeSelection(p).run()})()`);

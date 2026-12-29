@@ -3,6 +3,7 @@
 
 ### Não lançado
 
+- Imagens das Notas guardam a qualidade original (sem reduzir a 1600 px nem regravar em JPEG 82)
 - Medidor de abertura: mede no aparelho o tempo até ficar pronto e o que baixou (ver com ?medir)
 
 ### 2.18.1 — 21/12/2026

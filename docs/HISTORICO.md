@@ -3,6 +3,7 @@
 
 ### Não lançado
 
+- chore: __pycache__ e .pyc fora do controle de versão
 - Imagens das Notas guardam a qualidade original (sem reduzir a 1600 px nem regravar em JPEG 82)
 - Medidor de abertura: mede no aparelho o tempo até ficar pronto e o que baixou (ver com ?medir)
 

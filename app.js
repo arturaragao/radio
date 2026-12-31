@@ -1,4 +1,4 @@
-// Banco CBR app 2.18.3 — gerado por build/montar.py a partir do artefato (não editar à mão)
+// Banco CBR app 2.18.4 — gerado por build/montar.py a partir do artefato (não editar à mão)
 // Radio 1.65.0: fila durável unificada em IndexedDB (Notas, Progresso, Semana), reenvio automático,
 // backoff de rate limit/chave, faixa fixa >10 min/erro, detalhes, exportação JSON e beforeunload.
 (function (root) {
@@ -1223,6 +1223,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={criarSyncNotas};
 // Adaptador do app. IndexedDB usa o store já compartilhado pelo shim; falhar é normal.
 const SyncNotas=typeof BCBR==='undefined'?null:criarSyncNotas({
   api:(p,o)=>BCBR.api(p,o),repo:BCBR.REPO,
+  atraso:8000,   // 2.18.4 (31/12/2026): junta as gravações de quem está digitando (antes 1,5 s = 2 commits por pausa; 34 mil commits). A fila já fica gravada no aparelho antes do envio e sai na hora ao ocultar/fechar a aba.
   trava:fn=>{
     if(typeof navigator==='undefined'||!navigator.locks?.request)return fn();
     if(typeof AbortController!=='function'||typeof setTimeout!=='function')return navigator.locks.request('radio-paginas-v2',fn);

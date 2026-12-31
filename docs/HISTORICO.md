@@ -1,8 +1,9 @@
 <!-- auto:inicio -->
 ## Histórico automático (gerado do git log por scripts/historico.py; não edite entre os marcadores)
 
-### Não lançado
+### 2.18.4 — 31/12/2026
 
+- 2.18.4: Notas juntam as gravações (8 s sem digitar em vez de 1,5 s), menos commits por nota
 - chore: __pycache__ e .pyc fora do controle de versão
 - Imagens das Notas guardam a qualidade original (sem reduzir a 1600 px nem regravar em JPEG 82)
 - Medidor de abertura: mede no aparelho o tempo até ficar pronto e o que baixou (ver com ?medir)
